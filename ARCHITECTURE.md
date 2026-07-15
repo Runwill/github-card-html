@@ -522,7 +522,8 @@ html[data-theme="elegant"]    → 典雅（theme_elegant.css 覆盖）
 | `startup_seed.js` | CSS 前同步设置首屏主题；主站用 `data-partials` 预建 ready helper 与 pending partials Promise | `window.whenDOMReady`, `window.whenPartialsReady`, `window.partialsReady` | — |
 | `main_entry.js` | 主站单一 ESM 入口：按原 `index.html` module script 顺序导入主题、i18n、后台、对局、草稿、菜单和页尾交互 | — | `startup_seed.js`, Foundation/Socket.IO/Cropper classic |
 | `login_entry.js` | 登录页单一 ESM 入口：按顺序导入主题、预加载、i18n、端点、语言按钮、登录表单和后端切换 | — | `startup_seed.js` |
-| `token_detail_entry.js` | 词元详情独立页入口：加载词元详情 API、渲染共享详情视图、处理模块切换、返回与跳转位置 | — | `startup_seed.js`, `tokensAdmin.fetchTokenDetail`, `renderTokenDetail` |
+| `ui/token_detail_preferences.js` | 词元详情返回偏好：按键设置中的开关与详情页关闭决策共用，默认不关闭 | `window.TokenDetailPreferences` | `localStorage`, `partialsReady` |
+| `token_detail_entry.js` | 词元详情独立页入口：加载词元详情 API、渲染共享详情视图、处理模块切换、返回来源与动态标签跨页定位 | — | `startup_seed.js`, `tokensAdmin.fetchTokenDetail`, `renderTokenDetail` |
 | `app_bootstrap.js` | 主页启动：等待 `partialsReady` → Foundation 初始化 → 召唤角色区块 → 术语/名称替换 → 代词校验 | `window.replacementsReady`（Promise）| `partialsReady`, `summonCharacters`, `replace_*`, `decompress` |
 | `page_loading.js` | 加载遮罩层：随机文案、动态字距、进度条、完成检查后淡出 | 直接操作 DOM | `window.whenDOMReady`, `window.whenPartialsReady`, `partialsReady` |
 
@@ -1199,7 +1200,7 @@ app_bootstrap.js
 
 | 菜单项 | 用户行为 | 跳转目标 |
 |---|---|---|
-| 按键设置 | 自定义快捷键绑定（展开术语/检查属性/切换主题） | `key-settings-modal` |
+| 按键设置 | 自定义快捷键、调整详情页关闭行为并恢复预设 | `key-settings-modal` |
 | 对局设置 | 调整对局时机播放速度和拖动惯性 | `game-settings-modal` |
 | 功能速查 | 打开帮助面板 | `help_panel.js` toggleHelp() |
 
@@ -1363,7 +1364,7 @@ app_bootstrap.js
 | 刷新 | 点击刷新按钮重新从服务器加载词元数据 |
 | 缩略/详细 | 点击按钮切换显示模式，缩略模式隐藏英文名、颜色标签、序号 |
 | 点击值 | 点击词元的属性值可行内编辑；颜色字段会出现取色器 |
-| 词元标签 / Enter | 点击词元标签或按 Enter 打开词元详情；详情页按词元数据、关联内容、改动记录、同语义词元切换查看 |
+| 词元标签 / Enter | 点击词元标签或按 Enter 打开词元详情；详情页按关联内容、改动记录、同内容词元切换查看，关联内容中的动态标签双击回主站定位；返回后是否关闭详情页由设置控制，默认不关闭 |
 | 跳转按钮 | 点击跳转按钮可跳转到对应面板的术语/牌/武将/技能位置 |
 | 日志面板 | 展开底部日志面板查看词元变更历史 |
 | 日志操作 | 复制、删除或清空词元日志记录 |

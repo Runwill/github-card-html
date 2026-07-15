@@ -1,5 +1,5 @@
 // 上下文帮助面板：按 ? 或从设置菜单打开，显示当前面板相关提示
-import { elem as node } from '../admin/log_utils.js?v=202607072241';
+import { elem as node } from '../admin/log_utils.js?v=202607082330';
 
   let data = null;
   let popoverEl = null;
@@ -40,7 +40,6 @@ import { elem as node } from '../admin/log_utils.js?v=202607072241';
       debug: 'help.term.viewDebug'
     },
     token_detail: {
-      document: 'tokens.detail.tabDocument',
       related: 'tokens.detail.tabRelated',
       logs: 'tokens.detail.tabLogs',
       peers: 'tokens.detail.tabPeers'
@@ -71,7 +70,7 @@ import { elem as node } from '../admin/log_utils.js?v=202607072241';
 
   function getTokenDetailView() {
     var tab = document.querySelector('.tokens-detail-tab.is-active[data-token-detail-tab]');
-    return tab ? tab.getAttribute('data-token-detail-tab') : 'document';
+    return tab ? tab.getAttribute('data-token-detail-tab') : 'related';
   }
 
   function getPanelView(panelId) {

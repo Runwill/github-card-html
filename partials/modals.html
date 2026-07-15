@@ -192,6 +192,10 @@
           <span class="info-label" data-i18n="keySettings.toggleTheme">切换主题</span>
           <button id="key-bind-toggle-theme" class="btn btn--sm key-bind-btn">T</button>
         </div>
+        <div class="info-row">
+          <span class="info-label" data-i18n="keySettings.tokenDetailClose">返回主站后关闭详情页</span>
+          <button id="token-detail-close-toggle" class="btn btn--sm key-bind-btn" type="button" aria-pressed="false">否</button>
+        </div>
       </section>
       <section class="key-settings-pane" id="key-settings-pane-terms" data-key-settings-pane="terms" role="tabpanel" aria-labelledby="key-settings-tab-terms">
         <div class="info-row">
@@ -236,7 +240,10 @@
         </div>
       </section>
       <div class="info-hint" data-i18n="keySettings.hint">
-        按下 Esc 或 Backspace 可清除设置。
+        录制按键时，Esc 恢复该项预设，Backspace 清除绑定。
+      </div>
+      <div class="settings-actions">
+        <button type="button" id="key-settings-reset" class="btn btn--sm btn--ghost" data-i18n="keySettings.reset">恢复预设</button>
       </div>
     </div>
     <div id="key-settings-message" class="modal-message"></div>

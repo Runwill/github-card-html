@@ -1,41 +1,41 @@
-import './ui/theme.js?v=202607072241';
-import './ui/color_utils.js?v=202607072241';
-import './state/term_status.js?v=202607072241';
-import '../i18n/strings.js?v=202607072241';
-import './admin/tokens/i18n/strings.js?v=202607072241';
-import './i18n/i18n.js?v=202607072241';
-import './api/endpoints.js?v=202607072241';
-import './auth/login_check.js?v=202607072241';
-import './ui/theme_toggle_button.js?v=202607072241';
-import './ui/lang_toggle_button.js?v=202607072241';
-import './ui/key_bindings.js?v=202607072241';
-import './ui/help_panel.js?v=202607072241';
-import './admin/tokens/state.js?v=202607072241';
-import './admin/tokens/utils.js?v=202607072241';
-import './admin/tokens/api.js?v=202607072241';
-import './animation/highlight.js?v=202607072241';
-import './button/utils.js?v=202607072241';
-import './button/hide.js?v=202607072241';
-import './button/replace.js?v=202607072241';
-import './button/wave.js?v=202607072241';
-import './replace/utils.js?v=202607072241';
-import './replace/replace_common.js?v=202607072241';
-import './replace/decompress.js?v=202607072241';
-import './replace/character_name.js?v=202607072241';
-import './replace/skill_name.js?v=202607072241';
-import './replace/term.js?v=202607072241';
-import './replace/card_name.js?v=202607072241';
-import './ui/tooltip.js?v=202607072241';
-import './ui/event_bindings.js?v=202607072241';
+import './ui/theme.js?v=202607082330';
+import './ui/color_utils.js?v=202607082330';
+import './state/term_status.js?v=202607082330';
+import '../i18n/strings.js?v=202607120045';
+import './admin/tokens/i18n/strings.js?v=202607082330';
+import './i18n/i18n.js?v=202607082330';
+import './ui/token_detail_preferences.js?v=202607160254';
+import './api/endpoints.js?v=202607082330';
+import './auth/login_check.js?v=202607082330';
+import './ui/theme_toggle_button.js?v=202607082330';
+import './ui/key_bindings.js?v=202607082330';
+import './ui/help_panel.js?v=202607082330';
+import './admin/tokens/state.js?v=202607082330';
+import './admin/tokens/utils.js?v=202607082330';
+import './admin/tokens/api.js?v=202607082330';
+import './animation/highlight.js?v=202607082330';
+import './button/utils.js?v=202607082330';
+import './button/hide.js?v=202607082330';
+import './button/replace.js?v=202607082330';
+import './button/wave.js?v=202607082330';
+import './replace/utils.js?v=202607082330';
+import './replace/replace_common.js?v=202607082330';
+import './replace/decompress.js?v=202607082330';
+import './replace/character_name.js?v=202607082330';
+import './replace/skill_name.js?v=202607082330';
+import './replace/term.js?v=202607082330';
+import './replace/card_name.js?v=202607082330';
+import './ui/tooltip.js?v=202607082330';
+import './ui/event_bindings.js?v=202607082330';
 import {
   renderDetail,
   renderTokenInline,
   labelOf,
-  semanticLine,
+  detailSubtitleLine,
   collectionName,
   buildLocatorUrl,
   buildTokenDetailUrl
-} from './admin/tokens/ui/detail.js?v=202607072241';
+} from './admin/tokens/ui/detail.js?v=202607082330';
 
 const T = window.tokensAdmin;
 let currentDetail = null;
@@ -63,28 +63,20 @@ function updateHeader(detail) {
   const title = qs('#token-detail-title');
   const subtitle = qs('#token-detail-subtitle');
   const meta = qs('#token-detail-meta');
-  const shell = qs('.token-detail-page__shell');
   const label = labelOf(detail);
-  const semantic = detail?.semantic || {};
   const token = detail?.token || {};
   if (title) {
     title.removeAttribute('data-i18n');
     title.innerHTML = renderTokenInline(detail);
   }
-  if (subtitle) subtitle.textContent = semanticLine(detail);
-  if (shell) {
-    const accent = typeof token.color === 'string' && token.color.trim() ? token.color.trim() : '';
-    if (accent) shell.style.setProperty('--token-detail-accent', accent);
-    else shell.style.removeProperty('--token-detail-accent');
-  }
+  if (subtitle) subtitle.textContent = detailSubtitleLine(detail);
   if (meta) {
     meta.innerHTML = [
       ['tokens.detail.collection', '类型', collectionName(detail.collection)],
-      ['tokens.detail.semanticType', '语义类型', semantic.targetType || '-'],
-      ['tokens.detail.semanticKey', '语义 key', semantic.key || '-'],
-      ['ID', 'ID', detail.id || '-']
-    ].map(([key, fallback, value]) => {
-      const labelText = key === 'ID' ? 'ID' : tr(key, fallback);
+      ['tokens.detail.field.strength', '强度', token.strength],
+      ['tokens.detail.field.color', '颜色', token.color]
+    ].filter(([, , value]) => value !== undefined && value !== null && String(value) !== '').map(([key, fallback, value]) => {
+      const labelText = tr(key, fallback);
       return '<div class="token-detail-meta__item"><span>' +
         T.esc(labelText) + '</span><strong>' + T.esc(value) + '</strong></div>';
     }).join('');
@@ -190,14 +182,46 @@ function fallbackToSource() {
   window.location.href = 'index.html?openPanel=' + encodeURIComponent(sourcePanel || 'panel_tokens');
 }
 
-function closeAfterAck() {
-  try { window.close(); } catch (_) {}
+function shouldCloseAfterReturn() {
+  return window.TokenDetailPreferences?.shouldCloseOnReturn?.() === true;
+}
+
+function hasOpenOpener() {
+  try { return !!(window.opener && !window.opener.closed); } catch (_) { return false; }
+}
+
+function activateOpener() {
+  try {
+    const source = window.opener;
+    if (!source || source.closed) return false;
+    const targetName = 'card-html-return-' + nextReturnRequestId();
+    source.name = targetName;
+    const activated = window.open('', targetName);
+    if (activated !== source) {
+      try { if (activated) activated.close(); } catch (_) {}
+      return false;
+    }
+    activated.focus();
+    return true;
+  } catch (_) {
+    return false;
+  }
 }
 
 function sendReturnRequest(payload, fallback) {
   const requestId = nextReturnRequestId();
-  const channel = openReturnChannel();
   const data = Object.assign({ source: TOKEN_DETAIL_CHANNEL, requestId }, payload || {});
+  if (!shouldCloseAfterReturn()) {
+    if (!postReturnMessage(data, null) || !activateOpener()) {
+      fallback();
+      return;
+    }
+    setTimeout(() => {
+      try { if (document.hasFocus()) fallback(); } catch (_) {}
+    }, 160);
+    return;
+  }
+  const channel = openReturnChannel();
   const ack = waitForReturnAck(requestId, channel);
   const sent = postReturnMessage(data, channel);
   if (!sent) {
@@ -207,44 +231,26 @@ function sendReturnRequest(payload, fallback) {
   }
   ack.then(received => {
     if (received) {
-      closeAfterAck();
+      if (shouldCloseAfterReturn()) {
+        try { window.close(); } catch (_) {}
+      }
       return;
     }
     fallback();
   });
 }
 
-function focusOpenerAndClose() {
-  try {
-    if (!window.opener || window.opener.closed) return false;
-    window.opener.focus();
-    closeAfterAck();
-    return true;
-  } catch (_) {
-    return false;
-  }
-}
-
 function returnToSource() {
-  if (focusOpenerAndClose()) return;
-  if (canHistoryBackToSource()) {
+  if (!hasOpenOpener() && canHistoryBackToSource()) {
     fallbackToSource();
     return;
   }
   sendReturnRequest({ type: 'source' }, fallbackToSource);
 }
 
-function returnToTokens() {
-  returnToSource();
-}
-
-function returnToLocator(locator) {
-  sendReturnRequest({ type: 'locator', locator }, () => { window.location.href = buildLocatorUrl(locator); });
-}
-
 function routeToMainLocator(locator) {
   if (!locator) return false;
-  returnToLocator(locator);
+  sendReturnRequest({ type: 'locator', locator }, () => { window.location.href = buildLocatorUrl(locator); });
   return true;
 }
 
@@ -266,11 +272,6 @@ function installDetailBridges() {
       return routeToMainLocator(locator);
     },
     cancel() {}
-  });
-  window.TokenDetailPage = Object.assign(window.TokenDetailPage || {}, {
-    returnToLocator,
-    returnToSource,
-    returnToTokens
   });
 }
 
@@ -319,9 +320,6 @@ function bindActions() {
   qs('#token-detail-back')?.addEventListener('click', () => {
     returnToSource();
   });
-  qs('#token-detail-help')?.addEventListener('click', () => {
-    window.openHelpPanel?.();
-  });
   qs('#token-detail-content')?.addEventListener('click', ev => {
     const tab = ev.target && ev.target.closest ? ev.target.closest('[data-token-detail-tab]') : null;
     if (tab) {
@@ -338,15 +336,6 @@ function bindActions() {
       if (collection && id) window.location.href = buildTokenDetailUrl(collection, id, { sourcePanel: parseParams().sourcePanel });
       return;
     }
-    const btn = ev.target && ev.target.closest ? ev.target.closest('[data-token-detail-goto]') : null;
-    if (!btn) return;
-    ev.preventDefault();
-    const locator = currentDetail?.semantic?.locator;
-    if (!locator) {
-      setStatus(tr('tokens.go.notFound', '未找到跳转目标'), 'error');
-      return;
-    }
-    returnToLocator(locator);
   });
 }
 
@@ -366,10 +355,10 @@ async function loadDetail() {
     const detail = await T.fetchTokenDetail(collection, id);
     currentDetail = detail;
     updateHeader(detail);
-    content.innerHTML = renderDetail(detail, { includeSummary: false });
+    content.innerHTML = renderDetail(detail);
     window.i18n?.applySafe?.(content);
     applyPreviewReplacements(qs('.token-detail-page__shell') || content);
-    setActiveDetailTab('document');
+    setActiveDetailTab('related');
     setStatus('', '');
   } catch (err) {
     const message = err?.message || tr('tokens.detail.loadFailed', '详情加载失败');

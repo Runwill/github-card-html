@@ -27,8 +27,10 @@
     "key-settings-modal": [
       { "keys": ["展开所有术语"], "desc": "help.keybind.expandAll" },
       { "keys": ["切换主题"], "desc": "help.keybind.theme" },
+      { "keys": ["关闭详情页"], "desc": "help.keybind.tokenDetailClose" },
       { "actions": ["inspect_details"], "desc": "help.keybind.inspect" },
       { "keys": ["草稿编辑器"], "desc": "help.keybind.editor" },
+      { "keys": ["恢复预设"], "desc": "help.keybind.reset" },
       { "keys": ["Esc / Backspace"], "desc": "help.keybind.hint" }
     ],
     "game-settings-modal": [
@@ -144,11 +146,7 @@
     "token_detail": {
       "common": [
         { "keys": ["返回来源"], "desc": "help.tokenDetail.back" },
-        { "keys": ["模块按钮"], "desc": "help.tokenDetail.tabs" },
-        { "keys": ["跳转位置"], "desc": "help.tokenDetail.goto" }
-      ],
-      "document": [
-        { "keys": ["词元数据"], "desc": "help.tokenDetail.document" }
+        { "keys": ["模块按钮"], "desc": "help.tokenDetail.tabs" }
       ],
       "related": [
         { "keys": ["展开内容"], "desc": "help.tokenDetail.related" },
@@ -158,7 +156,7 @@
         { "keys": ["改动记录"], "desc": "help.tokenDetail.logs" }
       ],
       "peers": [
-        { "keys": ["同语义词元"], "desc": "help.tokenDetail.peers" }
+        { "keys": ["同内容词元"], "desc": "help.tokenDetail.peers" }
       ]
     },
     "panel_permissions": [

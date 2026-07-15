@@ -1,4 +1,4 @@
-import { LogUtils, esc, parseTimeValue } from '../../log_utils.js?v=202607072241';
+import { LogUtils, esc, parseTimeValue } from '../../log_utils.js?v=202607082330';
 
   const MAX_LOGS = 200;
 

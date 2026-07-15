@@ -32,6 +32,14 @@
     } catch(e) {}
   }
 
+  function restoreDefaults() {
+    if (recordingAction) stopRecording();
+    bindings = {};
+    saveBindings();
+    window.TokenDetailPreferences?.setCloseOnReturn?.(false);
+    updateUI();
+  }
+
   function getBinding(action) {
       if (Object.prototype.hasOwnProperty.call(bindings, action)) return bindings[action];
       return ACTIONS[action] ? ACTIONS[action].default : null;
@@ -167,8 +175,7 @@
     setupCategoryTabs();
     Object.keys(ACTIONS).forEach(action => {
       const btn = actionButton(action);
-      if (btn && !btn.__keyBindingBound) {
-        btn.__keyBindingBound = true;
+      if (btn) {
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
           if (recordingAction === action) stopRecording();
@@ -176,6 +183,8 @@
         });
       }
     });
+    const resetBtn = document.getElementById('key-settings-reset');
+    if (resetBtn) resetBtn.addEventListener('click', restoreDefaults);
   });
 
   document.addEventListener('keydown', (e) => {

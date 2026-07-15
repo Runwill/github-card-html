@@ -1,5 +1,5 @@
 // Shared token-detail renderer.
-import { renderProgramTreeNodes } from '../../../summon/program_panel.js?v=202607072241';
+import { renderProgramTreeNodes } from '../../../summon/program_panel.js?v=202607082330';
 
 const T = window.tokensAdmin || (window.tokensAdmin = {});
 
@@ -20,11 +20,6 @@ function collectionName(collection) {
   return conf ? tr(conf.sectionKey, collection) : collection;
 }
 
-function shortId(id) {
-  const s = String(id || '');
-  return s.length > 12 ? s.slice(0, 4) + '...' + s.slice(-6) : s;
-}
-
 function primitiveText(value) {
   if (value == null) return '';
   if (typeof value === 'string') return value;
@@ -32,25 +27,19 @@ function primitiveText(value) {
   try { return JSON.stringify(value, null, 2); } catch (_) { return String(value); }
 }
 
-function visibleKeys(value) {
-  if (!value || typeof value !== 'object') return [];
-  const hide = T.HIDE_KEYS;
-  return Object.keys(value).filter(key => !(hide && hide.has && hide.has(key)));
-}
-
 function labelOf(detail) {
   const semantic = detail && detail.semantic || {};
   const token = detail && detail.token || {};
-  return semantic.label || token.cn || token.name || token.en || token.id || detail?.id || tr('tokens.detail.title', '词元详情');
+  return semantic.label || token.cn || token.name || token.en || tr('tokens.detail.unnamed', '未命名词元');
 }
 
-function semanticLine(detail) {
-  const semantic = detail && detail.semantic || {};
-  return [
-    collectionName(detail && detail.collection),
-    semantic.targetType || '',
-    semantic.key || ''
-  ].filter(Boolean).join(' · ');
+function detailSubtitleLine(detail) {
+  const token = detail && detail.token || {};
+  const label = labelOf(detail);
+  const alias = [token.en, token.name, token.cn]
+    .map(value => String(value == null ? '' : value).trim())
+    .find(value => value && value !== label);
+  return [collectionName(detail && detail.collection), alias].filter(Boolean).join(' / ');
 }
 
 function safeTagName(value) {
@@ -121,58 +110,6 @@ function detailFromPeer(peer, currentDetail) {
   };
 }
 
-function renderMetaChip(label, value, className = '') {
-  const extra = className ? ' ' + className : '';
-  return '<span class="tokens-detail-chip' + extra + '"><i>' + esc(label) + '</i><strong>' + esc(value || '-') + '</strong></span>';
-}
-
-function renderJsonLeaf(key, value, path) {
-  return '<div class="tokens-detail-kv__row" data-path="' + esc(path || key || '') + '">' +
-    '<div class="tokens-detail-kv__key">' + esc(key || 'value') + '</div>' +
-    '<pre class="tokens-detail-kv__value">' + esc(primitiveText(value)) + '</pre>' +
-  '</div>';
-}
-
-function renderJsonTree(value, path = '', depth = 0) {
-  if (value == null || typeof value !== 'object') return renderJsonLeaf(path || 'value', value, path);
-  const keys = Array.isArray(value) ? value.map((_, index) => String(index)) : visibleKeys(value);
-  if (!keys.length) return '<div class="tokens-detail-empty">' + esc(tr('common.empty', '空')) + '</div>';
-  return keys.map(key => {
-    const child = value[key];
-    const childPath = path ? path + '.' + key : key;
-    if (child && typeof child === 'object') {
-      const count = Array.isArray(child) ? child.length : visibleKeys(child).length;
-      const open = depth < 2 ? ' open' : '';
-      return '<details class="tokens-detail-kv__nest"' + open + '>' +
-        '<summary><span>' + esc(key) + '</span><i>' + esc(String(count)) + '</i></summary>' +
-        '<div class="tokens-detail-kv__children">' + renderJsonTree(child, childPath, depth + 1) + '</div>' +
-      '</details>';
-    }
-    return renderJsonLeaf(key, child, childPath);
-  }).join('');
-}
-
-function renderFieldGrid(detail) {
-  const token = detail && detail.token || {};
-  const fields = [
-    ['en', token.en],
-    ['cn', token.cn],
-    ['name', token.name],
-    ['id', token.id],
-    ['strength', token.strength],
-    ['color', token.color]
-  ].filter(([, value]) => value !== undefined && value !== null && String(value) !== '');
-
-  if (!fields.length) return '<div class="tokens-detail-empty">' + esc(tr('common.empty', '空')) + '</div>';
-
-  return '<div class="tokens-detail-fields">' + fields.map(([label, value]) =>
-    '<div class="tokens-detail-field">' +
-      '<span>' + esc(label) + '</span>' +
-      '<strong>' + esc(primitiveText(value)) + '</strong>' +
-    '</div>'
-  ).join('') + '</div>';
-}
-
 function rawProgramSource(match) {
   if (!match || typeof match !== 'object') return '';
   if (Array.isArray(match.nodes)) return renderProgramTreeNodes(match.nodes, []);
@@ -184,20 +121,33 @@ function rawProgramSource(match) {
   return '';
 }
 
+function programMatchDepth(match) {
+  if (!match || typeof match !== 'object') return 0;
+  const numeric = [match.depth, match.level, match.nodeDepth, match.node?.depth]
+    .map(value => Number(value))
+    .find(value => Number.isFinite(value) && value > 0);
+  if (numeric) return Math.min(8, Math.floor(numeric));
+
+  const path = Array.isArray(match.path) ? match.path
+    : Array.isArray(match.node?.path) ? match.node.path
+    : null;
+  if (path && path.length > 1) return Math.min(8, path.length - 1);
+
+  return 0;
+}
+
 function renderProgramMatch(match, index) {
   const source = rawProgramSource(match);
   const title = tr('tokens.detail.programMatch', '程序页词条 {n}', { n: index + 1 });
   const terms = Array.isArray(match && match.terms) ? match.terms.join(' / ') : '';
+  const depth = programMatchDepth(match);
+  const depthStyle = depth ? ' style="--token-detail-program-depth:' + esc(depth) + '"' : '';
   return '<article class="tokens-detail-program">' +
     '<div class="tokens-detail-program__head">' +
       '<h4>' + esc(title) + '</h4>' +
       (terms ? '<span>' + esc(terms) + '</span>' : '') +
     '</div>' +
-    '<div class="tokens-detail-program__preview" data-dynamic-html-scope>' + source + '</div>' +
-    '<details class="tokens-detail-source">' +
-      '<summary>' + esc(tr('tokens.detail.source', 'HTML 源')) + '</summary>' +
-      '<pre class="scrollbar-thin">' + esc(source) + '</pre>' +
-    '</details>' +
+    '<div class="tokens-detail-program__preview" data-dynamic-html-scope' + depthStyle + '>' + source + '</div>' +
   '</article>';
 }
 
@@ -213,14 +163,11 @@ function renderRelated(detail) {
   }
   const matches = Array.isArray(related.matches) ? related.matches : [];
   let note = '';
-  if (related.status === 'conflict') note = tr('tokens.detail.programConflict', '找到多个程序页词条，请检查语义 key 是否重复。');
+  if (related.status === 'conflict') note = tr('tokens.detail.programConflict', '找到多个程序页词条，请检查关联内容是否重复。');
   else if (related.status === 'none') note = tr('tokens.detail.programNone', '没有找到对应的程序页词条。');
   else if (related.status === 'missing-panel') note = tr('tokens.detail.programMissing', '程序页数据未加载。');
   return '<section class="tokens-detail-section tokens-detail-section--related">' +
-    '<div class="tokens-detail-section__head">' +
-      '<h3>' + esc(tr('tokens.detail.programContent', '程序页展开内容')) + '</h3>' +
-      (related.key ? renderMetaChip(tr('tokens.detail.semanticKey', '语义 key'), related.key) : '') +
-    '</div>' +
+    '<div class="tokens-detail-section__head"><h3>' + esc(tr('tokens.detail.programContent', '程序页展开内容')) + '</h3></div>' +
     (note ? '<div class="tokens-detail-note' + (related.status === 'conflict' ? ' is-warning' : '') + '">' + esc(note) + '</div>' : '') +
     (matches.length ? '<div class="tokens-detail-program-list">' + matches.map(renderProgramMatch).join('') + '</div>' : '') +
   '</section>';
@@ -278,23 +225,10 @@ function renderLogs(titleKey, fallback, list) {
   '</section>';
 }
 
-function renderSemantic(detail) {
-  const semantic = detail.semantic || {};
-  const peers = Array.isArray(semantic.peers) ? semantic.peers : [];
-  const conflict = semantic.targetType === 'term' && peers.length > 1;
-  return '<section class="tokens-detail-summary">' +
-    renderMetaChip(tr('tokens.detail.collection', '类型'), collectionName(detail.collection)) +
-    renderMetaChip(tr('tokens.detail.semanticType', '语义类型'), semantic.targetType || '-') +
-    renderMetaChip(tr('tokens.detail.semanticKey', '语义 key'), semantic.key || '-') +
-    renderMetaChip('ID', shortId(detail.id)) +
-    (conflict ? '<div class="tokens-detail-summary__wide tokens-detail-note is-warning">' + esc(tr('tokens.detail.semanticConflict', '同一语义 key 对应多个词元。')) + '</div>' : '') +
-  '</section>';
-}
-
 function renderPeers(detail) {
   const peers = Array.isArray(detail?.semantic?.peers) ? detail.semantic.peers : [];
   return '<section class="tokens-detail-section">' +
-    '<div class="tokens-detail-section__head"><h3>' + esc(tr('tokens.detail.sameSemantic', '同语义词元')) + '</h3><span>' + peers.length + '</span></div>' +
+    '<div class="tokens-detail-section__head"><h3>' + esc(tr('tokens.detail.sameSemantic', '同内容词元')) + '</h3><span>' + peers.length + '</span></div>' +
     (peers.length ? '<div class="tokens-detail-peers">' + peers.map(peer => {
       const current = peer.current ? ' is-current' : '';
       const extra = peer.strength != null ? ' · S' + peer.strength : '';
@@ -305,7 +239,7 @@ function renderPeers(detail) {
         '<span>' + esc(collectionName(peer.collection) + extra) + '</span>' +
         (peer.current ? '<em>' + esc(tr('tokens.detail.currentToken', '当前词元')) + '</em>' : '') +
       '</button>';
-    }).join('') + '</div>' : '<div class="tokens-detail-empty">' + esc(tr('tokens.detail.noPeers', '暂无同语义词元')) + '</div>') +
+    }).join('') + '</div>' : '<div class="tokens-detail-empty">' + esc(tr('tokens.detail.noPeers', '暂无同内容词元')) + '</div>') +
   '</section>';
 }
 
@@ -320,19 +254,6 @@ function renderDetailTab(id, key, fallback, active, hintKey, hintFallback, count
 function renderDetailPane(id, content, active) {
   return '<section class="tokens-detail-pane' + (active ? ' is-active' : '') + '" data-token-detail-pane="' + esc(id) + '"' + (active ? '' : ' hidden') + '>' +
     content +
-  '</section>';
-}
-
-function renderDocumentPane(detail) {
-  return '<section class="tokens-detail-section tokens-detail-section--document">' +
-    '<div class="tokens-detail-section__head"><h3>' + esc(tr('tokens.detail.document', '词元数据')) + '</h3><span>' + esc(shortId(detail.id)) + '</span></div>' +
-    '<div class="tokens-detail-document">' +
-      renderFieldGrid(detail) +
-      '<div class="tokens-detail-raw">' +
-        '<div class="tokens-detail-raw__title">' + esc(tr('tokens.detail.fullDocument', '完整数据库文档')) + '</div>' +
-        '<div class="tokens-detail-kv">' + renderJsonTree(detail.token || {}) + '</div>' +
-      '</div>' +
-    '</div>' +
   '</section>';
 }
 
@@ -354,23 +275,18 @@ function countLogs(detail) {
   return tokenLogs + relatedLogs;
 }
 
-function renderDetail(detail, options = {}) {
-  const includeSummary = options.includeSummary === true;
+function renderDetail(detail) {
   const peers = Array.isArray(detail?.semantic?.peers) ? detail.semantic.peers.length : 0;
   return '<div class="tokens-detail">' +
-    (includeSummary ? '<div class="tokens-detail__overview">' + renderSemantic(detail) + '</div>' : '') +
     '<aside class="tokens-detail__rail">' +
       '<div class="tokens-detail-tabs" role="tablist">' +
-        renderDetailTab('document', 'tokens.detail.tabDocument', '词元数据', true, 'tokens.detail.tabDocumentHint', '数据库字段', visibleKeys(detail.token || {}).length) +
-        renderDetailTab('related', 'tokens.detail.tabRelated', '关联内容', false, 'tokens.detail.tabRelatedHint', '页面展开', countRelated(detail)) +
+        renderDetailTab('related', 'tokens.detail.tabRelated', '关联内容', true, 'tokens.detail.tabRelatedHint', '页面展开', countRelated(detail)) +
         renderDetailTab('logs', 'tokens.detail.tabLogs', '改动记录', false, 'tokens.detail.tabLogsHint', '词元与内容', countLogs(detail)) +
-        renderDetailTab('peers', 'tokens.detail.tabPeers', '同语义词元', false, 'tokens.detail.tabPeersHint', '语义关联', peers) +
+        renderDetailTab('peers', 'tokens.detail.tabPeers', '同内容词元', false, 'tokens.detail.tabPeersHint', '同一内容', peers) +
       '</div>' +
-      '<button type="button" class="btn btn--secondary btn--sm tokens-detail__goto" data-token-detail-goto>' + esc(tr('tokens.detail.goto', '跳转位置')) + '</button>' +
     '</aside>' +
     '<div class="tokens-detail__panes">' +
-      renderDetailPane('document', renderDocumentPane(detail), true) +
-      renderDetailPane('related', renderRelated(detail), false) +
+      renderDetailPane('related', renderRelated(detail), true) +
       renderDetailPane('logs', renderLogsPane(detail), false) +
       renderDetailPane('peers', renderPeers(detail), false) +
     '</div>' +
@@ -430,9 +346,8 @@ export {
   renderDetail,
   renderTokenInline,
   labelOf,
-  semanticLine,
+  detailSubtitleLine,
   collectionName,
-  shortId,
   buildTokenDetailUrl,
   applyLocator,
   openLocator,
