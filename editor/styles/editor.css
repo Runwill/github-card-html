@@ -1,10 +1,10 @@
-/* editor/styles/editor.css -- 草稿页 HTML 工作台
+/* editor/styles/editor.css -- 共享 HTML 编辑工作台
  *
  * 尺寸继承链：
  *   .draft-page 字号     <- --draft-fs-page (vh)
  *   面板内距 / 间距      <- em（跟随 .draft-page 字号）
  *   控件字号            <- --draft-fs-control (vh)
- *   编辑器栏宽          <- vw；force-landscape 下换 vh
+ *   编辑器栏宽          <- 宿主布局 token；草稿页为三栏，程序页为上一区域 + 下两栏
  *   页面工作高度        <- --draft-page-h (vh)，内部区域按行比例分配
  *   草稿/结构滚动高度   <- grid/flex 剩余空间，内容区内部滚动
  */
@@ -29,8 +29,15 @@ html.force-landscape {
   --editor-inspector-w: clamp(240px, 18.305vh, 360px);
 }
 
-#panel_draft {
+.editor-context {
   color: inherit;
+  --btn-sm-font-size: var(--tp-fs-base, 13px);
+  --btn-sm-padding: 0.462em 0.923em;
+  --editor-node-guide-1: color-mix(in srgb, var(--primary-2) 42%, var(--border));
+  --editor-node-guide-2: color-mix(in srgb, var(--success) 38%, var(--border));
+  --editor-node-guide-3: color-mix(in srgb, var(--danger) 30%, var(--border));
+  --editor-node-guide-4: color-mix(in srgb, var(--primary-3) 58%, var(--border));
+  --editor-node-guide-5: color-mix(in srgb, var(--text-subtle) 60%, var(--border));
   --ui-field-h: var(--admin-input-h, 36px);
   --ui-field-bg: color-mix(in srgb, var(--surface) 96%, var(--bg-soft, var(--surface)));
   --ui-field-radius: var(--radius-md);
@@ -42,12 +49,10 @@ html.force-landscape {
   --ui-action-pad-x: 0.857em;
   --ui-action-fs: var(--draft-fs-control, 14px);
 }
-/* #panel_draft * 已删除——通配符 color:inherit 会压过按钮变体的文字颜色（如 .btn--danger color:#fff），
+/* 编辑器宿主的通配符 color:inherit 已删除——它会压过按钮变体的文字颜色（如 .btn--danger color:#fff），
    草稿页内的文字颜色由 .draft-page 的 color:var(--text) 正常继承即可 */
 
-#panel_draft .draft-page {
-  --btn-sm-font-size: var(--tp-fs-base, 13px);
-  --btn-sm-padding: 0.462em 0.923em;
+.editor-context .draft-page {
   --relation-graph-token: color-mix(in srgb, var(--success) 76%, var(--primary-2));
   --relation-graph-snippet: color-mix(in srgb, var(--danger) 44%, var(--primary-3));
   --relation-graph-selected: color-mix(in srgb, var(--warning, var(--primary-2)) 84%, var(--primary-2));
@@ -56,11 +61,10 @@ html.force-landscape {
   --relation-graph-edge-strong: color-mix(in srgb, var(--primary-2) 70%, var(--text));
   --relation-graph-label: var(--text);
   --relation-graph-label-bg: color-mix(in srgb, var(--surface) 82%, transparent);
-  --editor-node-guide-1: color-mix(in srgb, var(--primary-2) 42%, var(--border));
-  --editor-node-guide-2: color-mix(in srgb, var(--success) 38%, var(--border));
-  --editor-node-guide-3: color-mix(in srgb, var(--danger) 30%, var(--border));
-  --editor-node-guide-4: color-mix(in srgb, var(--primary-3) 58%, var(--border));
-  --editor-node-guide-5: color-mix(in srgb, var(--text-subtle) 60%, var(--border));
+  --draft-live-columns: repeat(auto-fit, minmax(min(28em, 100%), 1fr));
+  --draft-input-display: flex;
+  --draft-preview-pad: 0;
+  --draft-preview-bg: transparent;
   color: var(--text);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
@@ -72,14 +76,18 @@ html.force-landscape {
   padding: 0 0.667em 0.667em;
 }
 
-#panel_draft .draft-module-switch {
+.editor-context [data-editor-source-only][hidden] {
+  display: none;
+}
+
+.editor-context .draft-module-switch {
   min-width: 0;
   display: flex;
   align-items: center;
   justify-content: flex-start;
 }
 
-#panel_draft .draft-module-switch__tabs {
+.editor-context .draft-module-switch__tabs {
   display: inline-flex;
   align-items: stretch;
   gap: 0;
@@ -89,7 +97,7 @@ html.force-landscape {
   background: color-mix(in srgb, var(--surface) 94%, var(--bg-soft, var(--surface)));
 }
 
-#panel_draft .draft-module-tab {
+.editor-context .draft-module-tab {
   min-width: 5.4em;
   margin: 0;
   padding: 0.389em 0.778em;
@@ -107,36 +115,37 @@ html.force-landscape {
               box-shadow var(--dur-fast) var(--ease-default);
 }
 
-#panel_draft .draft-module-tab:hover,
-#panel_draft .draft-module-tab:focus-visible {
+.editor-context .draft-module-tab:hover,
+.editor-context .draft-module-tab:focus-visible {
   color: var(--text);
   background: color-mix(in srgb, var(--primary-2) 8%, var(--surface));
 }
 
-#panel_draft .draft-module-tab.is-active {
+.editor-context .draft-module-tab.is-active {
   color: var(--text);
   border-color: color-mix(in srgb, var(--primary-2) 42%, var(--border));
   background: color-mix(in srgb, var(--primary-2) 13%, var(--surface));
   box-shadow: inset 0 0 0 0.071em color-mix(in srgb, var(--primary-2) 22%, transparent);
 }
 
-#panel_draft .draft-view {
+.editor-context .draft-view {
   min-height: 0;
   min-width: 0;
   overflow: hidden;
 }
 
-#panel_draft .draft-view[hidden] {
+.editor-context .draft-view[hidden] {
   display: none;
 }
 
-#panel_draft .draft-view--editor {
+.editor-context .draft-view--editor {
   display: grid;
   grid-template-rows: minmax(0, var(--draft-live-min-h, 220px)) minmax(0, 1fr);
   gap: 0.778em;
 }
 
-#panel_draft .editor-shell {
+.editor-context .editor-shell {
+  height: var(--editor-shell-height, auto);
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -147,7 +156,7 @@ html.force-landscape {
   padding: 0.5em;
 }
 
-#panel_draft .relation-graph-shell {
+.editor-context .relation-graph-shell {
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -157,7 +166,7 @@ html.force-landscape {
   box-shadow: var(--shadow-panel);
 }
 
-#panel_draft .relation-graph-toolbar {
+.editor-context .relation-graph-toolbar {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
@@ -167,28 +176,28 @@ html.force-landscape {
   border-bottom: 1px solid var(--border);
 }
 
-#panel_draft .relation-graph-title-group {
+.editor-context .relation-graph-title-group {
   min-width: 11em;
   display: flex;
   align-items: baseline;
   gap: 0.556em;
 }
 
-#panel_draft .relation-graph-title-group h2 {
+.editor-context .relation-graph-title-group h2 {
   margin: 0;
   font-size: var(--tp-fs-xl, 16px);
   line-height: var(--lh-tight);
   white-space: nowrap;
 }
 
-#panel_draft .relation-graph-status {
+.editor-context .relation-graph-status {
   color: var(--text-muted);
   font-size: var(--tp-fs-sm, 12px);
   line-height: var(--lh-tight);
   white-space: nowrap;
 }
 
-#panel_draft .relation-graph-tools {
+.editor-context .relation-graph-tools {
   min-width: 0;
   display: flex;
   align-items: center;
@@ -197,17 +206,17 @@ html.force-landscape {
   flex-wrap: wrap;
 }
 
-#panel_draft .relation-graph-search {
+.editor-context .relation-graph-search {
   --draft-field-width: min(18em, 24vw);
   width: min(18em, 24vw);
   min-width: min(10em, 100%);
 }
 
-#panel_draft .relation-graph-mode-button {
+.editor-context .relation-graph-mode-button {
   min-width: 5.6em;
 }
 
-#panel_draft .relation-graph-density {
+.editor-context .relation-graph-density {
   display: inline-flex;
   align-items: center;
   gap: 0.389em;
@@ -218,12 +227,12 @@ html.force-landscape {
   white-space: nowrap;
 }
 
-#panel_draft .relation-graph-range {
+.editor-context .relation-graph-range {
   width: 6.8em;
   margin: 0;
 }
 
-#panel_draft .relation-graph-filter-value {
+.editor-context .relation-graph-filter-value {
   min-width: 2.6em;
   color: var(--text);
   font-size: var(--tp-fs-sm, 12px);
@@ -232,7 +241,7 @@ html.force-landscape {
   text-align: left;
 }
 
-#panel_draft .relation-graph-stage {
+.editor-context .relation-graph-stage {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
@@ -240,7 +249,7 @@ html.force-landscape {
   background: color-mix(in srgb, var(--surface) 97%, var(--bg-soft, var(--surface)));
 }
 
-#panel_draft #relation-graph-canvas {
+.editor-context #relation-graph-canvas {
   display: block;
   width: 100%;
   height: 100%;
@@ -248,15 +257,15 @@ html.force-landscape {
   touch-action: none;
 }
 
-#panel_draft #relation-graph-canvas:active {
+.editor-context #relation-graph-canvas:active {
   cursor: grabbing;
 }
 
-#panel_draft #relation-graph-canvas.is-hovering-node {
+.editor-context #relation-graph-canvas.is-hovering-node {
   cursor: pointer;
 }
 
-#panel_draft .relation-graph-empty {
+.editor-context .relation-graph-empty {
   position: absolute;
   inset: 0;
   display: flex;
@@ -267,12 +276,12 @@ html.force-landscape {
   pointer-events: none;
 }
 
-#panel_draft .relation-graph-empty[hidden],
-#panel_draft .relation-graph-detail[hidden] {
+.editor-context .relation-graph-empty[hidden],
+.editor-context .relation-graph-detail[hidden] {
   display: none;
 }
 
-#panel_draft .relation-graph-legend {
+.editor-context .relation-graph-legend {
   position: absolute;
   left: 0.667em;
   bottom: 0.667em;
@@ -289,43 +298,43 @@ html.force-landscape {
   pointer-events: none;
 }
 
-#panel_draft .relation-graph-legend span {
+.editor-context .relation-graph-legend span {
   display: inline-flex;
   align-items: center;
   gap: 0.333em;
   white-space: nowrap;
 }
 
-#panel_draft .relation-graph-scale {
+.editor-context .relation-graph-scale {
   padding-left: 0.667em;
   border-left: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
 }
 
-#panel_draft .relation-graph-dot {
+.editor-context .relation-graph-dot {
   width: 0.778em;
   height: 0.778em;
   border-radius: var(--radius-full);
   display: inline-block;
 }
 
-#panel_draft .relation-graph-dot--token {
+.editor-context .relation-graph-dot--token {
   background: var(--relation-graph-token);
 }
 
-#panel_draft .relation-graph-dot--snippet {
+.editor-context .relation-graph-dot--snippet {
   background: var(--relation-graph-snippet);
 }
 
-#panel_draft .relation-graph-dot--isolated {
+.editor-context .relation-graph-dot--isolated {
   background: var(--relation-graph-isolated);
   opacity: 0.58;
 }
 
-#panel_draft .relation-graph-dot--selected {
+.editor-context .relation-graph-dot--selected {
   background: var(--relation-graph-selected);
 }
 
-#panel_draft .relation-graph-detail {
+.editor-context .relation-graph-detail {
   position: absolute;
   z-index: 2;
   width: min(24em, calc(100% - 1.334em));
@@ -340,7 +349,7 @@ html.force-landscape {
   font-size: var(--draft-fs-control, 14px);
 }
 
-#panel_draft .relation-graph-detail__title {
+.editor-context .relation-graph-detail__title {
   margin: 0 0 0.333em;
   padding: 0;
   font-size: 1em;
@@ -349,19 +358,19 @@ html.force-landscape {
   white-space: normal;
 }
 
-#panel_draft .relation-graph-detail__meta,
-#panel_draft .relation-graph-detail__score,
-#panel_draft .relation-graph-detail__empty {
+.editor-context .relation-graph-detail__meta,
+.editor-context .relation-graph-detail__score,
+.editor-context .relation-graph-detail__empty {
   color: var(--text-muted);
   font-size: var(--tp-fs-sm, 12px);
   line-height: var(--lh-normal);
 }
 
-#panel_draft .relation-graph-detail__score {
+.editor-context .relation-graph-detail__score {
   margin-top: 0.25em;
 }
 
-#panel_draft .relation-graph-detail__subtitle {
+.editor-context .relation-graph-detail__subtitle {
   margin-top: 0.556em;
   color: var(--text);
   font-size: var(--tp-fs-sm, 12px);
@@ -369,14 +378,14 @@ html.force-landscape {
   line-height: var(--lh-tight);
 }
 
-#panel_draft .relation-graph-detail__list {
+.editor-context .relation-graph-detail__list {
   display: flex;
   flex-direction: column;
   gap: 0.333em;
   margin-top: 0.389em;
 }
 
-#panel_draft .relation-graph-detail__item {
+.editor-context .relation-graph-detail__item {
   width: 100%;
   min-width: 0;
   display: grid;
@@ -394,48 +403,74 @@ html.force-landscape {
   cursor: pointer;
 }
 
-#panel_draft .relation-graph-detail__item:hover,
-#panel_draft .relation-graph-detail__item:focus-visible {
+.editor-context .relation-graph-detail__item:hover,
+.editor-context .relation-graph-detail__item:focus-visible {
   border-color: color-mix(in srgb, var(--primary-2) 46%, var(--border));
   background: color-mix(in srgb, var(--primary-2) 9%, var(--surface));
 }
 
-#panel_draft .relation-graph-detail__item span:first-child {
+.editor-context .relation-graph-detail__item span:first-child {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-#panel_draft .draft-live {
+.editor-context .draft-live {
   min-height: 0;
   overflow: hidden;
 }
 
-#panel_draft .editor-toolbar,
-#panel_draft .editor-log__header {
+.editor-context .editor-toolbar,
+.editor-context .editor-log__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.444em;
 }
 
-#panel_draft .editor-toolbar h2 {
+.editor-context .editor-toolbar h2 {
   margin: 0;
   line-height: var(--lh-tight);
   font-size: var(--tp-fs-xl, 16px);
 }
 
-#panel_draft .draft-live__grid {
+.editor-context .editor-toolbar__identity {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.editor-context .editor-toolbar__identity {
+  flex: 1 1 auto;
+  gap: 0.556em;
+  flex-wrap: wrap;
+}
+
+.editor-context .editor-source-status {
+  color: var(--text-muted);
+  font-size: var(--draft-fs-control, 14px);
+  line-height: var(--lh-tight);
+}
+
+.editor-context .editor-source-status.is-dirty {
+  color: var(--primary-2);
+}
+
+.editor-context .editor-source-status.is-error {
+  color: var(--danger);
+}
+
+.editor-context .draft-live__grid {
   height: 100%;
   min-height: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(28em, 100%), 1fr));
+  grid-template-columns: var(--draft-live-columns);
   gap: 0.667em;
   padding: 0;
 }
 
-#panel_draft .draft-pane {
+.editor-context .draft-pane {
   min-width: 0;
   min-height: 0;
   display: flex;
@@ -443,7 +478,11 @@ html.force-landscape {
   gap: 0;
 }
 
-#panel_draft .editor-subtitle {
+.editor-context .draft-pane--input {
+  display: var(--draft-input-display);
+}
+
+.editor-context .editor-subtitle {
   color: var(--text-muted);
   font-size: var(--draft-fs-control, 14px);
   font-weight: 600;
@@ -451,7 +490,7 @@ html.force-landscape {
   margin-bottom: 0.333em;
 }
 
-#panel_draft #htmlInput {
+.editor-context #htmlInput {
   width: 100%;
   flex: 1 1 auto;
   min-height: 0;
@@ -472,22 +511,22 @@ html.force-landscape {
               box-shadow var(--dur-fast) var(--ease-default);
 }
 
-#panel_draft #htmlInput::placeholder {
+.editor-context #htmlInput::placeholder {
   color: var(--text-subtle);
   font-family: var(--font-ui, inherit);
   line-height: var(--lh-relaxed);
   opacity: 0.82;
 }
 
-#panel_draft #htmlInput:placeholder-shown {
+.editor-context #htmlInput:placeholder-shown {
   font-family: var(--font-ui, inherit);
 }
 
-#panel_draft #htmlInput:hover {
+.editor-context #htmlInput:hover {
   border-color: color-mix(in srgb, var(--primary-2) 32%, var(--border));
 }
 
-#panel_draft #htmlInput:focus {
+.editor-context #htmlInput:focus {
   border-color: var(--primary-2);
   background: var(--surface);
   box-shadow: none;
@@ -495,45 +534,47 @@ html.force-landscape {
   outline-offset: -0.071em;
 }
 
-#panel_draft .draftBlock {
+.editor-context .draftBlock {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  padding: 0;
-  background: transparent;
+  padding: var(--draft-preview-pad);
+  background: var(--draft-preview-bg);
   line-height: var(--lh-relaxed);
 }
 
-#panel_draft .editor-toolbar {
+.editor-context .editor-toolbar {
   padding: 0 0 0.444em;
   margin-bottom: 0.444em;
   border-bottom: 1px solid var(--border);
 }
 
-#panel_draft .editor-toolbar__actions,
-#panel_draft .editor-button-row {
+.editor-context .editor-toolbar__actions,
+.editor-context .editor-button-row {
   display: flex;
   align-items: center;
   gap: 0.333em;
   flex-wrap: wrap;
 }
 
-#panel_draft .editor-toolbar__actions {
+.editor-context .editor-toolbar__actions {
   justify-content: flex-end;
 }
 
-#panel_draft .editor-workspace {
+.editor-context .editor-workspace {
   flex: 1 1 auto;
   height: 100%;
   min-height: 0;
   overflow: auto;
-  display: flex;
+  display: var(--editor-workspace-display, flex);
+  grid-template-columns: var(--editor-workspace-columns, none);
+  grid-template-rows: var(--editor-workspace-rows, none);
   align-items: stretch;
   gap: 0.667em;
   flex-wrap: nowrap;
 }
 
-#panel_draft .editor-pane {
+.editor-context .editor-pane {
   height: 100%;
   min-height: 0;
   min-width: 0;
@@ -547,28 +588,34 @@ html.force-landscape {
   background: color-mix(in srgb, var(--surface) 96%, var(--bg-soft, var(--surface)));
 }
 
-#panel_draft .editor-palette {
+.editor-context .editor-palette {
   flex: 1 1 var(--editor-palette-w, 300px);
+  grid-column: var(--editor-palette-column, auto);
+  grid-row: var(--editor-palette-row, auto);
 }
 
-#panel_draft .editor-tree-pane {
+.editor-context .editor-tree-pane {
   flex: 2.1 1 31em;
+  grid-column: var(--editor-tree-column, auto);
+  grid-row: var(--editor-tree-row, auto);
   position: relative;
 }
 
-#panel_draft .editor-inspector {
+.editor-context .editor-inspector {
   flex: 1.2 1 var(--editor-inspector-w, 350px);
+  grid-column: var(--editor-inspector-column, auto);
+  grid-row: var(--editor-inspector-row, auto);
   overflow: auto;
 }
 
-#panel_draft .editor-search,
-#panel_draft .relation-graph-search,
-#panel_draft .editor-field .admin-input {
+.editor-context .editor-search,
+.editor-context .relation-graph-search,
+.editor-context .editor-attribute-row .admin-input {
   width: var(--draft-field-width, 100%);
   margin: 0;
 }
 
-#panel_draft .editor-field .admin-input:disabled {
+.editor-context .editor-attribute-row .admin-input:disabled {
   color: var(--text-subtle);
   background: color-mix(in srgb, var(--surface) 80%, var(--border) 20%);
   border-color: color-mix(in srgb, var(--border) 72%, transparent);
@@ -576,40 +623,40 @@ html.force-landscape {
   opacity: 1;
 }
 
-#panel_draft .editor-search {
+.editor-context .editor-search {
   appearance: none;
   padding-inline-start: 0.857em;
 }
 
-#panel_draft .admin-input-group.editor-search-row {
+.editor-context .admin-input-group.editor-search-row {
   width: 100%;
   max-width: 100%;
   --ui-field-radius: var(--radius-sm);
 }
 
-#panel_draft .editor-node-tag,
-#panel_draft .editor-node-attrs,
-#panel_draft .editor-log__entry,
-#panel_draft .editor-log__empty {
+.editor-context .editor-node-tag,
+.editor-context .editor-node-attrs,
+.editor-context .editor-log__entry,
+.editor-context .editor-log__empty {
   color: var(--text-muted);
   font-size: var(--tp-fs-sm, 12px);
 }
 
-#panel_draft :is(.editor-tree, .editor-log__list) {
+.editor-context :is(.editor-tree, .editor-log__list) {
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--border) 58%, transparent) transparent;
 }
 
-#panel_draft :is(.editor-tree, .editor-log__list)::-webkit-scrollbar-thumb {
+.editor-context :is(.editor-tree, .editor-log__list)::-webkit-scrollbar-thumb {
   background-color: color-mix(in srgb, var(--border) 58%, transparent);
   border-radius: var(--radius-pill);
 }
 
-#panel_draft :is(.editor-tree, .editor-log__list):hover::-webkit-scrollbar-thumb {
+.editor-context :is(.editor-tree, .editor-log__list):hover::-webkit-scrollbar-thumb {
   background-color: color-mix(in srgb, var(--text-subtle) 42%, transparent);
 }
 
-#panel_draft .editor-entry-list {
+.editor-context .editor-entry-list {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
@@ -619,11 +666,11 @@ html.force-landscape {
   padding-right: 0.222em;
 }
 
-#panel_draft .editor-entry-list--compact {
+.editor-context .editor-entry-list--compact {
   max-height: 8.5em;
 }
 
-#panel_draft .editor-entry {
+.editor-context .editor-entry {
   --editor-entry-accent: color-mix(in srgb, var(--primary-2) 42%, var(--border));
   width: 100%;
   min-height: 2.05em;
@@ -646,21 +693,21 @@ html.force-landscape {
               transform var(--dur-fast) var(--ease-default);
 }
 
-#panel_draft .editor-entry:hover,
-#panel_draft .editor-entry:focus-visible {
+.editor-context .editor-entry:hover,
+.editor-context .editor-entry:focus-visible {
   border-color: color-mix(in srgb, var(--primary-2) 58%, var(--border));
   background: color-mix(in srgb, var(--primary-2) 8%, var(--surface));
 }
 
-#panel_draft .editor-entry:active {
+.editor-context .editor-entry:active {
   cursor: grabbing;
   transform: translateY(0.5px);
 }
 
-#panel_draft .editor-entry__name,
-#panel_draft .editor-node-label,
-#panel_draft .editor-node-tag,
-#panel_draft .editor-node-attrs {
+.editor-context .editor-entry__name,
+.editor-context .editor-node-label,
+.editor-context .editor-node-tag,
+.editor-context .editor-node-attrs {
   display: block;
   line-height: var(--lh-normal);
   min-width: 0;
@@ -669,7 +716,7 @@ html.force-landscape {
   white-space: nowrap;
 }
 
-#panel_draft .editor-entry__meta {
+.editor-context .editor-entry__meta {
   display: block;
   min-width: 0;
   overflow: hidden;
@@ -680,29 +727,29 @@ html.force-landscape {
   white-space: nowrap;
 }
 
-#panel_draft .editor-entry.has-variant .editor-entry__meta {
+.editor-context .editor-entry.has-variant .editor-entry__meta {
   color: var(--primary-2);
 }
 
-#panel_draft .editor-entry.has-variant {
+.editor-context .editor-entry.has-variant {
   --editor-entry-accent: color-mix(in srgb, var(--primary-2) 70%, #9b5adc);
   background: color-mix(in srgb, var(--primary-2) 7%, var(--surface));
 }
 
-#panel_draft .editor-entry.has-variant.is-variant-active {
+.editor-context .editor-entry.has-variant.is-variant-active {
   border-color: color-mix(in srgb, var(--primary-2) 45%, var(--border));
   background: color-mix(in srgb, var(--primary-2) 16%, var(--surface));
   box-shadow: inset 0 0 0 0.071em color-mix(in srgb, var(--primary-2) 28%, transparent);
 }
 
-#panel_draft .editor-recommendations {
+.editor-context .editor-recommendations {
   border: 1px solid color-mix(in srgb, var(--primary-2) 28%, var(--border));
   border-radius: var(--radius-md);
   padding: 0.444em;
   background: color-mix(in srgb, var(--primary-2) 6%, var(--surface));
 }
 
-#panel_draft .editor-recommendation-head {
+.editor-context .editor-recommendation-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -710,15 +757,15 @@ html.force-landscape {
   margin-bottom: 0.333em;
 }
 
-#panel_draft .editor-recommend-direction {
+.editor-context .editor-recommend-direction {
   --btn-sm-padding: 0.286em 0.714em;
 }
 
-#panel_draft .editor-recommendation-head .editor-subtitle {
+.editor-context .editor-recommendation-head .editor-subtitle {
   margin-bottom: 0;
 }
 
-#panel_draft .editor-tree {
+.editor-context .editor-tree {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
@@ -727,7 +774,7 @@ html.force-landscape {
   padding: 0.222em 0.333em;
 }
 
-#panel_draft .editor-variant-badge {
+.editor-context .editor-variant-badge {
   position: absolute;
   right: 0.667em;
   bottom: 0.667em;
@@ -744,25 +791,25 @@ html.force-landscape {
   pointer-events: none;
 }
 
-#panel_draft .editor-tree.is-drop-root {
+.editor-context .editor-tree.is-drop-root {
   background: color-mix(in srgb, var(--primary-2) 7%, var(--surface));
   outline: 0.143em solid color-mix(in srgb, var(--primary-2) 52%, var(--border));
   outline-offset: -0.143em;
 }
 
-#panel_draft .editor-node-list {
+.editor-context .editor-node-list {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-#panel_draft .editor-node .editor-node-list {
+.editor-context .editor-node .editor-node-list {
   margin-left: 0.95em;
   padding-left: 0.556em;
   border-left: 1px dashed var(--editor-node-guide-color, color-mix(in srgb, var(--border) 84%, transparent));
 }
 
-#panel_draft .editor-node-row {
+.editor-context .editor-node-row {
   --node-accent: var(--primary-2);
   --editor-node-divider-gap: 0.5em;
   position: relative;
@@ -784,46 +831,46 @@ html.force-landscape {
               transform var(--dur-fast) var(--ease-default);
 }
 
-#panel_draft .editor-node-row:hover {
+.editor-context .editor-node-row:hover {
   border-color: color-mix(in srgb, var(--primary-2) 42%, var(--border));
   background: color-mix(in srgb, var(--node-accent) 14%, var(--surface));
 }
 
-#panel_draft .editor-node-row.is-text {
+.editor-context .editor-node-row.is-text {
   border-style: dashed;
   border-color: color-mix(in srgb, var(--text-subtle) 34%, var(--border));
   background: color-mix(in srgb, var(--text-subtle) 7%, var(--surface));
 }
 
-#panel_draft .editor-node-row.is-text .editor-node-side {
+.editor-context .editor-node-row.is-text .editor-node-side {
   background: color-mix(in srgb, var(--text-subtle) 5%, var(--surface));
 }
 
-#panel_draft .editor-node-row.is-selected {
+.editor-context .editor-node-row.is-selected {
   border-color: var(--primary-2);
   background: color-mix(in srgb, var(--primary-2) 14%, var(--surface));
   box-shadow: inset 0 0 0 0.071em var(--primary-ring);
 }
 
-#panel_draft .editor-node-row.is-selected .editor-node-tag {
+.editor-context .editor-node-row.is-selected .editor-node-tag {
   cursor: text;
 }
 
-#panel_draft .editor-node-row.is-selected .editor-node-tag:hover {
+.editor-context .editor-node-row.is-selected .editor-node-tag:hover {
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, var(--primary-2) 58%, transparent);
   text-underline-offset: 0.18em;
 }
 
-#panel_draft .editor-node-row.is-editing {
+.editor-context .editor-node-row.is-editing {
   border-color: color-mix(in srgb, var(--primary-2) 70%, var(--border));
   background: color-mix(in srgb, var(--primary-2) 18%, var(--surface));
   box-shadow: inset 0 0 0 0.071em var(--primary-ring);
   cursor: text;
 }
 
-#panel_draft .editor-node-main,
-#panel_draft .editor-node-side {
+.editor-context .editor-node-main,
+.editor-context .editor-node-side {
   min-width: 0;
   display: flex;
   align-items: center;
@@ -831,26 +878,26 @@ html.force-landscape {
   padding: 0.25em 0.333em;
 }
 
-#panel_draft .editor-node-main {
+.editor-context .editor-node-main {
   padding-left: calc(0.333em + var(--node-toggle-space, 0em));
   border-radius: var(--radius-md) 0 0 var(--radius-md);
 }
 
-#panel_draft .editor-node-side {
+.editor-context .editor-node-side {
   padding-left: var(--editor-node-divider-gap, 0.5em);
   border-left: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
   border-radius: 0 var(--radius-md) var(--radius-md) 0;
   background: color-mix(in srgb, var(--surface) 62%, transparent);
 }
 
-#panel_draft .editor-node-row.is-drop-inside {
+.editor-context .editor-node-row.is-drop-inside {
   border-color: color-mix(in srgb, var(--primary-2) 68%, var(--border));
   background: color-mix(in srgb, var(--primary-2) 18%, var(--surface));
   box-shadow: inset 0 0 0 0.143em color-mix(in srgb, var(--primary-2) 26%, transparent);
 }
 
-#panel_draft .editor-node-row.is-drop-before::before,
-#panel_draft .editor-node-row.is-drop-after::after {
+.editor-context .editor-node-row.is-drop-before::before,
+.editor-context .editor-node-row.is-drop-after::after {
   content: "";
   position: absolute;
   left: 0.444em;
@@ -861,15 +908,15 @@ html.force-landscape {
   pointer-events: none;
 }
 
-#panel_draft .editor-node-row.is-drop-before::before {
+.editor-context .editor-node-row.is-drop-before::before {
   top: -0.286em;
 }
 
-#panel_draft .editor-node-row.is-drop-after::after {
+.editor-context .editor-node-row.is-drop-after::after {
   bottom: -0.286em;
 }
 
-#panel_draft .editor-node-toggle {
+.editor-context .editor-node-toggle {
   width: 1.15em;
   height: 1.15em;
   display: inline-flex;
@@ -882,16 +929,16 @@ html.force-landscape {
   color: var(--text-muted);
 }
 
-#panel_draft .editor-node-label {
+.editor-context .editor-node-label {
   flex: 1 1 auto;
   font-weight: 600;
 }
 
-#panel_draft .editor-node-tag {
+.editor-context .editor-node-tag {
   flex: 1 1 auto;
 }
 
-#panel_draft .editor-node-edit {
+.editor-context .editor-node-edit {
   flex: 1 1 auto;
   min-width: 0;
   width: 100%;
@@ -909,42 +956,70 @@ html.force-landscape {
   box-shadow: inset 0 -0.071em 0 color-mix(in srgb, var(--border) 78%, transparent);
 }
 
-#panel_draft .editor-node-row.is-editing .editor-node-edit {
+.editor-context .editor-node-row.is-editing .editor-node-edit {
   border-color: transparent;
   background: transparent;
   box-shadow: inset 0 -0.071em 0 color-mix(in srgb, var(--primary-2) 46%, var(--border));
 }
 
-#panel_draft .editor-node-edit:focus {
+.editor-context .editor-node-edit:focus {
   outline: none;
   background: transparent;
   box-shadow: inset 0 -0.071em 0 color-mix(in srgb, var(--primary-2) 46%, var(--border));
 }
 
-#panel_draft .editor-field > span {
-  color: var(--text-muted);
-  font-size: var(--tp-fs-sm, 12px);
-  height: var(--admin-input-h, 36px);
-  display: flex;
-  align-items: center;
-  line-height: var(--lh-tight);
-}
-
-#panel_draft .editor-node-attrs {
+.editor-context .editor-node-attrs {
   flex: 0 1 auto;
   max-width: 18em;
   text-align: right;
 }
 
-#panel_draft .editor-field {
-  display: grid;
-  grid-template-columns: minmax(4.8em, max-content) minmax(0, 1fr);
-  align-items: stretch;
+.editor-context .editor-attributes {
+  display: flex;
+  flex-direction: column;
   gap: 0.444em;
   font-size: var(--draft-fs-control, 14px);
 }
 
-#panel_draft .editor-log {
+.editor-context .editor-attributes__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.444em;
+}
+
+.editor-context .editor-attributes__head h3 {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: inherit;
+  line-height: var(--lh-tight);
+}
+
+.editor-context .editor-attribute-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.333em;
+}
+
+.editor-context .editor-attribute-row {
+  display: grid;
+  grid-template-columns: minmax(5.5em, 0.8fr) minmax(0, 1.2fr) auto;
+  align-items: center;
+  gap: 0.333em;
+}
+
+.editor-context .editor-attribute-empty {
+  color: var(--text-subtle);
+  line-height: var(--lh-normal);
+}
+
+.editor-context .editor-attribute-remove {
+  align-self: stretch;
+  min-width: 2.25em;
+  padding-inline: 0.5em;
+}
+
+.editor-context .editor-log {
   display: flex;
   flex-direction: column;
   gap: 0.444em;
@@ -955,13 +1030,13 @@ html.force-landscape {
   border-top: 1px solid var(--border);
 }
 
-#panel_draft .editor-log__header h4 {
+.editor-context .editor-log__header h4 {
   margin: 0;
   font-size: var(--draft-fs-control, 14px);
   line-height: var(--lh-tight);
 }
 
-#panel_draft .editor-log__list {
+.editor-context .editor-log__list {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
@@ -974,19 +1049,19 @@ html.force-landscape {
   background: color-mix(in srgb, var(--surface) 94%, var(--bg-soft, var(--surface)));
 }
 
-#panel_draft .editor-log__entry,
-#panel_draft .editor-log__empty {
+.editor-context .editor-log__entry,
+.editor-context .editor-log__empty {
   line-height: var(--lh-normal);
 }
 
-#panel_draft .editor-log__empty {
+.editor-context .editor-log__empty {
   flex: 1 1 auto;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-#panel_draft .editor-empty {
+.editor-context .editor-empty {
   height: 100%;
   min-height: 0;
   display: flex;
@@ -997,12 +1072,12 @@ html.force-landscape {
   color: var(--text-subtle);
 }
 
-#panel_draft .editor-search-row .editor-search {
+.editor-context .editor-search-row .editor-search {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-#panel_draft .editor-search-row .btn {
+.editor-context .editor-search-row .btn {
   flex: 0 0 auto;
   white-space: nowrap;
 }

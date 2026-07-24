@@ -2,6 +2,6 @@
   'use strict';
   var w = window;
 
-  function handleLogout(){ try { window.endpoints?.clearSession?.(); } catch(_){} window.location.href = 'login.html'; }
+  function handleLogout(){ try { window.endpoints?.clearSession?.(); } catch(_){} window.location.href = window.ThemeState?.withTheme?.('login.html') || 'login.html'; }
 
   w.CardUI.Manager.Controllers.session = { handleLogout: handleLogout };

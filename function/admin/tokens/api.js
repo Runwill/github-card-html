@@ -28,7 +28,7 @@
     try {
       if (!/login\.html$/i.test(location.pathname)) {
         console.warn('登录已过期，请重新登录');
-        location.href = 'login.html';
+        location.href = window.ThemeState?.withTheme?.('login.html') || 'login.html';
       }
     } catch (_) {}
   }

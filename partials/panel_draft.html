@@ -1,4 +1,4 @@
-<div class="tabs-panel" id="panel_draft">
+<div class="tabs-panel editor-context" id="panel_draft">
   <main class="draft-page" data-editor-view="editor">
     <header class="draft-module-switch panel-enter-target" data-i18n-attr="aria-label" data-i18n-aria-label="editor.viewSwitcher.label" aria-label="HTML 编辑模块">
       <div class="draft-module-switch__tabs" role="tablist">
@@ -19,16 +19,20 @@
         </div>
       </section>
 
+      <span id="editor-shell-anchor" hidden></span>
       <section class="editor-shell panel-enter-target" aria-labelledby="editor-title">
           <header class="editor-toolbar panel-enter-target">
-          <h2 id="editor-title" data-i18n="editor.title">HTML 编辑器</h2>
+          <div class="editor-toolbar__identity" data-editor-source-only="draft">
+            <h2 id="editor-title" data-i18n="editor.title">HTML 编辑器</h2>
+            <span class="editor-source-status" id="editor-source-status" aria-live="polite"></span>
+          </div>
           <div class="editor-toolbar__actions">
-            <button type="button" class="btn btn--sm btn--secondary is-active" id="editor-escape-toggle" aria-pressed="true" data-i18n="editor.action.escapeQuotes">转义引号</button>
-            <button type="button" class="btn btn--sm" id="editor-expand-all" data-i18n="editor.action.expandAll">展开</button>
-            <button type="button" class="btn btn--sm" id="editor-collapse-all" data-i18n="editor.action.collapseAll">折叠</button>
-            <button type="button" class="btn btn--sm" id="editor-import-draft" data-i18n="editor.action.importFromDraft">输入</button>
-            <button type="button" class="btn btn--sm" id="editor-apply-output" data-i18n="editor.action.outputToDraft">输出</button>
-            <button type="button" class="btn btn--sm btn--danger btn--lift" id="editor-clear-tree" data-i18n="editor.action.clearTree">清空</button>
+            <button type="button" class="btn btn--sm btn--secondary is-active" id="editor-escape-toggle" aria-pressed="true" data-editor-source-only="draft" data-i18n="editor.action.escapeQuotes">转义引号</button>
+            <button type="button" class="btn btn--sm" id="editor-expand-all" data-editor-advanced-action data-i18n="editor.action.expandAll">展开</button>
+            <button type="button" class="btn btn--sm" id="editor-collapse-all" data-editor-advanced-action data-i18n="editor.action.collapseAll">折叠</button>
+            <button type="button" class="btn btn--sm" id="editor-import-draft" data-editor-source-only="draft" data-i18n="editor.action.importFromDraft">输入</button>
+            <button type="button" class="btn btn--sm" id="editor-apply-output" data-editor-source-only="draft" data-i18n="editor.action.outputToDraft">输出</button>
+            <button type="button" class="btn btn--sm btn--danger btn--lift" id="editor-clear-tree" data-editor-advanced-action data-i18n="editor.action.clearTree">清空</button>
           </div>
         </header>
 
@@ -54,14 +58,13 @@
           </section>
 
           <aside class="editor-pane editor-inspector scrollbar-hidden panel-enter-target" id="editor-inspector" data-i18n-attr="aria-label" data-i18n-aria-label="editor.inspector.title" aria-label="属性">
-            <label class="editor-field">
-              <span>Class</span>
-              <input id="editor-class-input" class="ui-field admin-input" type="text" disabled>
-            </label>
-            <label class="editor-field">
-              <span>epithet</span>
-              <input id="editor-epithet-input" class="ui-field admin-input" type="text" disabled>
-            </label>
+            <section class="editor-attributes" aria-labelledby="editor-attributes-title">
+              <div class="editor-attributes__head">
+                <h3 id="editor-attributes-title" data-i18n="editor.attributes.title">HTML 属性</h3>
+                <button type="button" class="btn btn--xs" id="editor-add-attribute" disabled data-i18n="editor.attributes.add">添加</button>
+              </div>
+              <div class="editor-attribute-list" id="editor-attribute-list"></div>
+            </section>
             <div class="editor-button-row">
               <button type="button" class="btn btn--sm" id="editor-convert-node" data-needs-selection data-i18n="editor.action.convertElement">转为元素</button>
             </div>

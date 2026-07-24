@@ -20,6 +20,7 @@
     const SEL_CLASS = 'is-selected';
     const FOCUS_CLASS = 'is-focused';
     const DATA_KEY = '_customSelect';
+    const SELECTOR = 'select:not([data-cs-wrapped]):not([data-native-select])';
 
     const CHEVRON_SVG = '<svg viewBox="0 0 12 8"><path d="M1 1l5 5 5-5"/></svg>';
 
@@ -27,8 +28,9 @@
 
     function init(root) {
         const container = root || document;
-        const selects = container.querySelectorAll('select:not([data-cs-wrapped])');
+        const selects = container.querySelectorAll(SELECTOR);
         selects.forEach(sel => wrap(sel));
+        _ensureAutoInit();
     }
 
     function wrap(sel) {
@@ -60,6 +62,21 @@
         trigger.setAttribute('role', 'combobox');
         trigger.setAttribute('aria-haspopup', 'listbox');
         trigger.setAttribute('aria-expanded', 'false');
+        ['aria-label', 'aria-labelledby', 'aria-describedby'].forEach(attr => {
+            const value = sel.getAttribute(attr);
+            if (value) trigger.setAttribute(attr, value);
+        });
+        if (!trigger.hasAttribute('aria-label') && !trigger.hasAttribute('aria-labelledby')) {
+            const source = sel.labels?.[0] || (sel.previousElementSibling?.matches('.ui-input-label') ? sel.previousElementSibling : null);
+            if (source) {
+                source.id ||= (sel.id || 'custom-select') + '-label';
+                trigger.setAttribute('aria-labelledby', source.id);
+            }
+        }
+
+        // The custom combobox owns accessibility; the native select only owns value/change compatibility.
+        sel.setAttribute('aria-hidden', 'true');
+        sel.tabIndex = -1;
 
         const label = document.createElement('span');
         label.className = 'custom-select__label';
@@ -105,7 +122,7 @@
 
         // Watch for option mutations (e.g. dynamic character selects)
         const mo = new MutationObserver(() => _buildOptions(ctx));
-        mo.observe(sel, { childList: true, subtree: true });
+        mo.observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
         ctx._observer = mo;
 
         return ctx;
@@ -181,7 +198,7 @@
     }
 
     function _syncLabel(ctx) {
-        const { sel, label, dropdown } = ctx;
+        const { sel, wrapper, trigger, label, dropdown } = ctx;
         const opt = sel.options[sel.selectedIndex];
         label.textContent = opt ? opt.textContent : '';
 
@@ -191,10 +208,15 @@
             items[i].classList.toggle(SEL_CLASS, i === sel.selectedIndex);
             items[i].setAttribute('aria-selected', i === sel.selectedIndex ? 'true' : 'false');
         }
+        wrapper.classList.toggle('is-disabled', sel.disabled);
+        trigger.tabIndex = sel.disabled ? -1 : 0;
+        trigger.setAttribute('aria-disabled', sel.disabled ? 'true' : 'false');
+        if (sel.disabled && wrapper.classList.contains(OPEN_CLASS)) _close(ctx);
     }
 
     function _selectOption(ctx, index) {
         const { sel } = ctx;
+        if (sel.disabled) return;
         if (sel.selectedIndex === index) return;
         sel.selectedIndex = index;
         // Fire native change event so existing listeners work
@@ -203,6 +225,7 @@
     }
 
     function _toggle(ctx) {
+        if (ctx.sel.disabled) return;
         (ctx.wrapper.classList.contains(OPEN_CLASS) ? _close : _open)(ctx);
     }
 
@@ -308,6 +331,7 @@
     }
 
     function _handleKeyDown(e, ctx) {
+        if (ctx.sel.disabled) return;
         const isOpen = ctx.wrapper.classList.contains(OPEN_CLASS);
         const items = ctx.dropdown.children;
         const count = items.length;
@@ -392,6 +416,19 @@
                 _closeAll();
             }
         }, true);
+    }
+
+    let _autoInitObserver = null;
+    function _ensureAutoInit() {
+        if (_autoInitObserver || !document.body) return;
+        _autoInitObserver = new MutationObserver(mutations => {
+            mutations.forEach(mutation => mutation.addedNodes.forEach(node => {
+                if (node.nodeType !== Node.ELEMENT_NODE) return;
+                if (node.matches?.(SELECTOR)) wrap(node);
+                node.querySelectorAll?.(SELECTOR).forEach(select => wrap(select));
+            }));
+        });
+        _autoInitObserver.observe(document.body, { childList: true, subtree: true });
     }
 
     /* ── Expose ────────────────────────────────────────────────────── */

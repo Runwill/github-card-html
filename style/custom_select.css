@@ -22,15 +22,9 @@
     width: 100%;
 }
 
-/* Hide native select visually, keep accessible */
+/* The custom trigger owns accessibility; keep the native select only as a data source. */
 .custom-select > select {
-    position: absolute;
-    opacity: 0;
-    width: 100%;
-    height: 100%;
-    top: 0; left: 0;
-    pointer-events: none;
-    z-index: -1;
+    display: none;
 }
 
 /* ── Trigger (display current value) ───────────────────────────────── */

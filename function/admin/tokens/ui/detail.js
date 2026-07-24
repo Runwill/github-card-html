@@ -1,5 +1,5 @@
 // Shared token-detail renderer.
-import { renderProgramTreeNodes } from '../../../summon/program_panel.js?v=202607082330';
+import { renderProgramTreeNodes } from '../../../summon/program_panel.js?v=202607232219';
 
 const T = window.tokensAdmin || (window.tokensAdmin = {});
 
@@ -129,6 +129,7 @@ function programMatchDepth(match) {
   if (numeric) return Math.min(8, Math.floor(numeric));
 
   const path = Array.isArray(match.path) ? match.path
+    : Array.isArray(match.anchor?.path) ? match.anchor.path
     : Array.isArray(match.node?.path) ? match.node.path
     : null;
   if (path && path.length > 1) return Math.min(8, path.length - 1);
@@ -139,7 +140,7 @@ function programMatchDepth(match) {
 function renderProgramMatch(match, index) {
   const source = rawProgramSource(match);
   const title = tr('tokens.detail.programMatch', '程序页词条 {n}', { n: index + 1 });
-  const terms = Array.isArray(match && match.terms) ? match.terms.join(' / ') : '';
+  const terms = [Array.isArray(match && match.terms) ? match.terms.join(' / ') : '', match && match.partKey || ''].filter(Boolean).join(' · ');
   const depth = programMatchDepth(match);
   const depthStyle = depth ? ' style="--token-detail-program-depth:' + esc(depth) + '"' : '';
   return '<article class="tokens-detail-program">' +
@@ -163,12 +164,11 @@ function renderRelated(detail) {
   }
   const matches = Array.isArray(related.matches) ? related.matches : [];
   let note = '';
-  if (related.status === 'conflict') note = tr('tokens.detail.programConflict', '找到多个程序页词条，请检查关联内容是否重复。');
-  else if (related.status === 'none') note = tr('tokens.detail.programNone', '没有找到对应的程序页词条。');
+  if (related.status === 'none') note = tr('tokens.detail.programNone', '没有找到对应的程序页词条。');
   else if (related.status === 'missing-panel') note = tr('tokens.detail.programMissing', '程序页数据未加载。');
   return '<section class="tokens-detail-section tokens-detail-section--related">' +
     '<div class="tokens-detail-section__head"><h3>' + esc(tr('tokens.detail.programContent', '程序页展开内容')) + '</h3></div>' +
-    (note ? '<div class="tokens-detail-note' + (related.status === 'conflict' ? ' is-warning' : '') + '">' + esc(note) + '</div>' : '') +
+    (note ? '<div class="tokens-detail-note">' + esc(note) + '</div>' : '') +
     (matches.length ? '<div class="tokens-detail-program-list">' + matches.map(renderProgramMatch).join('') + '</div>' : '') +
   '</section>';
 }

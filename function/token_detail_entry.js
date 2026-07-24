@@ -1,32 +1,32 @@
-import './ui/theme.js?v=202607082330';
-import './ui/color_utils.js?v=202607082330';
-import './state/term_status.js?v=202607082330';
-import '../i18n/strings.js?v=202607120045';
-import './admin/tokens/i18n/strings.js?v=202607082330';
-import './i18n/i18n.js?v=202607082330';
-import './ui/token_detail_preferences.js?v=202607160254';
-import './api/endpoints.js?v=202607082330';
-import './auth/login_check.js?v=202607082330';
-import './ui/theme_toggle_button.js?v=202607082330';
-import './ui/key_bindings.js?v=202607082330';
-import './ui/help_panel.js?v=202607082330';
-import './admin/tokens/state.js?v=202607082330';
-import './admin/tokens/utils.js?v=202607082330';
-import './admin/tokens/api.js?v=202607082330';
-import './animation/highlight.js?v=202607082330';
-import './button/utils.js?v=202607082330';
-import './button/hide.js?v=202607082330';
-import './button/replace.js?v=202607082330';
-import './button/wave.js?v=202607082330';
-import './replace/utils.js?v=202607082330';
-import './replace/replace_common.js?v=202607082330';
-import './replace/decompress.js?v=202607082330';
-import './replace/character_name.js?v=202607082330';
-import './replace/skill_name.js?v=202607082330';
-import './replace/term.js?v=202607082330';
-import './replace/card_name.js?v=202607082330';
-import './ui/tooltip.js?v=202607082330';
-import './ui/event_bindings.js?v=202607082330';
+import './ui/theme.js?v=202607232219';
+import './ui/color_utils.js?v=202607232219';
+import './state/term_status.js?v=202607232219';
+import '../i18n/strings.js?v=202607232219';
+import './admin/tokens/i18n/strings.js?v=202607232219';
+import './i18n/i18n.js?v=202607232219';
+import './ui/token_detail_preferences.js?v=202607232219';
+import './api/endpoints.js?v=202607232219';
+import './auth/login_check.js?v=202607232219';
+import './ui/theme_toggle_button.js?v=202607232219';
+import './ui/key_bindings.js?v=202607232219';
+import './ui/help_panel.js?v=202607232219';
+import './admin/tokens/state.js?v=202607232219';
+import './admin/tokens/utils.js?v=202607232331';
+import './admin/tokens/api.js?v=202607232219';
+import './animation/highlight.js?v=202607232219';
+import './button/utils.js?v=202607232219';
+import './button/hide.js?v=202607232219';
+import './button/replace.js?v=202607232219';
+import './button/wave.js?v=202607232219';
+import './replace/utils.js?v=202607232219';
+import './replace/replace_common.js?v=202607232219';
+import './replace/decompress.js?v=202607232219';
+import './replace/character_name.js?v=202607232219';
+import './replace/skill_name.js?v=202607232219';
+import './replace/term.js?v=202607232219';
+import './replace/card_name.js?v=202607232219';
+import './ui/tooltip.js?v=202607232219';
+import './ui/event_bindings.js?v=202607232219';
 import {
   renderDetail,
   renderTokenInline,
@@ -35,7 +35,7 @@ import {
   collectionName,
   buildLocatorUrl,
   buildTokenDetailUrl
-} from './admin/tokens/ui/detail.js?v=202607082330';
+} from './admin/tokens/ui/detail.js?v=202607232219';
 
 const T = window.tokensAdmin;
 let currentDetail = null;
@@ -59,12 +59,36 @@ function setStatus(text, type) {
   el.className = 'token-detail-status' + (type ? ' is-' + type : '');
 }
 
+function tokenRecordAccent(value) {
+  if (value === undefined || value === null || value === '') return '';
+  const invalid = color => new Error(tr('tokens.detail.invalidColor', '词元颜色无效：{color}', { color }));
+  if (typeof value !== 'string') throw invalid(String(value));
+  const color = value.trim();
+  if (!color) return '';
+  const invalidSyntax = color.length > 80 || /(?:var|env|url)\s*\(/i.test(color);
+  const invalidKeyword = /^(?:transparent|currentcolor|inherit|initial|unset|revert(?:-layer)?)$/i.test(color);
+  if (invalidSyntax || invalidKeyword || window.CSS?.supports?.('color', color) !== true) throw invalid(color);
+  const probe = document.createElement('span');
+  probe.style.color = color;
+  if (!probe.style.color) throw invalid(color);
+  return color;
+}
+
+function applyTokenAccent(detail) {
+  const page = qs('.token-detail-page');
+  if (!page) return;
+  const accent = tokenRecordAccent(detail?.token?.color);
+  if (accent) page.style.setProperty('--token-detail-accent', accent);
+  else page.style.removeProperty('--token-detail-accent');
+}
+
 function updateHeader(detail) {
   const title = qs('#token-detail-title');
   const subtitle = qs('#token-detail-subtitle');
   const meta = qs('#token-detail-meta');
   const label = labelOf(detail);
   const token = detail?.token || {};
+  applyTokenAccent(detail);
   if (title) {
     title.removeAttribute('data-i18n');
     title.innerHTML = renderTokenInline(detail);

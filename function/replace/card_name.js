@@ -1,4 +1,4 @@
-window.replace_card_name = function replace_card_name(path, paragraphs = document){
+window.replace_card_name = function replace_card_name(path, paragraphs = document, options = {}){
   // 返回 Promise，供进度条与启动流程感知完成时机
   return fetchJsonCached(path).then(card => {
     // 建立速查 Map: enName -> CardObject
@@ -41,7 +41,8 @@ window.replace_card_name = function replace_card_name(path, paragraphs = documen
         root: paragraphs,
         processor: processLogic,
         dataKey: dataKey,
-        tagNameMap: cardMap
+        tagNameMap: cardMap,
+        observe: options.observe !== false
     });
   })
 };

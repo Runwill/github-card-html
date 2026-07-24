@@ -1,5 +1,11 @@
 var ns = window.CardEditor = window.CardEditor || {};
-var ATTRS = ['class_name', 'epithet'];
+var VOID_HTML_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+var BLOCKED_HTML_TAGS = new Set(['script', 'style', 'iframe', 'embed', 'base', 'meta', 'link']);
+var OBJECT_RESOURCE_ATTRS = new Set(['data', 'type', 'classid', 'codebase', 'archive']);
+var URL_ATTRS = new Set(['href', 'src', 'action', 'formaction', 'poster', 'xlink:href']);
+var PROTOTYPE_ATTRS = new Set(['__proto__', 'prototype', 'constructor']);
+var SAFE_TAG_RE = /^[a-z][a-z0-9:_-]{0,79}$/i;
+var SAFE_ATTR_RE = /^[a-z_:][a-z0-9:._-]{0,79}$/i;
 
 var EDITOR_DATA_BASE = 'editor/data/';
 var editorStaticDataPromise = null;
@@ -43,6 +49,15 @@ function epithetText(item, fallback) {
   return fallback || (Array.isArray(item.epithet) ? item.epithet.map(function (ep) { return ep && ep.cn; }).filter(Boolean).join('/') : '');
 }
 
+function pinyinMeta(item, fallback) {
+  var current = item || {};
+  var parent = fallback || {};
+  return {
+    py: current.pyLabel || current.py || parent.pyLabel || parent.py || '',
+    abbr: current.pyLabelAbbr || current.pyAbbr || parent.pyLabelAbbr || parent.pyAbbr || ''
+  };
+}
+
 function isVariantValue(value) {
   return Array.isArray(value) && Array.isArray(value[0]);
 }
@@ -64,13 +79,30 @@ function stripTags(html) {
   return (div.textContent || '').trim();
 }
 
+function htmlTagNames(html) {
+  var names = [];
+  String(html || '').replace(/<\/?([a-z][a-z0-9:_-]*)/gi, function (_, name) {
+    var normalized = String(name || '').toLowerCase();
+    if (normalized && names.indexOf(normalized) === -1) names.push(normalized);
+    return _;
+  });
+  return names;
+}
+
+function normalizedSearchValues(values) {
+  return (values || []).map(function (value) {
+    return String(value || '').trim().toLowerCase();
+  }).filter(function (value, index, list) {
+    return !!value && list.indexOf(value) === index;
+  });
+}
+
 function mergeInheritedAttributes(openHtml, cNode) {
   if (!/>\s*$/.test(openHtml || '')) return openHtml;
-  var className = (cNode.getAttribute('class') || '').trim();
-  var epithet = (cNode.getAttribute('epithet') || '').trim();
-  var insertion = '';
-  if (className) insertion += ' class="' + escapeAttr(className) + '"';
-  if (epithet) insertion += ' epithet="' + escapeAttr(epithet) + '"';
+  var insertion = Array.from(cNode.attributes || []).map(function (attr) {
+    if (attr.name === 'name' || attr.name === 'type') return '';
+    return ' ' + attr.name + '="' + escapeAttr(attr.value) + '"';
+  }).join('');
   if (!insertion) return openHtml;
   return openHtml.replace(/>\s*$/, insertion + '>');
 }
@@ -146,23 +178,52 @@ function transformToChineseMap(dataList, sourceType) {
 
     var parts = partsForSource(item, sourceType);
     if (parts.length) {
-      if (cn) result[en] = { label: cn, color: color, py: item.py || '', abbr: item.pyAbbr || '' };
+      if (cn) {
+        var itemPinyin = pinyinMeta(item);
+        result[en] = {
+          label: cn,
+          color: color,
+          py: itemPinyin.py,
+          abbr: itemPinyin.abbr,
+          semanticMode: 'children',
+          irreplaceable: item.irreplaceable === true
+        };
+      }
       parts.forEach(function (sub) {
         if (!sub || typeof sub !== 'object') return;
         var partEn = String(sub.en || '').toLowerCase();
         var partCn = sub.cn || '';
         if (!partEn || !partCn) return;
+        var partPinyin = pinyinMeta(sub, item);
         result[partEn] = {
           label: partCn,
           color: sub.termedPart ? String(color || '') + '60' : color,
-          py: item.py || '',
-          abbr: item.pyAbbr || ''
+          py: partPinyin.py,
+          abbr: partPinyin.abbr,
+          semanticMode: 'label',
+          irreplaceable: sub.irreplaceable === true
         };
       });
     } else if (Array.isArray(item.epithet) && item.epithet.length) {
-      result[en] = { label: epithetText(item, cn), color: color, py: item.py || '', abbr: item.pyAbbr || '' };
+      var epithetPinyin = pinyinMeta(item);
+      result[en] = {
+        label: epithetText(item, cn),
+        color: color,
+        py: epithetPinyin.py,
+        abbr: epithetPinyin.abbr,
+        semanticMode: 'label',
+        irreplaceable: item.irreplaceable === true
+      };
     } else {
-      result[en] = { label: cn, color: color, py: item.py || '', abbr: item.pyAbbr || '' };
+      var directPinyin = pinyinMeta(item);
+      result[en] = {
+        label: cn,
+        color: color,
+        py: directPinyin.py,
+        abbr: directPinyin.abbr,
+        semanticMode: 'label',
+        irreplaceable: item.irreplaceable === true
+      };
     }
   });
   return result;
@@ -172,17 +233,26 @@ function makeEntry(key, value, chineseMap, pinyinTable, source) {
   var variants = normalizeVariants(value);
   var html = variants.map(function (pair) { return String(pair[0] || '') + String(pair[1] || ''); }).join(' ');
   var plain = stripTags(html);
-  var meta = (chineseMap[String(key).toLowerCase()] || {});
+  var tagNames = htmlTagNames(html);
+  var meta = chineseMap[tagNames[0]] || chineseMap[String(key).toLowerCase()] || {};
+  var generatedPinyin = pinyinSearchParts(key + ' ' + plain, pinyinTable);
+  var searchIndex = {
+    names: normalizedSearchValues([key, plain]),
+    english: normalizedSearchValues(tagNames),
+    pinyin: normalizedSearchValues([meta.py, generatedPinyin.full, generatedPinyin.compact]),
+    initials: normalizedSearchValues([meta.abbr, generatedPinyin.abbr])
+  };
   return {
     key: key,
     value: value,
     source: source,
     hasVariant: variants.length > 1,
-    searchText: [key, html, plain, meta.py || '', meta.abbr || '', pinyinSearchText(key + ' ' + plain, pinyinTable)].join(' ').toLowerCase()
+    searchIndex: searchIndex,
+    searchText: [key, html, plain].concat(searchIndex.pinyin, searchIndex.initials).join(' ').toLowerCase()
   };
 }
 
-function pinyinSearchText(text, pinyinTable) {
+function pinyinSearchParts(text, pinyinTable) {
   var full = [];
   var compact = [];
   var abbr = [];
@@ -199,7 +269,7 @@ function pinyinSearchText(text, pinyinTable) {
       abbr.push(lower);
     }
   });
-  return [full.join(' '), compact.join(''), abbr.join('')].join(' ');
+  return { full: full.join(' '), compact: compact.join(''), abbr: abbr.join('') };
 }
 
 async function loadElementData() {
@@ -270,9 +340,8 @@ function nodeFromDom(domNode, chineseMap) {
   if (domNode.nodeType !== Node.ELEMENT_NODE) return null;
   var tag = String(domNode.tagName || '').toLowerCase();
   var attrs = {};
-  ATTRS.forEach(function (attr) {
-    var domAttr = attr === 'class_name' ? 'class' : attr;
-    attrs[attr] = domNode.getAttribute(domAttr) || '';
+  Array.from(domNode.attributes || []).forEach(function (attr) {
+    attrs[attr.name] = attr.value;
   });
   var children = Array.from(domNode.childNodes).map(function (child) {
     return nodeFromDom(child, chineseMap);
@@ -292,9 +361,10 @@ function parseHtmlToNodes(html, defaultElements, chineseMap) {
   var expanded = expandShortcutHtml(String(html || '').replace(/\\"/g, '"'), defaultElements || {});
   var template = document.createElement('template');
   template.innerHTML = expanded;
-  return Array.from(template.content.childNodes).map(function (node) {
+  var nodes = Array.from(template.content.childNodes).map(function (node) {
     return nodeFromDom(node, chineseMap || {});
   }).filter(Boolean);
+  return nodes;
 }
 
 function escapeAttr(value) {
@@ -305,15 +375,38 @@ function escapeAttr(value) {
     .replace(/>/g, '&gt;');
 }
 
+function escapeText(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function isSafeTag(tag) {
+  var normalized = String(tag || '').trim().toLowerCase();
+  return SAFE_TAG_RE.test(normalized) && !BLOCKED_HTML_TAGS.has(normalized);
+}
+
+function isSafeAttribute(tag, name, value) {
+  var normalizedTag = String(tag || '').trim().toLowerCase();
+  var normalizedName = String(name || '').trim().toLowerCase();
+  if (!SAFE_ATTR_RE.test(normalizedName) || normalizedName.startsWith('on') || normalizedName === 'srcdoc' || normalizedName === 'style' || PROTOTYPE_ATTRS.has(normalizedName)) return false;
+  if (normalizedTag === 'object' && OBJECT_RESOURCE_ATTRS.has(normalizedName)) return false;
+  if (!URL_ATTRS.has(normalizedName) || value === true || value == null) return true;
+  var compact = String(value).trim().replace(/[\u0000-\u0020]+/g, '').toLowerCase();
+  return !/^(javascript|vbscript):/.test(compact) && !/^data:(?!image\/(?:png|gif|jpeg|webp|svg\+xml);)/.test(compact);
+}
+
 function serializeNode(node) {
   if (!node) return '';
-  if (!node.element) return node.text || '';
+  if (!node.element) return escapeText(node.text || '');
   var tag = node.tag || 'span';
-  var attrText = ATTRS.map(function (attr) {
-    var value = node.attrs && node.attrs[attr];
-    if (!value) return '';
-    return ' ' + (attr === 'class_name' ? 'class' : attr) + '="' + escapeAttr(value) + '"';
+  var attrText = Object.keys(node.attrs || {}).map(function (attr) {
+    var value = node.attrs[attr];
+    if (value == null || value === false || !isSafeAttribute(tag, attr, value)) return '';
+    return value === true || value === '' ? ' ' + attr : ' ' + attr + '="' + escapeAttr(value) + '"';
   }).join('');
+  if (VOID_HTML_TAGS.has(String(tag).toLowerCase())) return '<' + tag + attrText + '>';
   var inner = (node.children || []).map(serializeNode).join('');
   return '<' + tag + attrText + '>' + inner + '</' + tag + '>';
 }
@@ -330,15 +423,69 @@ function refreshLabels(nodes, chineseMap) {
   });
 }
 
+function isVoidTag(tag) {
+  return VOID_HTML_TAGS.has(String(tag || '').toLowerCase());
+}
+
+function editorNodeFromDocument(node, chineseMap, depth) {
+  if (!node || typeof node !== 'object') return null;
+  if (node.kind === 'text') {
+    return { id: node.id || makeId(), element: false, text: String(node.text || ''), tag: String(node.text || ''), attrs: {}, children: [] };
+  }
+  if (node.kind !== 'element') return null;
+  var tag = String(node.tag || 'span').toLowerCase();
+  return {
+    id: node.id || makeId(),
+    element: true,
+    text: displayNameForTag(tag, chineseMap || {}),
+    tag: tag,
+    attrs: Object.assign({}, node.attrs || {}),
+    children: (node.children || []).map(function (child) { return editorNodeFromDocument(child, chineseMap, (depth || 0) + 1); }).filter(Boolean),
+    expanded: (depth || 0) < 3
+  };
+}
+
+function nodesFromDocument(documentNode, chineseMap) {
+  if (!documentNode || documentNode.kind !== 'root') return { rootId: 'program-root', nodes: [] };
+  return {
+    rootId: documentNode.id || 'program-root',
+    nodes: (documentNode.children || []).map(function (child) { return editorNodeFromDocument(child, chineseMap, 0); }).filter(Boolean)
+  };
+}
+
+function documentNodeFromEditor(node) {
+  if (!node) return null;
+  if (!node.element) return { id: node.id || makeId(), kind: 'text', text: String(node.text || '') };
+  return {
+    id: node.id || makeId(),
+    kind: 'element',
+    tag: String(node.tag || 'span').toLowerCase(),
+    attrs: Object.assign({}, node.attrs || {}),
+    children: (node.children || []).map(documentNodeFromEditor).filter(Boolean)
+  };
+}
+
+function documentFromNodes(nodes, rootId) {
+  return {
+    id: rootId || 'program-root',
+    kind: 'root',
+    children: (nodes || []).map(documentNodeFromEditor).filter(Boolean)
+  };
+}
+
 function sourceLabel(source) {
   return source === 'snippet' ? t('editor.source.snippet') : t('editor.source.token');
 }
 
 ns.Data = {
-  ATTRS: ATTRS,
   loadElementData: loadElementData,
   parseHtmlToNodes: parseHtmlToNodes,
   serializeNodes: serializeNodes,
+  isVoidTag: isVoidTag,
+  isSafeTag: isSafeTag,
+  isSafeAttribute: isSafeAttribute,
+  nodesFromDocument: nodesFromDocument,
+  documentFromNodes: documentFromNodes,
   expandShortcutHtml: expandShortcutHtml,
   getVariant: getVariant,
   refreshLabels: refreshLabels,

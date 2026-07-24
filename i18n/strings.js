@@ -1,7 +1,11 @@
+var packVersion = '';
+try { packVersion = new URL(import.meta.url).searchParams.get('v') || ''; } catch (_) {}
+
 function loadPack(lang) {
     try {
       var xhr = new XMLHttpRequest();
-      xhr.open('GET', 'i18n/' + lang + '.json', false);
+      var suffix = packVersion ? '?v=' + encodeURIComponent(packVersion) : '';
+      xhr.open('GET', 'i18n/' + lang + '.json' + suffix, false);
       xhr.send(null);
       if (xhr.status >= 200 && xhr.status < 300) return JSON.parse(xhr.responseText || '{}');
     } catch (error) {

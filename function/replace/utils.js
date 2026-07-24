@@ -120,9 +120,9 @@ function selectionTouches(el){
   }
 }
 
-function programDebugOwnsInteraction(el){
+function programEditorOwnsTokenClick(el){
   try {
-    return !!(document.querySelector('#program-debug-panel:not([hidden])') && el.closest && el.closest('#panel_term'))
+    return !!(el && el.closest && el.closest('#program-workspace.is-editing'))
   } catch(_) {
     return false
   }
@@ -149,7 +149,10 @@ function bindTokenDetailOpen($elements, refSource){
         if (event.button && event.button !== 0) return
         if (event.detail && event.detail > 1) return
         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
-        if (programDebugOwnsInteraction(el)) return
+        if (programEditorOwnsTokenClick(el)) {
+          clearTokenDetailTimer(el)
+          return
+        }
         if (nestedInteractiveTarget(el, event.target) || selectionTouches(el)) return
         const current = resolveTokenDetailRef({
           collection: el.dataset.tokenDetailCollection,
@@ -161,6 +164,7 @@ function bindTokenDetailOpen($elements, refSource){
         clearTokenDetailTimer(el)
         el.__tokenDetailClickTimer = setTimeout(function(){
           el.__tokenDetailClickTimer = null
+          if (programEditorOwnsTokenClick(el)) return
           openTokenDetail(current.collection, current.id, { sourcePanel: tokenDetailSourcePanel(el) })
         }, TOKEN_DETAIL_CLICK_DELAY)
       })
@@ -170,7 +174,6 @@ function bindTokenDetailOpen($elements, refSource){
       .on('keydown.tokenDetail', function(event){
         if (event.key !== 'Enter') return
         if (nestedInteractiveTarget(el, event.target)) return
-        if (programDebugOwnsInteraction(el)) return
         const current = resolveTokenDetailRef({
           collection: el.dataset.tokenDetailCollection,
           id: el.dataset.tokenDetailId
@@ -183,26 +186,50 @@ function bindTokenDetailOpen($elements, refSource){
   })
 }
 
-function runTextReplacers(root){
-  if (!root || !window.endpoints) return
+function runTextReplacers(root, options = {}){
+  if (!root || !window.endpoints) return Promise.resolve([])
   const endpoint = window.endpoints
+  const replaceOptions = { observe: options.observe !== false }
   const calls = [
-    ['replace_character_name', endpoint.character?.()],
-    ['replace_skill_name', endpoint.skill?.()],
-    ['replace_card_name', endpoint.card?.()],
-    ['replace_term', endpoint.termDynamic?.(), 1, root, 'term-dynamic'],
-    ['replace_term', endpoint.termFixed?.(), 1, root, 'term-fixed']
+    ['replace_character_name', endpoint.character?.(), root, replaceOptions],
+    ['replace_skill_name', endpoint.skill?.(), root, replaceOptions],
+    ['replace_card_name', endpoint.card?.(), root, replaceOptions],
+    ['replace_term', endpoint.termDynamic?.(), 1, root, 'term-dynamic', replaceOptions],
+    ['replace_term', endpoint.termFixed?.(), 1, root, 'term-fixed', replaceOptions]
   ]
-  calls.forEach(item => {
-    try {
-      const fn = window[item[0]]
-      if (!fn || !item[1]) return
-      const args = item.length > 4 ? item.slice(1) : item.slice(1).concat(root)
-      const result = fn.apply(window, args)
-      if (result && typeof result.catch === 'function') result.catch(function(){})
-    } catch(_) {}
+  const runPass = function(){
+    const tasks = []
+    calls.forEach(item => {
+      try {
+        const fn = window[item[0]]
+        if (!fn || !item[1]) return
+        const result = fn.apply(window, item.slice(1))
+        if (result && typeof result.then === 'function') tasks.push(Promise.resolve(result).catch(function(){}))
+      } catch(_) {}
+    })
+    return Promise.all(tasks)
+  }
+  const passes = Math.max(1, Math.min(3, Number(options.passes) || 1))
+  let complete = Promise.resolve([])
+  for (let pass = 0; pass < passes; pass++) complete = complete.then(runPass)
+  return complete.then(function(results){
+    try { window.pronounCheck?.(root) } catch(_) {}
+    return results
   })
-  setTimeout(function(){ try { window.pronounCheck?.(root) } catch(_) {} }, 50)
+}
+
+function enhanceProgramPanel(root, options = {}){
+  if (!root) return Promise.resolve(root)
+  const compression = options.compressionPath || 'base/compression.json'
+  const decompressed = options.decompress === false
+    ? Promise.resolve()
+    : Promise.resolve(window.decompress?.(compression, root)).catch(function(){})
+  return decompressed
+    .then(function(){ return runTextReplacers(root, { observe: false, passes: options.passes || 2 }) })
+    .then(function(){
+      if (options.collapsible !== false) window.applyProgramCollapsible?.(root)
+      return root
+    })
 }
 
 // 暴露到全局，保持与现有模块风格一致
@@ -212,3 +239,4 @@ window.buildTokenDetailUrl = buildTokenDetailUrl
 window.openTokenDetail = openTokenDetail
 window.fetchJsonCached = fetchJsonCached
 window.runTextReplacers = runTextReplacers
+window.enhanceProgramPanel = enhanceProgramPanel

@@ -1,84 +1,91 @@
-/* Collapsible headings - no text shift version */
-
+/* Program 标题折叠：使用安静的行内箭头，不额外制造按钮卡片。 */
 .collapsible__toggle {
   appearance: none;
-  -webkit-appearance: none;
-  border: none;
-  background: transparent;
-  padding: 0;
-  margin: 0;
-  cursor: pointer;
-  color: var(--text-muted, #4a5568);
   position: absolute;
-  left: 0.2em; /* inside heading box, works with heading padding-left */
-  top: 0.15em;
-  width: 1em;
-  height: 1em;
+  top: 0.08em;
+  left: 0;
+  transform: translateX(calc(-100% - 0.2em));
+  display: grid;
+  place-items: center;
+  width: 1.15em;
+  height: 1.15em;
+  margin: 0;
+  padding: 0;
+  color: var(--text-subtle);
   line-height: var(--lh-none);
-  /* mobile anti-touch/select: covered by global * in style.css */
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  opacity: 0.5;
+  transition: color var(--dur-normal) var(--ease-default),
+              opacity var(--dur-normal) var(--ease-default),
+              transform var(--dur-normal) var(--ease-default);
 }
 
 .collapsible__chevron {
   display: inline-block;
+  font-size: 0.78em;
   transition: transform var(--dur-normal) var(--ease-default);
 }
+
+.collapsible__toggle:hover,
+.collapsible__toggle:focus-visible {
+  color: var(--text);
+  opacity: 1;
+}
+
+.collapsible__toggle:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--primary-2) 56%, transparent);
+  outline-offset: 1px;
+}
+
+.collapsible__toggle.is-collapsed {
+  color: var(--primary-2);
+  opacity: 0.92;
+}
+
 .collapsible__toggle.is-collapsed .collapsible__chevron {
   transform: rotate(-90deg);
 }
 
 .collapsible__content {
-  /* 展开状态允许溢出可见，避免按钮或阴影被裁剪 */
-  overflow: visible;
-  /* 建立独立的格式化上下文，避免子元素外边距塌陷导致展开结束时的“回弹” */
   display: flow-root;
   height: auto;
+  overflow: visible;
   opacity: 1;
-  transition: height var(--dur-normal) ease, opacity var(--dur-normal) var(--ease-default);
+  transition: height var(--dur-normal) var(--ease-default),
+              opacity var(--dur-normal) var(--ease-default);
 }
+
 .collapsible__content.is-collapsed {
   height: 0;
-  opacity: 0;
-  pointer-events: none;
-  /* 收起状态才裁剪，避免布局抖动 */
   overflow: hidden;
-}
-
-/* Make headings feel clickable without shifting layout */
-#panel_term h1, #panel_term h2, #panel_term h3 {
-  position: relative; /* anchor for absolute toggle button */
-  cursor: default; /* clicking text won't toggle */
-  /* Expand hit area to the left without shifting text visually */
-  padding-left: 1.4em;
-  margin-left: -1.4em;
-}
-
-/* H1 toggle always visible */
-#panel_term h1 > .collapsible__toggle {
-  opacity: 0.25;
-  pointer-events: auto;
-}
-
-/* H2/H3 toggles hidden by default, visible on hover or when collapsed */
-#panel_term h2 > .collapsible__toggle,
-#panel_term h3 > .collapsible__toggle {
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--dur-normal) var(--ease-default);
 }
 
-#panel_term h2:hover > .collapsible__toggle,
-#panel_term h3:hover > .collapsible__toggle,
-#panel_term .collapsible__toggle.is-collapsed {
-  opacity: 0.25; /* visible states at 30% */
-  pointer-events: auto;
+.collapsible__content.is-animating {
+  overflow: hidden;
+  will-change: height, opacity;
 }
 
-/* Ensure hovering the toggle itself keeps it visible */
-.collapsible__toggle:hover {
-  opacity: 0.25; /* keep at 30% even when hovering the icon */
+#panel_term main h1:has(> .collapsible__toggle),
+#panel_term main h2:has(> .collapsible__toggle),
+#panel_term main h3:has(> .collapsible__toggle) {
+  position: relative;
 }
 
-/* Ensure no background flash on active/pressed state */
-.collapsible__toggle:active {
-  background: transparent !important;
+#panel_term main h1:has(> .collapsible__toggle):hover > .collapsible__toggle,
+#panel_term main h2:has(> .collapsible__toggle):hover > .collapsible__toggle,
+#panel_term main h3:has(> .collapsible__toggle):hover > .collapsible__toggle {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .collapsible__content,
+  .collapsible__chevron,
+  .collapsible__toggle {
+    transition-duration: 0.01ms;
+  }
 }

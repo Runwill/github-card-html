@@ -4,6 +4,7 @@
  */
 function scanAndObserve(config) {
     const { root, processor, dataKey, tagNameMap, selector, manualCheck } = config;
+    const observe = config.observe !== false;
 
         const processSafe = (node) => {
             if (node.nodeType !== 1) return;
@@ -32,7 +33,7 @@ function scanAndObserve(config) {
         scanNodes(targetRoot);
 
         // 2. 动态监听
-        if (window.MutationObserver) {
+        if (observe && window.MutationObserver) {
             const observer = new MutationObserver((mutations) => {
                 mutations.forEach((mutation) => {
                     if (mutation.addedNodes.length) {

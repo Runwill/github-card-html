@@ -63,6 +63,7 @@ html[data-theme="elegant"] {
   --ui-field-focus-bg: rgba(15, 21, 26, 0.95);
   --ui-field-focus-border: var(--primary-1);
   --ui-field-focus-ring: rgba(211, 173, 107, 0.32);
+  --ui-field-autofill-bg: #171814;
   --ui-choice-hover-bg: rgba(211, 173, 107, 0.08);
   --ui-choice-hover-border: rgba(211, 173, 107, 0.4);
   --ui-choice-active-bg: rgba(211, 173, 107, 0.15);
@@ -167,21 +168,6 @@ html[data-theme="elegant"] .btn--danger:hover {
 }
 
 /* ── Ghost：已在 .btn--secondary 中合并 ── */
-
-/* 典雅主题：Header 金色底线 */
-html[data-theme="elegant"] #header {
-  background: rgba(11, 17, 21, 0.92) !important;
-  border-bottom: 1px solid rgba(211, 173, 107, 0.25) !important;
-  box-shadow: 0 2px 20px rgba(0,0,0,0.5) !important;
-  backdrop-filter: blur(4px);
-}
-html[data-theme="elegant"] #sidebar .title-a {
-  color: var(--text) !important;
-  letter-spacing: 2px;
-}
-html[data-theme="elegant"] #sidebar .title-a::after {
-  background: var(--primary-1) !important;
-}
 
 /* 典雅主题：面板与模态 */
 html[data-theme="elegant"] .panel,

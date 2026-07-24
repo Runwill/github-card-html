@@ -1,5 +1,5 @@
 // 账户信息弹窗渲染与角色/权限徽章展示控制器。
-import { formatAbsOrRaw } from '../../../admin/time_fmt.js?v=202607082330';
+import { formatAbsOrRaw } from '../../../admin/time_fmt.js?v=202607232219';
 
   'use strict';
   const Core = window.CardUI.Manager.Core;

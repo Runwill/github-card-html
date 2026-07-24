@@ -251,6 +251,15 @@ body { display: flex; flex-direction: column; }
 html { background: var(--surface) linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%); }
 body { background: inherit; }
 
+/* 登录页与主站共用同一品牌标识色彩 owner。 */
+.login-brand__mark,
+.workspace-brand__mark {
+  color: var(--primary-2);
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary-2) 56%, var(--border));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-2) 8%, transparent);
+}
+
 /* 主题切换时的轻量过渡（全页淡入），避免对每个节点颜色/背景做昂贵过渡 */
 html.theme-switching body {
   transition: opacity var(--dur-normal) var(--ease-default);
@@ -405,7 +414,6 @@ html[data-theme="dark"] .btn--accent {
 :root {
   --character-placeholder-min-h: clamp(280px, 52.743vh, 500px);
   --approval-img-size: clamp(36px, 5.063vh, 52px);
-  --header-height: calc(var(--fs-root, 20px) * 3.2);
 }
 
 html.force-landscape {

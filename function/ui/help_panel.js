@@ -1,5 +1,5 @@
 // 上下文帮助面板：按 ? 或从设置菜单打开，显示当前面板相关提示
-import { elem as node } from '../admin/log_utils.js?v=202607082330';
+import { elem as node } from '../admin/log_utils.js?v=202607232219';
 
   let data = null;
   let popoverEl = null;
@@ -37,7 +37,7 @@ import { elem as node } from '../admin/log_utils.js?v=202607082330';
   const PANEL_VIEW_LABEL = {
     panel_term: {
       normal: 'help.term.viewRead',
-      debug: 'help.term.viewDebug'
+      editing: 'help.term.viewEdit'
     },
     token_detail: {
       related: 'tokens.detail.tabRelated',
@@ -65,7 +65,7 @@ import { elem as node } from '../admin/log_utils.js?v=202607082330';
   }
 
   function getProgramView() {
-    try { return window.ProgramPanelDebug?.isOpen?.() ? 'debug' : 'normal'; } catch (_) { return 'normal'; }
+    return window.CardEditor?.Panel?.isProgramOpen?.() ? 'editing' : 'normal';
   }
 
   function getTokenDetailView() {
@@ -289,10 +289,10 @@ import { elem as node } from '../admin/log_utils.js?v=202607082330';
     window.addEventListener('keybindings-changed', function () {
       if (visible) renderContent(getActiveContext());
     });
-    window.addEventListener('program-debug:changed', function () {
+    window.addEventListener('token-detail:tab-changed', function () {
       if (visible) renderContent(getActiveContext());
     });
-    window.addEventListener('token-detail:tab-changed', function () {
+    window.addEventListener('program-editor:changed', function () {
       if (visible) renderContent(getActiveContext());
     });
     window.addEventListener('i18n:changed', function () {

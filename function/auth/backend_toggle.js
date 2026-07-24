@@ -2,15 +2,16 @@
   var PUBLIC_URL = 'http://120.55.7.7:3000';
   var LOCAL_URL  = 'http://localhost:3000';
   var btn = document.getElementById('backend-toggle');
-  var msg = document.getElementById('login-message');
+  var status = document.getElementById('backend-current') || document.getElementById('login-message');
 
   function isPublic(u) { return typeof u === 'string' && u.indexOf('120.55.7.7') >= 0; }
 
   function applyStyle(current) {
     var publicBase = isPublic(current);
     var key = publicBase ? 'login.backend.publicSelected' : 'login.backend.localSelected';
-    btn.classList.remove('btn--primary', 'btn--secondary', 'btn--success', 'btn--danger');
-    btn.classList.add(publicBase ? 'btn--success' : 'btn--danger', 'btn--lift');
+    btn.classList.remove('login-backend--public', 'login-backend--local');
+    btn.classList.add(publicBase ? 'login-backend--public' : 'login-backend--local');
+    btn.dataset.backend = publicBase ? 'public' : 'local';
     try { btn.setAttribute('data-i18n', key); btn.textContent = window.t(key); } catch (_) { btn.textContent = publicBase ? '公网后端 (已选)' : '本地后端 (已选)'; }
   }
 
@@ -19,9 +20,8 @@
 
   function refreshMessage() {
     var b = currentBase();
-    if (msg) {
-      msg.className = 'modal-message';
-      msg.textContent = window.t('login.backend.currentPrefix', { url: String(b || '').replace(/\/$/, '') });
+    if (status) {
+      status.textContent = window.t('login.backend.currentPrefix', { url: String(b || '').replace(/\/$/, '') });
     }
   }
 

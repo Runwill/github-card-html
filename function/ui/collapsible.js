@@ -1,9 +1,8 @@
-// panel_term 面板的折叠式标题
-// - 在 #panel_term 内的 H1/H2/H3 前添加切换按钮（小三角）
+// 程序页阅读/编辑投影共用的折叠标题
+// - 在投影容器内的 H1/H2/H3 前添加切换按钮（小三角）
 // - 将标题后连续的兄弟块（indent/padding 等）包裹进可折叠容器
-// - 默认状态：H1/H2 展开，H3 收起
+// - 折叠状态只属于界面，不写入程序页 AST
 
-  const PANEL_ID = 'panel_term';
   const HEADING_TAGS = ['H1', 'H2', 'H3'];
 
   function getLevel(el) {
@@ -51,19 +50,8 @@
   }
 
   function hasLowerOrSameHeading(nodes, currentLevel) {
-    // 若该标题段内存在层级 >= 当前层级的后代标题（即同级或更低级标题），则返回 true
-    for (const n of nodes) {
-      if (isHeading(n) && getLevel(n) >= currentLevel) return true;
-      if (n.querySelector) {
-        // 按需优化选择器（仅匹配同级及更低级的标题）
-        let selector = '';
-        if (currentLevel <= 1) selector = 'h1, h2, h3';
-        else if (currentLevel === 2) selector = 'h2, h3';
-        else selector = 'h3';
-        if (selector && n.querySelector(selector)) return true;
-      }
-    }
-    return false;
+    const selector = currentLevel <= 1 ? 'h1, h2, h3' : currentLevel === 2 ? 'h2, h3' : 'h3';
+    return nodes.some(n => n.querySelector && n.querySelector(selector));
   }
 
   function ensureButton(h, content, index) {
@@ -73,6 +61,7 @@
     const btn = document.createElement('button');
     btn.className = 'collapsible__toggle';
     btn.type = 'button';
+    btn.setAttribute('aria-expanded', 'true');
   // 添加下拉小三角图标
     const icon = document.createElement('span');
     icon.className = 'collapsible__chevron';
@@ -84,27 +73,32 @@
     let titleText = h.textContent.trim();
     // 移除可能已存在的按钮文本对 textContent 的影响(虽然 insertBefore 在后，但防万一)
     // 这里简单处理：如果文本为空，使用索引
-    const storageKey = titleText ? ('term_panel_collapse_' + titleText) : ('term_panel_collapse_idx_' + index);
+    const legacyKey = titleText ? ('term_panel_collapse_' + titleText) : ('term_panel_collapse_idx_' + index);
+    const nodeKey = h.dataset.programNodeId ? ('term_panel_collapse_node_' + h.dataset.programNodeId) : '';
+    const storageKey = nodeKey || legacyKey;
 
   // 插入到标题内容最前面
     h.insertBefore(btn, h.firstChild);
 
     // 恢复保存的状态
-    const savedState = localStorage.getItem(storageKey);
+    const savedState = localStorage.getItem(storageKey) || (nodeKey ? localStorage.getItem(legacyKey) : '');
+    if (nodeKey && savedState && !localStorage.getItem(nodeKey)) localStorage.setItem(nodeKey, savedState);
     if (savedState === 'collapsed') {
-      // 无动画直接收起
-      content.style.height = '0px';
-      content.style.overflow = 'hidden';
       content.classList.add('is-collapsed');
       btn.classList.add('is-collapsed');
+      btn.setAttribute('aria-expanded', 'false');
     }
 
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopPropagation();
       if (content.classList.contains('is-collapsed')) {
         CollapsibleTransition.expand(content, btn);
+        btn.setAttribute('aria-expanded', 'true');
         localStorage.setItem(storageKey, 'expanded');
       } else {
         CollapsibleTransition.collapse(content, btn);
+        btn.setAttribute('aria-expanded', 'false');
         localStorage.setItem(storageKey, 'collapsed');
       }
     });
@@ -129,6 +123,7 @@
 
     // 按 DOM 顺序处理
     headings.forEach((h, index) => {
+      if (h.querySelector('.collapsible__toggle')) return;
       // 收集当前标题后属于该段落的兄弟节点
       const sectionNodesAll = collectSectionSiblings(h);
       // 过滤仅保留 panel_term 的“段落内容”节点，避免误包裹到其他页面的按钮/容器，造成遮挡
@@ -140,7 +135,7 @@
   if (!hasLowerOrSameHeading(sectionNodes, lvl)) return;
 
       const wrapper = wrapContent(sectionNodes);
-      const btn = ensureButton(h, wrapper, index);
+      ensureButton(h, wrapper, index);
 
       // 默认：全部展开（不加 'is-collapsed'）
     });
@@ -148,37 +143,4 @@
     return true;
   }
 
-  function tryInit() {
-    const panel = document.getElementById(PANEL_ID);
-    if (!panel) {
-      // 面板尚未注入（data-include 仍在加载），监听 body，待出现后再初始化
-      const bodyObserver = new MutationObserver(() => {
-        const p = document.getElementById(PANEL_ID);
-        if (p) {
-          bodyObserver.disconnect();
-          initOnPanel(p);
-        }
-      });
-      bodyObserver.observe(document.body, { childList: true, subtree: true });
-      return;
-    }
-    initOnPanel(panel);
-  }
-
-  function initOnPanel(panel) {
-    const container = panel.querySelector('main') || panel;
-    if (!container) return;
-
-    if (setup(container)) return;
-
-    // 若标题内容尚未注入面板（include_loader 异步），监听变更并在就绪后初始化一次
-    const mo = new MutationObserver(() => {
-      if (setup(container)) {
-        mo.disconnect();
-      }
-    });
-    mo.observe(container, { childList: true, subtree: true });
-  }
-
-  window.initTermPanelCollapsible = tryInit;
-  whenReady().then(() => Promise.resolve(window.programPanelReady).then(tryInit, tryInit));
+  window.applyProgramCollapsible = setup;

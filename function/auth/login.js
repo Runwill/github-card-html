@@ -1,9 +1,4 @@
 // 登录与注册页逻辑（独立于首页）
-document.addEventListener('DOMContentLoaded', () => {
-  // 入场动画：与首页 panel/modal 一致
-  const panel = document.getElementById('login-container');
-  requestAnimationFrame(() => panel && panel.classList.add('show'));
-});
 
 function applyMessageType(el, type) {
   el.className = type ? 'modal-message ' + type : 'modal-message';
@@ -83,7 +78,7 @@ if (loginForm) {
       ['createdAt','intro','avatar'].forEach(k => { if (data.user[k] !== undefined) localStorage.setItem(k, data.user[k] || ''); });
       setMessageKey('login.success', null, 'success');
       try { await new Promise(r => setTimeout(r, 60)); } catch(_){}
-      window.location.href = 'index.html';
+      window.location.href = window.ThemeState?.withTheme?.('index.html') || 'index.html';
     }, 'login.failed', 'login.failedRetry');
   });
 }

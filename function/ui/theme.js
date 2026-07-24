@@ -1,4 +1,4 @@
-const KEY='theme', root=window.document.documentElement, media=window.matchMedia('(prefers-color-scheme: dark)')
+const KEY='theme', THEMES=new Set(['light','dark','elegant','system']), root=window.document.documentElement, media=window.matchMedia('(prefers-color-scheme: dark)')
 let timer=null
 const apply=t=>{
   if(t==='dark') return root.setAttribute('data-theme','dark')
@@ -28,6 +28,10 @@ const fade=t=>{
     timer=window.setTimeout(()=>{ root.classList.remove('theme-switching'); timer=null },180)
   })
 }
-const saved=(()=>{ try{ return window.localStorage.getItem(KEY)||'system' }catch(_){ return 'system' } })(); apply(saved)
+const queryTheme=(()=>{ try{ const value=new URL(window.location.href).searchParams.get(KEY)||''; return THEMES.has(value)?value:'' }catch(_){ return '' } })()
+const saved=(()=>{ try{ const value=queryTheme||window.localStorage.getItem(KEY)||'system'; if(queryTheme) window.localStorage.setItem(KEY,queryTheme); return THEMES.has(value)?value:'system' }catch(_){ return queryTheme||'system' } })(); apply(saved)
 if(saved==='system'){ const h=()=>fade('system'); try{ media.addEventListener('change',h) }catch(_){ media.addListener(h) } }
 window.setTheme=function(t){ const v=(t==='light'||t==='dark'||t==='elegant')?t:'system'; try{ window.localStorage.setItem(KEY,v) }catch(_){} fade(v) }
+const currentTheme=()=>{ try{ const value=window.localStorage.getItem(KEY)||''; if(THEMES.has(value)) return value }catch(_){} const active=root.getAttribute('data-theme'); return active==='dark'||active==='elegant'?active:'light' }
+const withTheme=(href)=>{ try{ const url=new URL(href,window.location.href); url.searchParams.set(KEY,currentTheme()); return url.href }catch(_){ return href } }
+window.ThemeState={ withTheme }

@@ -1,5 +1,5 @@
 // 统一 API 端点配置（支持 URL 参数 / localStorage / 环境默认）
-// 暴露 window.endpoints：base/getBase/setBase/api/abs/character/skill/card/termDynamic/termFixed/programPanel/programPanelDebug
+// 暴露 window.endpoints：base/getBase/setBase/api/abs/character/skill/card/termDynamic/termFixed/programPanel/programPanelEditor
 function storageGet(key){ try { return (typeof localStorage!== 'undefined' && localStorage.getItem(key)) || ''; } catch(e) { return ''; } }
   function storageSet(key, value){ try { if (typeof localStorage!== 'undefined') localStorage.setItem(key, value); } catch(e) {} }
 
@@ -108,7 +108,7 @@ window.endpoints={
     skill: function(strength){ var s=strength || storageGet('strength'); return withBase('/api/skill?strength='+encodeURIComponent(s||'')) },
     card: function(){ return withBase('/api/card') },
     programPanel: function(){ return withBase('/api/program-panel') },
-    programPanelDebug: function(){ return withBase('/api/program-panel/debug') },
+    programPanelEditor: function(){ return withBase('/api/program-panel/editor') },
     termDynamic: function(){ return withBase('/api/term-dynamic') },
     termFixed: function(){ return withBase('/api/term-fixed') }
 };

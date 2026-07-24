@@ -24,7 +24,7 @@
       showMessage(responseMessage, t('status.updating'), '');
       await requestJson('/change-password', { method: 'PUT', auth: true, body: { id: id, oldPassword: oldPassword, newPassword: newPassword }, defaultMessage: t('error.updateFailed') });
       showMessage(responseMessage, t('success.pwdUpdated'), 'success');
-      setTimeout(function(){ try { w.CardUI.Manager.Controllers.overlay.closeAll(); } catch(_){ } w.location.href = 'login.html'; }, 2000);
+      setTimeout(function(){ try { w.CardUI.Manager.Controllers.overlay.closeAll(); } catch(_){ } w.location.href = w.ThemeState?.withTheme?.('login.html') || 'login.html'; }, 2000);
     } catch(error){
       showMessage(responseMessage, error && error.status ? (error.message || t('error.updateFailed')) : t('error.requestFailed'), 'error');
       if (!(error && error.status)) console.error(t('error.requestFailedPrefix'), error);

@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — card-html 前端项目架构文档
 
-> **最后更新**: 2026-07-07
+> **最后更新**: 2026-07-24
 > **适用对象**: AI Agent、新开发者快速定位代码
 > **帮助数据源**: `base/help.json` + `i18n/strings.js` 为用户可见的功能速查内容
 
@@ -58,7 +58,7 @@ Foundation Sites CSS（`Foundation-Sites-CSS/css/foundation.css`）对部分元�
 用户按 `?` 键或从设置菜单打开上下文帮助面板（`function/ui/help_panel.js`）。帮助内容来自 `base/help.json`，文本引用 `i18n/strings.js` 中的翻译键。帮助面板会根据当前上下文自动切换内容：
 - **Overlay 优先**：若有覆盖层打开，显示该覆盖层的帮助
 - **面板次之**：无覆盖层时，显示当前 Tab 面板的帮助
-- **程序特殊**：程序面板细分为 `normal` / `debug`，调试侧栏开关会刷新帮助内容
+- **程序特殊**：管理员按 `Shift+F8` 把程序正文切换为结构化文档编辑器，帮助随阅读/编辑状态切换
 - **草稿特殊**：草稿面板细分为 `editor` / `relations` 两个子视图
 - **Game 特殊**：对局面板细分为 `setup` / `online` / `play` 三个子视图
 
@@ -388,6 +388,7 @@ card-html/
 │   ├── state/                  # 全局状态（term_status）
 │   ├── summon/                 # 角色/技能区块渲染（从 API 拉取数据）
 │   └── ui/                     # UI 组件（主题、Tab、Toast、弹窗管理...）
+├── editor/                     # 共享 AST 数据层；草稿树编辑与程序文档编辑交互
 ├── game/                       # 【核心】对局模块
 │   ├── data/                   # 对局数据模板
 │   ├── i18n/                   # 对局相关 i18n 词典
@@ -567,7 +568,7 @@ html[data-theme="elegant"]    → 典雅（theme_elegant.css 覆盖）
 
 | 文件 | 职责 | 命名空间/导出 | 依赖 |
 |---|---|---|---|
-| `utils.js` | 替换模块共享工具：JSON 缓存（`fetchJsonCached`）、双击滚动+高亮绑定（`bindDblclickAndHighlight`）、词元详情入口绑定（`bindTokenDetailOpen`） | `window.fetchJsonCached()`, `window.bindDblclickAndHighlight()`, `window.bindTokenDetailOpen()` | — |
+| `utils.js` | 替换模块共享工具：JSON 缓存、交互绑定、文本替换管线；程序页增强按压缩、词元、代词、折叠顺序一次完成 | `window.fetchJsonCached()`, `window.runTextReplacers()`, `window.enhanceProgramPanel()` | — |
 | `replace_common.js` | 通用 DOM 扫描 + MutationObserver 封装（`scanAndObserve`） | `window.scanAndObserve()` | — |
 | `decompress.js` | 解压缩映射：读取 `base/compression.json`，将自定义标签包裹前后缀 | `window.decompress()` | `fetchJsonCached` |
 | `character_name.js` | 角色名替换：`<characterName class="characterID{id}">` → 中文名 | `window.replace_character_name()` | `scanAndObserve`, `bindDblclickAndHighlight`, `scrollActions` |
@@ -579,6 +580,7 @@ html[data-theme="elegant"]    → 典雅（theme_elegant.css 覆盖）
 
 | 文件 | 职责 | 命名空间/导出 |
 |---|---|---|
+| `program_panel.js` | 从 API 生成程序页阅读 DOM，在离屏容器完成全部增强后一次性提交到正文 | `window.summonProgramPanel()`, `window.ProgramPanelRenderer` |
 | `standard_characters_block.js` | 从 API 拉取角色+技能数据，渲染"将池"面板的角色段落 | `window.summonCharacters()`, `window.CharacterReplace()` |
 | `standard_character_skills_block.js` | 渲染"技能"面板的按技能名排序的技能列表 | `window.summonCharacterSkill()`, `window.CharacterSkillReplace()` |
 
@@ -612,11 +614,11 @@ html[data-theme="elegant"]    → 典雅（theme_elegant.css 覆盖）
 | `custom_select.js` | 原生 `<select>` → 主题化自定义下拉组件 | `window.CustomSelect`（`init`, `wrap`, `refresh`, `refreshAll`） |
 | `custom_select_fit.js` | 下拉选项文字自适应缩小工具（Canvas 测量+二分搜索精确拟合） | `window._CustomSelectFit`（`fitOptionTexts`, `measureTextWidth`） |
 | `shared_search.js` | 将池/技能面板共享搜索框 | IIFE 内部 |
-| `draft_panel.js` | 草稿面板：HTML 编辑+预览（带术语替换） | `window.draftPanel` |
+| `draft_panel.js` | 草稿输入框与实时预览桥接（带术语替换）；结构树由 `editor/` 共享实现负责 | `window.draftPanel` |
 | `announcements.js` | 更新公告弹窗：读取 `base/announcements.json`、卡片渲染 | IIFE 内部 |
 | `skill_copy.js` | 技能行 Ctrl+复制按钮（仅 admin/moderator） | IIFE 内部 |
 | `back_to_top.js` | 回到顶部按钮 | IIFE 内部 |
-| `collapsible.js` | 程序面板标题折叠（H1/H2/H3 层级） | IIFE 内部 |
+| `collapsible.js` | 阅读/编辑投影共用的程序标题折叠（H1/H2/H3 层级），不写入 AST | `window.applyProgramCollapsible()` |
 | `collapsible_transition.js` | 折叠/展开 CSS height 过渡动画工具 | `window.CollapsibleTransition`（`expand`, `collapse`） |
 | `key_bindings.js` | 快捷键设置系统：自定义绑定、录制、持久化 | `window.KeySettings` |
 | `game_settings.js` | 对局设置弹窗：速度滑块、拖拽惯性滑块 | IIFE 内部 |
@@ -786,11 +788,11 @@ html[data-theme="elegant"]    → 典雅（theme_elegant.css 覆盖）
 | `header.html` | 顶部导航栏：Tab 标签列表（程序/技能/牌库/将池/草稿/词元/权限/对局） + 侧边栏按钮 |
 | `footer.html` | 底部固定栏 |
 | `modals.html` | 所有弹窗容器：侧边栏菜单、账号菜单、设置菜单、修改密码弹窗、审核弹窗、头像弹窗、裁剪弹窗、账号信息弹窗、公告弹窗、按键设置弹窗、对局设置弹窗 |
-| `panel_term.html` | "程序"面板：主容器；正文优先由 `program_panel.v2` 树数据生成 |
+| `panel_term.html` | "程序"面板：数据库渲染壳；正文由 `ProgramPanel.document` v3 AST 生成 |
 | `panel_card.html` | "牌库"面板：卡牌列表 |
 | `panel_skill.html` | "技能"面板：技能列表 + 搜索 |
 | `panel_character.html` | "将池"面板：角色段落 + 搜索 |
-| `panel_draft.html` | "草稿"面板：HTML 编辑+预览 |
+| `panel_draft.html` | "草稿"面板：HTML 树编辑器 + 预览 + 关系图 |
 | `panel_tokens.html` | "词元"面板：词元管理（仅 admin） |
 | `panel_permissions.html` | "权限"面板：用户权限管理（仅 admin） |
 | `panel_game.html` | "对局"面板：游戏设置、在线房间、对局 UI |
@@ -840,6 +842,16 @@ html[data-theme="elegant"]    → 典雅（theme_elegant.css 覆盖）
 | 文件 | 内容 |
 |---|---|
 | `text_templates.js` | GameText 模板注册：回合/阶段/区域名称→术语标签映射，供 `game/scripts/ui/text_renderer.js` 使用 | `window.Game.UI.GameText.templates`（追加） |
+
+### 7.3 程序页数据库文档
+
+- 唯一活跃内容源是 MongoDB `ProgramPanel.document`（`program_panel.v3` 通用 HTML AST）；元素、文本、属性、顺序和嵌套关系均保留稳定节点 ID。
+- 程序页只暴露结构化文档编辑器：普通文字在正文原位输入，段落工具栏负责正文/标题、缩进、增删段落和撤销重做；词元作为不可被浏览器改写的行内对象，可在文字选择或光标处插入，并可切换 `scroll` 词条标记。编辑 DOM 不是保存源，完整 AST、稳定节点 ID、安全序列化、revision 和撤销链仍由 `CardEditor.Panel` 维护。
+- `GET /api/program-panel` 为公开运行时读取，只返回当前 `document + anchors`；`GET /api/program-panel/editor` 与 `PUT /api/program-panel/editor` 仅供管理员编辑。
+- 保存必须携带当前 `revision`，旧修订返回 `409`；服务端校验安全 HTML 后重新派生 `anchors`，不接受客户端自报锚点。
+- 旧 v2 预览返回 `migratedFrom` 时，前端建立独立的“待迁移保存”状态；它不伪装成用户手动修改，但必须允许一次无改动 PUT，保存成功后清除。
+- `class="scroll"` 只是词条锚点标记，不决定章节或节点类型；`termedPart` 用 `termKey + partKey` 表达父术语作用域。
+- 旧 v2 `tree` 仅作为迁移输入与回滚快照，不参与 v3 渲染；仓库不再保留本地 HTML 抽取、临时 JSON 或程序页导入命令。
 
 ---
 
@@ -1305,11 +1317,21 @@ app_bootstrap.js
 | 操作 | 用户行为 |
 |---|---|
 | ▾ 三角按钮 | 点击标题前的三角按钮，折叠/展开该章节内容；状态自动保存 |
+| Shift+F8（仅 admin） | 在阅读与结构化文档编辑之间切换；未保存修改仍由关闭确认保护 |
+| 正文文字 / Enter | 在原位置输入；Enter 从光标处拆分当前段并建立下一段 |
+| 段落样式 | 把当前段落切换为正文或一至三级标题 |
+| 增加缩进 / 减少缩进 | 调整当前段落的正文缩进格式 |
+| 添加段落 / 删除段落 | 在当前段后建立正文，或删除当前完整段落 |
+| 选择文字 / 搜索词元 | 用词元包裹选中文字；没有选区时在光标处插入词元 |
+| 单击词元 / Delete | 编辑时单击只选择词元；Delete 删除所选词元，Enter 仍可打开详情 |
+| 设为词条 / 取消词条 | 切换所选词元的 `scroll` 词条位置语义，不暴露原始属性面板 |
+| 撤销 / 重做 | 统一撤销或重做文字、段落、格式和词元操作 |
+| 保存 / 重新加载 / 关闭编辑 | 保存完整 HTML 树、重新读取数据库内容或返回纯阅读视图；放弃未保存修改前必须确认 |
 | 展开所有术语 | 在按键设置中绑定快捷键，可一键展开所有折叠的术语 |
 | 动态标签 | 术语、卡牌名、角色名等标签悬停高亮，单击打开词元详情，双击跳转到对应面板定义处 |
 
-**实现**: `function/summon/program_panel.js`（树数据渲染）+ `function/ui/collapsible.js`（折叠）+ `function/replace/*.js`（动态标签）
-**内容源**: MongoDB `ProgramPanel.tree`（`program_panel.v2`，节点由 Mongo `_id` 定位）；运行时禁用本地兜底，后端不可用或数据不可渲染时程序页显示错误；`base/program_panel.json` 仅由抽取脚本临时生成用于导入，已从仓库跟踪中移除，`partials/panel_term.html` 为抽取来源
+**实现**: `function/summon/program_panel.js`（v3 AST 安全渲染）+ `function/ui/collapsible.js`（折叠）+ `function/replace/*.js`（动态标签）+ `editor/scripts/panel.js`（唯一编辑器 owner、正文画布和文档工具栏）
+**内容源**: MongoDB `ProgramPanel.document`（`program_panel.v3`）；`anchors` 由服务端根据完整 AST 派生。旧 v2 `tree` 只作回滚快照，运行时没有本地 HTML/JSON 兜底；后端不可用或数据不可渲染时程序页显示错误。
 
 #### 技能面板 (`panel_skill`)
 
@@ -1348,13 +1370,13 @@ app_bootstrap.js
 | 拖拽位置 | 拖到节点上半、下半或中部时，分别前插、后插或作为子级插入 |
 | 变体快捷键 | 按住按键设置中的变体键，使用快捷片段的第二种结构；树区显示变体徽标 |
 | 结构树 | 选中后再次点击或双击节点，在树内直接编辑标签名 |
-| 属性栏 | 编辑 class 和 epithet |
+| 属性栏 | 新增、删除、改名并编辑任意安全 HTML 属性 |
 | 单向 / 双向 | 切换相关推荐的关系方向，并在日志中记录推荐结果 |
 | 输入 / 输出 | 从草稿框输入到结构树，或输出回草稿框 |
 | 拖动节点 | 拖拽结构树节点调整层级或同级顺序 |
 | 草稿快捷键 | 在按键设置中修改聚焦搜索、清除选择、添加子节点、添加同级节点、编辑、删除节点和变体插入的快捷键 |
 
-**实现**: `function/ui/draft_panel.js`（草稿输入/预览桥接）+ `editor/scripts/data.js`（元素数据）+ `editor/scripts/recommendations.js`（推荐关系）+ `editor/scripts/relation_graph.js`（关系图）+ `editor/scripts/key_actions.js`（编辑器快捷键声明）+ `editor/scripts/panel.js`（编辑器交互）；编辑器尾部脚本以 module 执行，对外仍保留 `window.CardEditor*` 入口。
+**实现**: `function/ui/draft_panel.js`（草稿输入/预览桥接）+ `editor/scripts/data.js`（通用 AST 与编辑器节点互转）+ `editor/scripts/recommendations.js`（推荐关系）+ `editor/scripts/relation_graph.js`（关系图）+ `editor/scripts/key_actions.js`（草稿树编辑快捷键声明）+ `editor/scripts/panel.js`（共享 AST 事务、草稿树编辑、程序文档编辑与两类持久化适配）；编辑器尾部脚本以 module 执行，对外仍保留 `window.CardEditor*` 入口。
 
 #### 词元面板 (`panel_tokens`，仅 admin)
 

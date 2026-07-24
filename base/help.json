@@ -74,19 +74,24 @@
   },
   "panels": {
     "panel_term": {
-      "common": [
+      "normal": [
         { "keys": ["▾ 三角按钮"], "desc": "help.term.collapse" },
         { "actions": ["expand_all_terms"], "desc": "help.term.expandAll" },
-        { "keys": ["单击 / 双击标签"], "desc": "help.term.dynamic" }
+        { "keys": ["单击 / 双击标签"], "desc": "help.term.dynamic" },
+        { "keys": ["Shift+F8"], "desc": "help.term.programEditor" }
       ],
-      "normal": [
-        { "keys": ["Shift+F8"], "desc": "help.term.programDebug" }
-      ],
-      "debug": [
-        { "keys": ["Shift+F8 / 关闭"], "desc": "help.term.programDebugClose" },
-        { "keys": ["页面文本"], "desc": "help.term.debugSelect" },
-        { "keys": ["内容片段"], "desc": "help.term.debugEdit" },
-        { "keys": ["定位 / 保存"], "desc": "help.term.debugActions" }
+      "editing": [
+        { "keys": ["Shift+F8"], "desc": "help.term.programEditorClose" },
+        { "keys": ["▾ 三角按钮"], "desc": "help.term.collapse" },
+        { "keys": ["正文编辑"], "desc": "help.term.programDirectEdit" },
+        { "keys": ["段落样式"], "desc": "help.term.programParagraphStyle" },
+        { "keys": ["段落操作"], "desc": "help.term.programParagraphFlow" },
+        { "keys": ["插入词元"], "desc": "help.term.programTokenInsert" },
+        { "keys": ["词元操作"], "desc": "help.term.programTokenObject" },
+        { "keys": ["词条标记"], "desc": "help.term.programEntryMarker" },
+        { "keys": ["Ctrl+Z / Ctrl+Y"], "desc": "help.term.programHistory" },
+        { "keys": ["保存程序页"], "desc": "help.editor.programSave" },
+        { "keys": ["重新加载"], "desc": "help.term.programReload" }
       ]
     },
     "panel_skill": [

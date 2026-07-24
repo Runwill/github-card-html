@@ -1,6 +1,6 @@
   // tokens/utils
   // 常用工具：HTML 转义、按路径设置/删除、颜色工具
-import { esc } from '../log_utils.js?v=202607082330';
+import { esc } from '../log_utils.js?v=202607232219';
 
   window.tokensAdmin = window.tokensAdmin || {};
 
@@ -75,7 +75,7 @@ import { esc } from '../log_utils.js?v=202607082330';
     return `color-mix(in srgb, ${col} ${accentPct}%, var(--surface))`;
   };
 
-  const HIDE_KEYS = new Set(['_id', '__v', '_v', 'py', 'pyAbbr']);
+  const HIDE_KEYS = new Set(['_id', '__v', '_v', 'py', 'pyAbbr', 'pyLabel', 'pyLabelAbbr']);
   function stripHidden(v){
     if (!v || typeof v !== 'object') return v;
     if (Array.isArray(v)) return v.map(stripHidden);

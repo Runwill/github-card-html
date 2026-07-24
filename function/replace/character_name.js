@@ -1,4 +1,4 @@
-window.replace_character_name = function replace_character_name(path, paragraphs = document){
+window.replace_character_name = function replace_character_name(path, paragraphs = document, options = {}){
     // 返回 Promise，供进度条与启动流程感知完成时机
     return fetchJsonCached(path).then(character => {
         const idToName = new Map(character.map(c => [c.id, c.name]))
@@ -40,7 +40,8 @@ window.replace_character_name = function replace_character_name(path, paragraphs
             root: paragraphs,
             processor: processLogic,
             dataKey: dataKey,
-            selector: `[class*="${classPrefix}"]`
+            selector: `[class*="${classPrefix}"]`,
+            observe: options.observe !== false
         });
     })
 };

@@ -1,4 +1,4 @@
-window.replace_term = function replace_term(path, mode, paragraphs = document, collection = '') {
+window.replace_term = function replace_term(path, mode, paragraphs = document, collection = '', options = {}) {
     // 返回 Promise，供进度条与启动流程感知完成时机
     return fetchJsonCached(path).then(term => {
         const detailCollection = collection || (String(path || '').includes('term-dynamic') ? 'term-dynamic' : (String(path || '').includes('term-fixed') ? 'term-fixed' : ''));
@@ -134,7 +134,8 @@ window.replace_term = function replace_term(path, mode, paragraphs = document, c
             root: paragraphs,
             processor: processLogic,
             dataKey: 'termProcessed',
-            tagNameMap: termMap
+            tagNameMap: termMap,
+            observe: options.observe !== false
         });
     });
 };

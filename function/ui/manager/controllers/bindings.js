@@ -35,7 +35,7 @@
       e.stopPropagation();
       if (OV?.isAnyOpen?.()) OV.closeAll(); else OV?.open?.('sidebar-menu');
     });
-    bindClick('header-avatar', (e) => { e.stopPropagation(); OV?.open?.('sidebar-menu'); });
+    bindClick('account-toggle', (e) => { e.stopPropagation(); OV?.open?.('sidebar-menu'); });
 
     // ── 菜单导航按钮 ──
     [['open-account-menu-button', 'account-menu'], ['settings-button', 'settings-menu'], ['update-account-button', 'update-account-modal']]
@@ -69,6 +69,9 @@
     // ── 初始化头像显示 ──
     const resolved = storedAvatarUrl();
     if (resolved) setImagesSrc(['sidebar-avatar-preview', 'header-avatar'], resolved);
+    const accountFallback = $('header-account-fallback');
+    const accountName = (localStorage.getItem('username') || '').trim();
+    if (accountFallback && accountName) accountFallback.textContent = Array.from(accountName)[0].toUpperCase();
 
     // ── 角色权限可见性 ──
     const role = localStorage.getItem('role');

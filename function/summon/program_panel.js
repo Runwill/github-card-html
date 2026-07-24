@@ -1,20 +1,24 @@
+const VOID_HTML_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+
 window.summonProgramPanel = async function summonProgramPanel() {
   const panel = document.getElementById('panel_term');
   if (!panel) return false;
-  const main = panel.querySelector('main') || panel;
+  const main = panel.querySelector('[data-program-content]') || panel.querySelector('main') || panel;
   try {
     const data = await loadProgramPanelData();
     if (!isRenderableProgramPanel(data)) throw new Error(tProgram('programPanel.invalidData', '程序页数据库数据格式不可渲染'));
     const html = renderProgramPanelData(data);
     if (!html) throw new Error(tProgram('programPanel.emptyData', '程序页数据库数据为空'));
-    main.innerHTML = html;
+    const staging = document.createElement('div');
+    staging.innerHTML = html;
+    if (typeof window.enhanceProgramPanel === 'function') {
+      await window.enhanceProgramPanel(staging, { passes: 2 });
+    }
+    main.replaceChildren(...Array.from(staging.childNodes));
     panel.dataset.programPanelMode = 'generated';
     panel.dataset.programPanelSource = 'backend';
     delete panel.dataset.programPanelError;
     window.programPanelData = data;
-    try {
-      window.dispatchEvent(new CustomEvent('program-panel:rendered', { detail: { data, panel, main } }));
-    } catch (_) {}
     return true;
   } catch (err) {
     console.error('[program_panel] database render failed', err);
@@ -40,7 +44,7 @@ function renderProgramPanelError(panel, main, err) {
   main.innerHTML = [
     '<div class="callout alert" data-program-panel-error>',
     '  <h3>' + escapeHtml(tProgram('programPanel.loadFailed', '程序页数据库内容加载失败')) + '</h3>',
-    '  <p>' + escapeHtml(tProgram('programPanel.loadFailedHint', '请确认后端正在运行，并且 MongoDB 已导入 ProgramPanel 数据。当前已禁用 base/program_panel.json 运行时兜底。')) + '</p>',
+    '  <p>' + escapeHtml(tProgram('programPanel.loadFailedHint', '请确认后端正在运行且 MongoDB 中存在 ProgramPanel 数据。')) + '</p>',
     '  <pre>' + escapeHtml(message) + '</pre>',
     '</div>'
   ].join('');
@@ -55,11 +59,15 @@ function tProgram(key, fallback) {
 
 function isRenderableProgramPanel(data) {
   if (!data || typeof data !== 'object') return false;
+  if (data.document && data.document.kind === 'root' && Array.isArray(data.document.children)) return true;
   if (data.tree && Array.isArray(data.tree.children)) return true;
   return !!(data.view && data.view.main && Array.isArray(data.view.main.children));
 }
 
 function renderProgramPanelData(data) {
+  if (data && data.document && data.document.kind === 'root') {
+    return renderProgramTreeNodes(data.document.children, []);
+  }
   if (data && data.tree && Array.isArray(data.tree.children)) {
     return renderProgramTreeNodes(data.tree.children, []);
   }
@@ -74,6 +82,13 @@ function renderProgramTreeNodes(nodes, path) {
 function renderProgramTreeNode(node, path) {
   if (!node) return '';
   if (typeof node === 'string') return escapeHtml(node);
+  if (node.kind === 'text') return escapeHtml(node.text || '');
+  if (node.kind === 'root') return renderProgramTreeNodes(node.children, path);
+  if (node.kind === 'element') {
+    const attrs = Object.assign({}, node.attrs || {});
+    if (node.id) attrs['data-program-node-id'] = node.id;
+    return renderTag(node.tag, attrs, renderProgramTreeNodes(node.children, path));
+  }
   if (node.type === 'text') return escapeHtml(node.text || '');
   if (node.type === 'main') return renderProgramTreeNodes(node.children, path);
   if (node.type === 'term_heading') return renderProgramTreeHeading(node, path);
@@ -144,9 +159,15 @@ function renderInlineNode(node) {
 }
 
 function renderTag(tag, attrs, inner) {
-  const attrText = Object.entries(attrs || {}).map(([key, value]) => value == null || value === '' ? '' : ` ${key}="${escapeAttr(value)}"`).join('');
+  const safeTag = /^[a-z][a-z0-9:_-]{0,79}$/i.test(String(tag || '')) ? String(tag).toLowerCase() : 'span';
+  const attrText = Object.entries(attrs || {}).map(([key, value]) => {
+    if (value == null || value === false) return '';
+    if (value === true || value === '') return ` ${key}`;
+    return ` ${key}="${escapeAttr(value)}"`;
+  }).join('');
+  if (VOID_HTML_TAGS.has(safeTag)) return `<${safeTag}${attrText}>`;
   const body = inner || '';
-  return `<${tag}${attrText}>${body}</${tag}>`;
+  return `<${safeTag}${attrText}>${body}</${safeTag}>`;
 }
 
 function withProgramAttrs(attrs, kind, key) {

@@ -1,6 +1,10 @@
 ;(function(){
-  var root = document.documentElement, saved = 'system', script = document.currentScript, resolvePartialsReady;
-  try{ saved = localStorage.getItem('theme') || 'system'; }catch(_){}
+  var root = document.documentElement, saved = 'system', script = document.currentScript, resolvePartialsReady, queryTheme = '';
+  try{ queryTheme = new URL(window.location.href).searchParams.get('theme') || ''; }catch(_){}
+  try{
+    saved = /^(light|dark|elegant|system)$/.test(queryTheme) ? queryTheme : (localStorage.getItem('theme') || 'system');
+    if(/^(light|dark|elegant|system)$/.test(queryTheme)) localStorage.setItem('theme', queryTheme);
+  }catch(_){}
   if(saved === 'dark' || saved === 'elegant' || (saved === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) root.setAttribute('data-theme', saved === 'elegant' ? 'elegant' : 'dark');
   else root.removeAttribute('data-theme');
 

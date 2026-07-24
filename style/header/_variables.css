@@ -21,6 +21,9 @@
   /* 内容水平留白（横向→vw，em 护栏） */
   --hdr-pad: clamp(0.8em, 3.136vw, 3em);
   /* 基准 54px（3em × body 18px）@ 1912vw；em 跟随消费元素字号 */
+
+  /* 单层工作区头栏：基准 54px，接近旧版 48px 的紧凑扫描高度。 */
+  --header-height: 2.7rem;
 }
 
 /* ── force-landscape：vw↔vh 互换 ──────────────
@@ -41,34 +44,6 @@ html.force-landscape {
  *   <padding>      ← --hdr-pad (vw clamp)
  */
 html { font-size: var(--fs-root); }
-
-#header_title {
-  height: 2.4rem;                                        /* 48/20 */
-  line-height: 2.4rem;
-}
-
-#header .strength_title {
-  font-size: 1.056rem !important;                        /* 21.12/20 */
-  /* margin-right 均衡原选择器留白与标题右侧间距
-   * 0.38em 保留原 style.css 内距扣减；clamp 以纯 vw 表达，取消原补偿 calc 耦合式
-   * 参考映射：@1912 ≈ 39.5px (1.976rem)、@768 ≈ 15.9px、下限 0.2rem (≈4px)
-   *   原公式：clamp(4px, calc(8.23vw - 34.6px), 1.976rem)  — 补偿耦合，违反 ARCH §0.12 #1
-   *   新公式：clamp(0.2rem, 2.066vw, 1.976rem)              — 纯线性依赖 vw */
-  margin-right: calc(0.38em + clamp(0.2rem, 2.066vw, 1.976rem));
-}
-
-#header-avatar {
-  width:  1.8rem;                                        /* 36/20 */
-  height: 1.8rem;
-  top:    calc((100% - 1.8rem) / 2);
-  right:  0.4rem;                                        /* 8/20 */
-}
-
-#sidebar .tabs-title {
-  margin: 0 clamp(8px, 2.542vw, 1.5rem) 0 0;            /* 8→30px */
-}
-
-#menu-toggle { padding: 0.4rem clamp(4px, 0.627vw, 0.6rem); } /* 8/20, 4→12px@1912 */
 
 #block-under-search {
   height: 1.5rem;                                        /* 30/20 */

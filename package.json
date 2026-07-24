@@ -5,7 +5,10 @@
   "description": "Static card-html frontend with an incremental Vite/ESM migration harness.",
   "scripts": {
     "dev": "vite",
-    "bust-version": "node scripts/bust-version.js"
+    "bust-version": "node scripts/bust-version.js",
+    "ops": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/database-maintenance.ps1 -Action Menu",
+    "db:backup": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/database-maintenance.ps1 -Action Backup",
+    "db:restore": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/database-maintenance.ps1 -Action Restore"
   },
   "devDependencies": {
     "vite": "^8.0.14"

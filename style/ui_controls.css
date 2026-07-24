@@ -64,6 +64,19 @@
   outline-offset: -1px;
 }
 
+/* Chromium paints autofill on an internal layer; the prefixed inset shadow owns that layer. */
+.ui-field:-webkit-autofill,
+#login-form input:-webkit-autofill {
+  -webkit-box-shadow: inset 0 0 0 1000px var(--ui-field-autofill-bg, var(--surface)) !important;
+}
+
+.ui-field:-webkit-autofill:focus,
+#login-form input:-webkit-autofill:focus {
+  -webkit-box-shadow:
+    inset 0 0 0 1000px var(--ui-field-autofill-bg, var(--surface)),
+    var(--ui-field-focus-shadow, none) !important;
+}
+
 .ui-field::placeholder,
 :is(
   .modal-form input,
@@ -80,11 +93,15 @@
 
 .ui-field:disabled,
 :is(.modal-form input, .admin-panel .admin-input, .game-panel .input-group-field):disabled,
+.custom-select.is-disabled .custom-select__trigger,
 #login-form input:disabled {
   cursor: not-allowed;
   opacity: 0.68;
   background: var(--ui-field-disabled-bg, color-mix(in srgb, var(--border) 28%, transparent));
   color: var(--ui-field-disabled-color, var(--text-subtle));
+  border-color: var(--ui-field-disabled-border, var(--border));
+  box-shadow: none;
+  outline: none;
 }
 
 .ui-input-group,

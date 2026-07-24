@@ -2,6 +2,16 @@ var ns = window.CardEditor = window.CardEditor || {};
 var STORAGE_KEY = 'cardEditorTreeStructure';
 var state = {
   nodes: [],
+  documentRootId: 'draft-root',
+  sourceMode: 'draft',
+  programRevision: 0,
+  programBaseline: '',
+  programDirty: false,
+  programMigrationPending: false,
+  programLoading: false,
+  programError: '',
+  programTextSelection: null,
+  programTextHistoryId: '',
   selectedId: null,
   entries: [],
   defaultElements: {},
@@ -9,7 +19,6 @@ var state = {
   variantMode: false,
   escapeQuotes: true,
   lastInsertedKey: '',
-  outputHtml: '',
   dropTargetId: null,
   dropMode: '',
   draggingNodeId: '',
@@ -63,19 +72,34 @@ function createEl(tag, className, text) {
 }
 
 function isEditorActive() {
-  var panel = byId('panel_draft');
-  return !!(panel && panel.classList.contains('is-active'));
+  var activePanel = window.TabsUI?.getActivePanelId?.() || '';
+  if (isProgramSource()) return activePanel === 'panel_term' && isProgramEditorMounted();
+  return activePanel === 'panel_draft';
+}
+
+function isProgramSource() {
+  return state.sourceMode === 'program';
+}
+
+function isProgramEditorMounted() {
+  return !!(els.programWorkspace && els.programToolbar && els.programWorkspace.classList.contains('is-editing') && !els.programToolbar.hidden);
+}
+
+function canEditProgram() {
+  try {
+    if (window.TokensPerm?.API?.isAdmin?.()) return true;
+  } catch (_) {}
+  var role = window.endpoints?.storageGet?.('role') || localStorage.getItem('role') || '';
+  return role === 'admin';
+}
+
+function dispatchProgramEditorChange() {
+  try { window.dispatchEvent(new Event('program-editor:changed')); } catch (_) {}
 }
 
 function isTypingTarget(target) {
   var tagName = (target && target.tagName || '').toLowerCase();
   return tagName === 'input' || tagName === 'textarea' || tagName === 'select' || !!(target && target.isContentEditable);
-}
-
-function syncInspectorInput(input, disabled, value) {
-  if (!input) return;
-  input.disabled = disabled;
-  input.value = value || '';
 }
 
 function applyLoadedElementData(loaded) {
@@ -110,6 +134,20 @@ function findNodeInfo(id) {
   return found;
 }
 
+function findNodePath(id) {
+  if (!id) return [];
+  var path = [];
+  function visit(nodes) {
+    for (var i = 0; i < (nodes || []).length; i++) {
+      path.push(nodes[i]);
+      if (nodes[i].id === id || visit(nodes[i].children || [])) return true;
+      path.pop();
+    }
+    return false;
+  }
+  return visit(state.nodes) ? path.slice() : [];
+}
+
 function getSelectedInfo() {
   return state.selectedId ? findNodeInfo(state.selectedId) : null;
 }
@@ -131,8 +169,12 @@ function isDescendant(sourceId, possibleChildId) {
 function selectNode(id) {
   state.selectedId = id || null;
   state.editingNodeId = '';
-  renderTree();
-  renderInspector();
+  if (isProgramSource()) renderProgramToolbar();
+  else {
+    renderTree();
+    renderInspector();
+  }
+  syncProgramSelectionHighlight();
 }
 
 function removeNode(id) {
@@ -183,6 +225,10 @@ function redoTreeChange() {
   logEditor('editor.log.redone', {});
 }
 
+function canContainChildren(node) {
+  return !!(node && node.element && !(ns.Data.isVoidTag && ns.Data.isVoidTag(node.tag)));
+}
+
 function insertNodes(nodes, targetId, mode) {
   if (!Array.isArray(nodes) || nodes.length === 0) return;
   var target = targetId ? findNodeInfo(targetId) : null;
@@ -191,7 +237,7 @@ function insertNodes(nodes, targetId, mode) {
     state.selectedId = nodes[0].id;
     return;
   }
-  if (mode !== 'before' && mode !== 'after' && !target.node.element) {
+  if (mode !== 'before' && mode !== 'after' && !canContainChildren(target.node)) {
     mode = 'after';
   }
   if (mode === 'before' || mode === 'after') {
@@ -213,14 +259,14 @@ function makeTextNode(text) {
   return { id: ns.Data.makeId(), element: false, text: text || '', tag: text || '', attrs: {}, children: [] };
 }
 
-function addEntryByKey(key, targetId, mode) {
+function addEntryByKey(key, targetId, mode, exactTarget) {
   var entry = state.entries.find(function (item) { return item.key === key; });
   if (!entry) return;
   pushTreeHistory();
   var variantIndex = state.variantMode && entry.hasVariant ? 1 : 0;
   var pair = ns.Data.getVariant(entry.value, variantIndex);
   var nodes = ns.Data.parseHtmlToNodes(pair[0] + pair[1], state.defaultElements, state.chineseMap);
-  var insertTargetId = targetId || state.selectedId || null;
+  var insertTargetId = exactTarget ? (targetId || null) : (targetId || state.selectedId || null);
   insertNodes(nodes, insertTargetId, insertTargetId ? mode || 'child' : 'child');
   state.lastInsertedKey = key;
   logEditor('editor.log.inserted', { key: key });
@@ -249,33 +295,91 @@ function setAllExpanded(expanded) {
 }
 
 function saveState() {
+  if (isProgramSource()) {
+    state.programDirty = JSON.stringify(ns.Data.documentFromNodes(state.nodes, state.documentRootId)) !== state.programBaseline;
+    renderSourceStatus();
+    return;
+  }
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       nodes: state.nodes,
+      documentRootId: state.documentRootId,
       escapeQuotes: state.escapeQuotes
     }));
   } catch (_) {}
 }
 
 function loadState() {
+  state.nodes = [];
+  state.documentRootId = 'draft-root';
+  state.escapeQuotes = true;
   try {
     var raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return;
     var parsed = JSON.parse(raw);
     if (parsed && Array.isArray(parsed.nodes)) state.nodes = parsed.nodes;
+    if (parsed && parsed.documentRootId) state.documentRootId = parsed.documentRootId;
     if (parsed && parsed.escapeQuotes === false) state.escapeQuotes = false;
   } catch (_) {}
   ns.Data.refreshLabels(state.nodes, state.chineseMap);
 }
 
-function updateOutput() {
-  var raw = ns.Data.serializeNodes(state.nodes, state.escapeQuotes);
-  state.outputHtml = raw;
-  if (els.output) els.output.value = raw;
-  if (els.preview) {
-    els.preview.innerHTML = raw.replace(/\\"/g, '"');
-    if (window.runTextReplacers) window.runTextReplacers(els.preview);
+function resetTreeSession() {
+  state.selectedId = null;
+  state.programTextSelection = null;
+  state.editingNodeId = '';
+  state.lastInsertedKey = '';
+  state.undoStack = [];
+  state.redoStack = [];
+}
+
+function sourceStatusText() {
+  if (!isProgramSource()) return t('editor.sourceMode.draftStatus');
+  if (state.programLoading) return t('editor.sourceMode.loading');
+  if (state.programError) return state.programError;
+  if (state.programMigrationPending) return t('editor.document.migrationPending');
+  return t(state.programDirty ? 'editor.document.unsaved' : 'editor.document.saved');
+}
+
+function hasUnsavedProgramChanges() {
+  return isProgramSource() && (state.programDirty || state.programMigrationPending);
+}
+
+function hasDiscardableProgramChanges() {
+  return hasUnsavedProgramChanges();
+}
+
+function canSaveProgram() {
+  return isProgramSource() && !state.programLoading && hasUnsavedProgramChanges();
+}
+
+function renderSourceStatus() {
+  var text = sourceStatusText();
+  if (els.sourceStatus) {
+    els.sourceStatus.textContent = text;
+    els.sourceStatus.classList.toggle('is-error', !!state.programError);
   }
+  if (els.programSaveStatus) {
+    els.programSaveStatus.textContent = text;
+    els.programSaveStatus.classList.toggle('is-error', !!state.programError);
+    els.programSaveStatus.classList.toggle('is-dirty', !!state.programDirty || !!state.programMigrationPending);
+  }
+  if (els.saveProgramButton) els.saveProgramButton.disabled = !canSaveProgram();
+  if (els.reloadProgramButton) els.reloadProgramButton.disabled = !isProgramSource() || state.programLoading;
+  if (els.closeProgramButton) els.closeProgramButton.disabled = state.programLoading;
+}
+
+function renderSourceMode() {
+  Array.from((els.editorShell && els.editorShell.querySelectorAll('[data-editor-source-only]')) || []).forEach(function (element) {
+    element.hidden = element.dataset.editorSourceOnly !== 'draft';
+  });
+  if (isProgramSource()) renderProgramToolbar();
+  renderSourceStatus();
+}
+
+function updateOutput() {
+  if (!isProgramSource() || !els.programContent || !isProgramEditorMounted()) return;
+  renderProgramDocumentEditor();
 }
 
 function cssColorValue(value) {
@@ -297,8 +401,473 @@ function nodeValueText(node) {
   return node.element ? (node.tag || '') : (node.text || '');
 }
 
+function nodeClassNames(node) {
+  return String(node && node.attrs && node.attrs.class || '').split(/\s+/).filter(Boolean);
+}
+
+function nodeSemanticText(node) {
+  if (!node) return '';
+  if (!node.element) return String(node.text || '');
+  var meta = state.chineseMap[String(node.tag || '').toLowerCase()];
+  var preserveChildren = nodeClassNames(node).indexOf('irreplaceable') !== -1 || (meta && meta.irreplaceable);
+  if (meta && meta.semanticMode === 'label' && !preserveChildren) return meta.label || '';
+  var childText = (node.children || []).map(nodeSemanticText).join('');
+  if (childText) return childText;
+  return (meta && meta.label) || '';
+}
+
+function makeElementNode(tag, attrs, children) {
+  var safeTag = String(tag || 'div').toLowerCase();
+  return {
+    id: ns.Data.makeId(),
+    element: true,
+    tag: safeTag,
+    text: (state.chineseMap[safeTag] || {}).label || safeTag,
+    attrs: Object.assign({}, attrs || {}),
+    children: children || [],
+    expanded: true
+  };
+}
+
+function syncProgramSelectionHighlight() {
+  if (!els.programContent) return;
+  var selected = getSelectedInfo();
+  var highlightId = selected && selected.node.element
+    ? selected.node.id
+    : selected && selected.parent
+      ? selected.parent.id
+      : null;
+  Array.from(els.programContent.querySelectorAll('[data-program-node-id]')).forEach(function (element) {
+    element.classList.toggle('is-program-editor-selected', !!highlightId && element.dataset.programNodeId === highlightId);
+  });
+}
+
+function programEntryResults(input, source) {
+  var query = (input && input.value || '').trim().toLowerCase();
+  if (!query) return [];
+  return matchingEntries(query, 16, source);
+}
+
+function firstTokenTextParent(nodes) {
+  var current = (nodes || []).find(function (node) { return node.element && canContainChildren(node); });
+  if (!current) return null;
+  while ((current.children || []).length === 1 && current.children[0].element && canContainChildren(current.children[0])) {
+    current = current.children[0];
+  }
+  return current;
+}
+
+var PROGRAM_NATIVE_TAGS = new Set([
+  'a', 'article', 'aside', 'blockquote', 'br', 'div', 'em', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'hr', 'li', 'ol', 'p', 'padding', 'section', 'span', 'strong', 'sub', 'sup', 'ul'
+]);
+var PROGRAM_BLOCK_TAGS = new Set(['blockquote', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'p']);
+
+function programNodeHasClass(node, className) {
+  return nodeClassNames(node).indexOf(className) !== -1;
+}
+
+function setProgramNodeClass(node, className, active) {
+  if (!node || !node.element) return;
+  var classes = nodeClassNames(node).filter(function (name) { return name !== className; });
+  if (active) classes.push(className);
+  node.attrs = node.attrs || {};
+  if (classes.length) node.attrs.class = classes.join(' ');
+  else delete node.attrs.class;
+}
+
+function isProgramTokenNode(node) {
+  if (!node || !node.element) return false;
+  var tag = String(node.tag || '').toLowerCase();
+  return !!state.chineseMap[tag] || !PROGRAM_NATIVE_TAGS.has(tag);
+}
+
+function programBlockInfoFor(id) {
+  var path = findNodePath(id);
+  for (var i = path.length - 1; i >= 0; i--) {
+    if (!path[i].element || !PROGRAM_BLOCK_TAGS.has(String(path[i].tag || '').toLowerCase())) continue;
+    return findNodeInfo(path[i].id);
+  }
+  var info = id ? findNodeInfo(id) : null;
+  return info && info.node.element ? info : null;
+}
+
+function copyProgramAttributes(element, node) {
+  Object.keys(node.attrs || {}).forEach(function (name) {
+    var value = node.attrs[name];
+    if (!ns.Data.isSafeAttribute(node.tag, name, value)) return;
+    if (value === true || value === '') element.setAttribute(name, '');
+    else element.setAttribute(name, String(value));
+  });
+}
+
+function renderProgramTokenChild(node) {
+  if (!node) return document.createTextNode('');
+  if (!node.element) return document.createTextNode(node.text || '');
+  var tag = ns.Data.isSafeTag(node.tag) ? String(node.tag).toLowerCase() : 'span';
+  var element = document.createElement(tag);
+  copyProgramAttributes(element, node);
+  (node.children || []).forEach(function (child) { element.appendChild(renderProgramTokenChild(child)); });
+  return element;
+}
+
+function renderProgramEditorNode(node) {
+  if (!node) return document.createTextNode('');
+  if (!node.element) {
+    var text = createEl('span', 'program-text-node', node.text || '');
+    text.dataset.programNodeId = node.id;
+    text.dataset.programTextId = node.id;
+    text.setAttribute('contenteditable', 'true');
+    text.setAttribute('role', 'textbox');
+    text.setAttribute('aria-label', t('editor.document.editText'));
+    text.spellcheck = true;
+    return text;
+  }
+
+  var tag = ns.Data.isSafeTag(node.tag) ? String(node.tag).toLowerCase() : 'span';
+  var element = document.createElement(tag);
+  copyProgramAttributes(element, node);
+  element.dataset.programNodeId = node.id;
+  if (isProgramTokenNode(node)) {
+    element.classList.add('program-token-object');
+    element.setAttribute('contenteditable', 'false');
+    (node.children || []).forEach(function (child) { element.appendChild(renderProgramTokenChild(child)); });
+    if (!element.textContent) element.textContent = nodeSemanticText(node) || node.tag || '';
+    return element;
+  }
+
+  if (PROGRAM_BLOCK_TAGS.has(tag)) element.classList.add('program-document-block');
+  (node.children || []).forEach(function (child) { element.appendChild(renderProgramEditorNode(child)); });
+  return element;
+}
+
+function renderProgramDocumentEditor() {
+  if (!els.programContent || !isProgramEditorMounted()) return;
+  var fragment = document.createDocumentFragment();
+  state.nodes.forEach(function (node) { fragment.appendChild(renderProgramEditorNode(node)); });
+  els.programContent.replaceChildren(fragment);
+  els.programContent.setAttribute('aria-label', t('editor.document.canvas'));
+  if (els.programPanel) {
+    els.programPanel.dataset.programPanelMode = 'editing';
+    els.programPanel.dataset.programPanelSource = 'editor';
+    delete els.programPanel.dataset.programPanelError;
+  }
+  syncProgramSelectionHighlight();
+  renderProgramToolbar();
+  window.applyProgramCollapsible?.(els.programContent);
+  window.runTextReplacers?.(els.programContent, { observe: false });
+}
+
+function programBlockStyle(info) {
+  var block = info || programBlockInfoFor(state.selectedId);
+  if (!block) return 'paragraph';
+  var tag = String(block.node.tag || '').toLowerCase();
+  return /^h[1-3]$/.test(tag) ? tag : 'paragraph';
+}
+
+function renderProgramTokenMatches() {
+  if (!els.programTokenResults || !els.programTokenSearch) return;
+  var results = programEntryResults(els.programTokenSearch, 'token').slice(0, 12);
+  els.programTokenResults.hidden = !results.length;
+  els.programTokenResults.replaceChildren.apply(els.programTokenResults, results.map(function (entry) {
+    return renderEntryButton(entry, 'program-document-token');
+  }));
+}
+
+function renderProgramToolbar() {
+  if (!els.programToolbar) return;
+  var selected = getSelectedInfo();
+  var block = programBlockInfoFor(state.selectedId);
+  if (els.programBlockStyle) {
+    els.programBlockStyle.value = programBlockStyle(block);
+    els.programBlockStyle.disabled = !block;
+  }
+  if (els.programIndentButton) els.programIndentButton.disabled = !block || programNodeHasClass(block.node, 'indent');
+  if (els.programOutdentButton) els.programOutdentButton.disabled = !block || !programNodeHasClass(block.node, 'indent');
+  if (els.programDeleteButton) els.programDeleteButton.disabled = !block;
+  var token = selected && isProgramTokenNode(selected.node) ? selected.node : null;
+  if (els.programScrollButton) {
+    els.programScrollButton.disabled = !token;
+    els.programScrollButton.textContent = t(token && programNodeHasClass(token, 'scroll')
+      ? 'editor.document.unsetEntry'
+      : 'editor.document.setEntry');
+    els.programScrollButton.classList.toggle('is-active', !!(token && programNodeHasClass(token, 'scroll')));
+  }
+  renderProgramTokenMatches();
+  renderSourceStatus();
+}
+
+function textOffsetWithin(element, node, offset) {
+  try {
+    var range = document.createRange();
+    range.selectNodeContents(element);
+    range.setEnd(node, offset);
+    return range.toString().length;
+  } catch (_) {
+    return 0;
+  }
+}
+
+function rememberProgramDocumentSelection() {
+  if (!isProgramEditorMounted()) return;
+  var selection = window.getSelection?.();
+  if (!selection || !selection.anchorNode || !selection.focusNode) return;
+  var anchor = selection.anchorNode.nodeType === 1 ? selection.anchorNode : selection.anchorNode.parentElement;
+  var focus = selection.focusNode.nodeType === 1 ? selection.focusNode : selection.focusNode.parentElement;
+  var anchorText = anchor && anchor.closest && anchor.closest('[data-program-text-id]');
+  var focusText = focus && focus.closest && focus.closest('[data-program-text-id]');
+  if (!anchorText || anchorText !== focusText) return;
+  var start = textOffsetWithin(anchorText, selection.anchorNode, selection.anchorOffset);
+  var end = textOffsetWithin(anchorText, selection.focusNode, selection.focusOffset);
+  state.programTextSelection = {
+    id: anchorText.dataset.programTextId,
+    start: Math.min(start, end),
+    end: Math.max(start, end)
+  };
+}
+
+function focusProgramText(id, offset) {
+  if (!els.programContent) return;
+  var text = Array.from(els.programContent.querySelectorAll('[data-program-text-id]')).find(function (element) {
+    return element.dataset.programTextId === id;
+  });
+  if (!text) return;
+  state.programTextHistoryId = id;
+  text.focus({ preventScroll: true });
+  var node = text.firstChild || text.appendChild(document.createTextNode(''));
+  var at = Math.max(0, Math.min(Number(offset) || 0, node.nodeValue.length));
+  var range = document.createRange();
+  range.setStart(node, at);
+  range.collapse(true);
+  var selection = window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+  rememberProgramDocumentSelection();
+  text.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+function onProgramDocumentFocusIn(event) {
+  var text = event.target.closest?.('[data-program-text-id]');
+  if (!text) return;
+  var id = text.dataset.programTextId;
+  state.selectedId = id;
+  rememberProgramDocumentSelection();
+  syncProgramSelectionHighlight();
+  renderProgramToolbar();
+}
+
+function onProgramDocumentFocusOut(event) {
+  if (!event.target.closest?.('[data-program-text-id]')) return;
+  state.programTextHistoryId = '';
+}
+
+function onProgramDocumentInput(event) {
+  var text = event.target.closest?.('[data-program-text-id]');
+  if (!text) return;
+  var info = findNodeInfo(text.dataset.programTextId || '');
+  if (!info || info.node.element) return;
+  if (state.programTextHistoryId !== info.node.id) {
+    pushTreeHistory();
+    state.programTextHistoryId = info.node.id;
+  }
+  info.node.text = text.textContent || '';
+  info.node.tag = info.node.text;
+  state.selectedId = info.node.id;
+  rememberProgramDocumentSelection();
+  saveState();
+  renderProgramToolbar();
+}
+
+function splitProgramChildrenAtText(nodes, textId, offset, pathIds) {
+  var left = [];
+  var right = [];
+  var found = false;
+  var rightTextId = '';
+  (nodes || []).forEach(function (node) {
+    if (found) {
+      right.push(node);
+      return;
+    }
+    if (!node.element && node.id === textId) {
+      var value = node.text || '';
+      var at = Math.max(0, Math.min(Number(offset) || 0, value.length));
+      node.text = value.slice(0, at);
+      node.tag = node.text;
+      left.push(node);
+      var rightText = makeTextNode(value.slice(at));
+      rightTextId = rightText.id;
+      right.push(rightText);
+      found = true;
+      return;
+    }
+    if (node.element && pathIds.has(node.id)) {
+      var split = splitProgramChildrenAtText(node.children || [], textId, offset, pathIds);
+      node.children = split.left;
+      left.push(node);
+      var clone = makeElementNode(node.tag, node.attrs, split.right);
+      right.push(clone);
+      rightTextId = split.rightTextId;
+      found = split.found;
+      return;
+    }
+    left.push(node);
+  });
+  return { left: left, right: right, found: found, rightTextId: rightTextId };
+}
+
+function splitProgramParagraph(textId, start, end) {
+  var block = programBlockInfoFor(textId);
+  var textInfo = findNodeInfo(textId);
+  if (!block) return false;
+  pushTreeHistory();
+  if (textInfo && !textInfo.node.element && end > start) {
+    var value = textInfo.node.text || '';
+    textInfo.node.text = value.slice(0, start) + value.slice(end);
+    textInfo.node.tag = textInfo.node.text;
+  }
+  var pathIds = new Set(findNodePath(textId).map(function (node) { return node.id; }));
+  var split = splitProgramChildrenAtText(block.node.children || [], textId, start, pathIds);
+  if (!split.found) return false;
+  block.node.children = split.left.length ? split.left : [makeTextNode('')];
+  var tag = /^h[1-6]$/i.test(block.node.tag || '') ? 'div' : block.node.tag;
+  var attrs = /^h[1-6]$/i.test(block.node.tag || '') ? { class: 'indent' } : Object.assign({}, block.node.attrs || {});
+  var next = makeElementNode(tag || 'div', attrs, split.right.length ? split.right : [makeTextNode('')]);
+  block.list.splice(block.index + 1, 0, next);
+  var focusId = split.rightTextId || (next.children[0] && next.children[0].id);
+  state.selectedId = focusId;
+  renderAll(true);
+  focusProgramText(focusId, 0);
+  return true;
+}
+
+function addProgramParagraph() {
+  var block = programBlockInfoFor(state.selectedId);
+  var text = makeTextNode('');
+  var paragraph = makeElementNode('div', { class: 'indent' }, [text]);
+  pushTreeHistory();
+  if (block) block.list.splice(block.index + 1, 0, paragraph);
+  else state.nodes.push(paragraph);
+  state.selectedId = text.id;
+  renderAll(true);
+  focusProgramText(text.id, 0);
+}
+
+function setProgramBlockStyle(value) {
+  var block = programBlockInfoFor(state.selectedId);
+  if (!block) return;
+  var tag = value === 'h1' || value === 'h2' || value === 'h3' ? value : 'div';
+  if (String(block.node.tag || '').toLowerCase() === tag && (tag !== 'div' || programNodeHasClass(block.node, 'indent'))) return;
+  pushTreeHistory();
+  block.node.tag = tag;
+  block.node.text = (state.chineseMap[tag] || {}).label || tag;
+  setProgramNodeClass(block.node, 'indent', tag === 'div');
+  renderAll(true);
+}
+
+function setProgramIndent(active) {
+  var block = programBlockInfoFor(state.selectedId);
+  if (!block || programNodeHasClass(block.node, 'indent') === active) return;
+  pushTreeHistory();
+  setProgramNodeClass(block.node, 'indent', active);
+  renderAll(true);
+}
+
+function deleteProgramBlock() {
+  var block = programBlockInfoFor(state.selectedId);
+  if (!block) return;
+  pushTreeHistory();
+  var next = block.list[block.index + 1] || block.list[block.index - 1] || block.parent || null;
+  block.list.splice(block.index, 1);
+  state.selectedId = next && next.id || null;
+  state.programTextSelection = null;
+  renderAll(true);
+}
+
+function toggleProgramEntryMarker() {
+  var info = getSelectedInfo();
+  if (!info || !isProgramTokenNode(info.node)) return;
+  pushTreeHistory();
+  setProgramNodeClass(info.node, 'scroll', !programNodeHasClass(info.node, 'scroll'));
+  renderAll(true);
+}
+
+function insertProgramToken(entry) {
+  if (!entry || entry.source !== 'token') return false;
+  var selection = state.programTextSelection;
+  var textInfo = selection && findNodeInfo(selection.id);
+  if (!textInfo || textInfo.node.element) return false;
+  var text = textInfo.node.text || '';
+  var start = Math.max(0, Math.min(selection.start, text.length));
+  var end = Math.max(start, Math.min(selection.end, text.length));
+  var pair = ns.Data.getVariant(entry.value, state.variantMode && entry.hasVariant ? 1 : 0);
+  var tokenNodes = ns.Data.parseHtmlToNodes(pair[0] + pair[1], state.defaultElements, state.chineseMap);
+  var textParent = firstTokenTextParent(tokenNodes);
+  if (!textParent) return false;
+  textParent.children = [makeTextNode(text.slice(start, end))];
+  var replacement = [makeTextNode(text.slice(0, start))];
+  Array.prototype.push.apply(replacement, tokenNodes);
+  replacement.push(makeTextNode(text.slice(end)));
+  if (!replacement.length) return false;
+  pushTreeHistory();
+  textInfo.list.splice.apply(textInfo.list, [textInfo.index, 1].concat(replacement));
+  var selectedToken = tokenNodes.find(function (node) { return node.element; }) || textParent;
+  state.selectedId = selectedToken.id;
+  state.lastInsertedKey = entry.key;
+  state.programTextSelection = null;
+  if (els.programTokenSearch) els.programTokenSearch.value = '';
+  renderAll(true);
+  return true;
+}
+
+function onProgramDocumentKeydown(event) {
+  var text = event.target.closest?.('[data-program-text-id]');
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key) {
+    var key = event.key.toLowerCase();
+    if (key === 'z' || key === 'y') {
+      event.preventDefault();
+      if ((key === 'z' && event.shiftKey) || key === 'y') redoTreeChange();
+      else undoTreeChange();
+      return;
+    }
+  }
+  if (text && event.key === 'Enter') {
+    event.preventDefault();
+    rememberProgramDocumentSelection();
+    var selection = state.programTextSelection;
+    var start = selection ? selection.start : (text.textContent || '').length;
+    var end = selection ? selection.end : start;
+    splitProgramParagraph(text.dataset.programTextId, start, end);
+    return;
+  }
+  if (text && event.key === 'Tab') {
+    event.preventDefault();
+    setProgramIndent(!event.shiftKey);
+    return;
+  }
+  if (!text && event.key === 'Delete' && state.selectedId) {
+    var info = getSelectedInfo();
+    if (info && isProgramTokenNode(info.node)) {
+      event.preventDefault();
+      pushTreeHistory();
+      var parent = info.parent;
+      removeNode(info.node.id);
+      if (parent && !(parent.children || []).length) {
+        var empty = makeTextNode('');
+        parent.children = [empty];
+        state.selectedId = empty.id;
+      }
+      renderAll(true);
+    }
+  }
+}
+
 function applyTreeColumns() {
   if (!els.tree) return;
+  var rows = Array.from(els.tree.querySelectorAll('.editor-node-row'));
+  if (rows.length > 600) {
+    els.tree.style.setProperty('--editor-node-name-w', '18em');
+    return;
+  }
   var treeFontSize = 0;
   var rowFontSize = 0;
   try { treeFontSize = parseFloat(window.getComputedStyle(els.tree).fontSize) || 0; } catch(_){ }
@@ -324,7 +893,7 @@ function applyTreeColumns() {
     dividerGap = sampleSide ? (parseFloat(window.getComputedStyle(sampleSide).paddingLeft) || 0) : 0;
   } catch(_){ }
   var maxWidth = 0;
-  els.tree.querySelectorAll('.editor-node-row').forEach(function(row){
+  rows.forEach(function(row){
     var depth = Number(row.style.getPropertyValue('--node-depth')) || 0;
     row.style.setProperty('--node-layout-indent', depth ? (depth * indentStep).toFixed(2) + 'px' : '0px');
     var main = row.querySelector('.editor-node-main');
@@ -370,7 +939,6 @@ function renderTree() {
     return;
   }
   els.tree.replaceChildren(renderNodeList(state.nodes, 0));
-  applyTreeColumns();
   scheduleTreeColumns();
 }
 
@@ -433,9 +1001,11 @@ function renderNode(node, depth) {
   }
 
   var attr = createEl('span', 'editor-node-attrs');
-  var attrParts = [];
-  if (node.attrs && node.attrs.class_name) attrParts.push('.' + node.attrs.class_name);
-  if (node.attrs && node.attrs.epithet) attrParts.push('epithet=' + node.attrs.epithet);
+  var attrParts = Object.keys(node.attrs || {}).map(function (name) {
+    var value = node.attrs[name];
+    if (name === 'class') return '.' + String(value || '').trim().replace(/\s+/g, '.');
+    return value === '' || value === true ? name : name + '=' + value;
+  });
   attr.textContent = attrParts.join(' ');
   side.append(attr);
   row.append(main, side);
@@ -450,21 +1020,59 @@ function renderNode(node, depth) {
 function renderPalette() {
   if (!els.palette) return;
   var query = (els.search && els.search.value || '').trim().toLowerCase();
-  var chars = query.replace(/\s+/g, '');
-  var results = state.entries.filter(function (entry) {
-    if (!query) return true;
-    if (entry.searchText.indexOf(query) !== -1) return true;
-    for (var i = 0; i < chars.length; i++) {
-      if (entry.searchText.indexOf(chars[i]) === -1) return false;
-    }
-    return true;
-  });
+  var results = matchingEntries(query);
   els.palette.replaceChildren.apply(els.palette, results.map(function (entry) { return renderEntryButton(entry, 'palette'); }));
+}
+
+function continuousMatchRank(values, query, groupRank, asciiOnly) {
+  var best = Infinity;
+  (values || []).forEach(function (value) {
+    var candidate = String(value || '').toLowerCase();
+    if (asciiOnly) candidate = candidate.replace(/[^a-z0-9]/g, '');
+    if (!candidate || !query) return;
+    var matchRank = candidate === query ? 0 : candidate.indexOf(query) === 0 ? 10 : candidate.indexOf(query) !== -1 ? 20 : Infinity;
+    best = Math.min(best, matchRank + groupRank);
+  });
+  return best;
+}
+
+function entrySearchRank(entry, query) {
+  var normalized = String(query || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!normalized) return 0;
+  var index = entry.searchIndex || {};
+  var rank = Math.min(
+    continuousMatchRank(index.names, normalized, 0, false),
+    continuousMatchRank(index.english, normalized, 1, false)
+  );
+  var asciiQuery = /^[a-z0-9\s_-]+$/i.test(normalized) ? normalized.replace(/[^a-z0-9]/g, '') : '';
+  if (asciiQuery) {
+    rank = Math.min(
+      rank,
+      continuousMatchRank(index.pinyin, asciiQuery, 2, true),
+      continuousMatchRank(index.initials, asciiQuery, 3, true)
+    );
+  }
+  if (rank !== Infinity) return rank;
+  return String(entry.searchText || '').indexOf(normalized) !== -1 ? 29 : Infinity;
+}
+
+function matchingEntries(query, limit, source) {
+  var normalized = String(query || '').trim().toLowerCase();
+  var scored = state.entries.map(function (entry, index) {
+    return { entry: entry, index: index, rank: entrySearchRank(entry, normalized) };
+  }).filter(function (item) {
+    return (!source || item.entry.source === source) && item.rank !== Infinity;
+  }).sort(function (a, b) {
+    return a.rank - b.rank || a.index - b.index;
+  });
+  var results = scored.map(function (item) { return item.entry; });
+  return limit ? results.slice(0, limit) : results;
 }
 
 function renderEntryButton(entry, area) {
   var recommendation = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : null;
   var button = createEl('button', 'editor-entry'
+    + (area === 'program-document-token' ? ' program-token-option' : '')
     + (entry.hasVariant ? ' has-variant' : '')
     + (entry.hasVariant && state.variantMode ? ' is-variant-active' : ''));
   button.type = 'button';
@@ -475,8 +1083,8 @@ function renderEntryButton(entry, area) {
 
   var name = createEl('span', 'editor-entry__name', entry.key);
 
-  var meta = createEl('span', 'editor-entry__meta');
-  var metaParts = [ns.Data.sourceLabel(entry.source)];
+  var metaParts = [];
+  if (area !== 'program-document-token') metaParts.push(ns.Data.sourceLabel(entry.source));
   if (entry.hasVariant) metaParts.push(t('editor.variant.short'));
   if (recommendation) {
     metaParts.push(t('editor.recommendation.scoreDetail', {
@@ -485,8 +1093,8 @@ function renderEntryButton(entry, area) {
       adjacent: recommendation.adjacent || 0
     }));
   }
-  meta.textContent = metaParts.join(' · ');
-  button.append(name, meta);
+  button.append(name);
+  if (metaParts.length) button.append(createEl('span', 'editor-entry__meta', metaParts.join(' · ')));
   return button;
 }
 
@@ -569,10 +1177,9 @@ function renderInspector() {
   var info = getSelectedInfo();
   var disabled = !info;
   els.inspector.classList.toggle('is-empty', disabled);
-  var attrs = info && info.node.attrs ? info.node.attrs : {};
   var attrDisabled = disabled || !info.node.element;
-  syncInspectorInput(els.classInput, attrDisabled, attrs.class_name);
-  syncInspectorInput(els.epithetInput, attrDisabled, attrs.epithet);
+  renderAttributeList(info, attrDisabled, els.attributeList);
+  if (els.addAttributeButton) els.addAttributeButton.disabled = attrDisabled;
   Array.from(els.inspector.querySelectorAll('[data-needs-selection]')).forEach(function (button) {
     button.disabled = disabled;
   });
@@ -581,6 +1188,41 @@ function renderInspector() {
   }
   renderRecommendationMode();
   renderLog();
+}
+
+function renderAttributeList(info, disabled, targetList) {
+  targetList = targetList || els.attributeList;
+  if (!targetList) return;
+  if (disabled) {
+    targetList.replaceChildren(createEl('div', 'editor-attribute-empty', t('editor.attributes.selectElement')));
+    return;
+  }
+  var attrs = info.node.attrs || {};
+  var names = Object.keys(attrs);
+  if (!names.length) {
+    targetList.replaceChildren(createEl('div', 'editor-attribute-empty', t('editor.attributes.empty')));
+    return;
+  }
+  targetList.replaceChildren.apply(targetList, names.map(function (name) {
+    var row = createEl('div', 'editor-attribute-row');
+    row.dataset.attrName = name;
+    var nameInput = createEl('input', 'ui-field admin-input editor-attribute-name');
+    nameInput.type = 'text';
+    nameInput.value = name;
+    nameInput.dataset.attrField = 'name';
+    nameInput.setAttribute('aria-label', t('editor.attributes.name'));
+    var valueInput = createEl('input', 'ui-field admin-input editor-attribute-value');
+    valueInput.type = 'text';
+    valueInput.value = attrs[name] === true ? '' : String(attrs[name] == null ? '' : attrs[name]);
+    valueInput.dataset.attrField = 'value';
+    valueInput.setAttribute('aria-label', t('editor.attributes.value'));
+    var remove = createEl('button', 'btn btn--xs btn--danger editor-attribute-remove', '×');
+    remove.type = 'button';
+    remove.dataset.attrAction = 'remove';
+    remove.setAttribute('aria-label', t('editor.attributes.remove'));
+    row.append(nameInput, valueInput, remove);
+    return row;
+  }));
 }
 
 function renderRecommendationMode() {
@@ -678,7 +1320,8 @@ function setupEdgeScroll(element) {
 }
 
 function bindEdgeScrollAreas() {
-  [els.draftInput, els.draftPreview, els.workspace, els.palette, els.recommendationList, els.tree, els.logList].forEach(setupEdgeScroll);
+  [els.draftInput, els.draftPreview, els.workspace, els.palette, els.recommendationList, els.tree, els.logList,
+    els.programTokenResults].forEach(setupEdgeScroll);
 }
 
 function renderVariantState() {
@@ -705,15 +1348,20 @@ function bindEntryList(list) {
 }
 
 function renderAll(persist) {
-  renderTree();
-  renderInspector();
-  renderPalette();
-  renderRecommendations();
+  if (isProgramSource()) {
+    renderProgramToolbar();
+  } else {
+    renderTree();
+    renderInspector();
+    renderPalette();
+    renderRecommendations();
+  }
   renderVariantState();
   renderEscapeToggle();
   updateOutput();
   if (state.activeView === 'relations') refreshRelationGraph(false);
   if (persist) saveState();
+  renderSourceMode();
 }
 
 function bindEvents() {
@@ -726,6 +1374,28 @@ function bindEvents() {
     els.tree.addEventListener('keydown', onTreeEditKeydown);
     els.tree.addEventListener('focusout', onTreeEditFocusOut);
     els.tree.addEventListener('pointerdown', onTreePointerDown);
+  }
+  if (els.programTokenSearch) {
+    els.programTokenSearch.addEventListener('pointerdown', rememberProgramDocumentSelection);
+    els.programTokenSearch.addEventListener('input', renderProgramTokenMatches);
+    els.programTokenSearch.addEventListener('keydown', function (event) {
+      if (event.key !== 'Enter') return;
+      var entry = programEntryResults(els.programTokenSearch, 'token')[0];
+      if (!entry) return;
+      event.preventDefault();
+      insertProgramToken(entry);
+    });
+  }
+  if (els.programTokenResults) {
+    els.programTokenResults.addEventListener('pointerdown', rememberProgramDocumentSelection);
+    els.programTokenResults.addEventListener('click', function (event) {
+      var button = event.target.closest('.editor-entry');
+      var entry = button && state.entries.find(function (item) { return item.key === button.dataset.key; });
+      if (entry) insertProgramToken(entry);
+    });
+  }
+  if (els.programBlockStyle) {
+    els.programBlockStyle.addEventListener('change', function () { setProgramBlockStyle(els.programBlockStyle.value); });
   }
   if (els.escapeToggle) {
     renderEscapeToggle();
@@ -745,6 +1415,15 @@ function bindEvents() {
   bindButton('editor-apply-output', applyOutputToDraft);
   bindButton('editor-import-draft', importFromDraft);
   bindButton('editor-reload-palette', reloadPalette);
+  bindButton('editor-save-program', saveProgramDocument);
+  bindButton('editor-reload-program', function () { loadProgramDocument(true); });
+  bindButton('editor-close-program', closeProgramEditor);
+  bindButton('editor-add-attribute', function () { addSelectedAttribute(els.attributeList); });
+  bindButton('program-outdent', function () { setProgramIndent(false); });
+  bindButton('program-indent', function () { setProgramIndent(true); });
+  bindButton('program-add-paragraph', addProgramParagraph);
+  bindButton('program-delete-block', deleteProgramBlock);
+  bindButton('program-toggle-scroll', toggleProgramEntryMarker);
   if (els.recommendationDirection) {
     els.recommendationDirection.addEventListener('click', function () {
       state.bidirectionalMode = !state.bidirectionalMode;
@@ -764,20 +1443,59 @@ function bindEvents() {
       renderLog();
     });
   }
-  if (els.classInput) els.classInput.addEventListener('input', updateSelectedAttr);
-  if (els.epithetInput) els.epithetInput.addEventListener('input', updateSelectedAttr);
+  if (els.attributeList) {
+    els.attributeList.addEventListener('focusin', onAttributeFocusIn);
+    els.attributeList.addEventListener('focusout', onAttributeFocusOut);
+    els.attributeList.addEventListener('input', updateSelectedAttr);
+    els.attributeList.addEventListener('change', updateSelectedAttr);
+    els.attributeList.addEventListener('click', removeSelectedAttribute);
+  }
+  if (els.programContent) {
+    els.programContent.addEventListener('click', onProgramContentClick);
+    els.programContent.addEventListener('focusin', onProgramDocumentFocusIn);
+    els.programContent.addEventListener('focusout', onProgramDocumentFocusOut);
+    els.programContent.addEventListener('input', onProgramDocumentInput);
+    els.programContent.addEventListener('keydown', onProgramDocumentKeydown);
+    els.programContent.addEventListener('keyup', rememberProgramDocumentSelection);
+    els.programContent.addEventListener('pointerup', rememberProgramDocumentSelection);
+  }
   bindEdgeScrollAreas();
   document.addEventListener('keydown', handleKeydown);
+  document.addEventListener('keydown', handleProgramShortcut);
   document.addEventListener('keyup', handleKeyup);
+  if (els.mainTabs) {
+    els.mainTabs.addEventListener('click', handleTabNavigation, true);
+    if (typeof jQuery !== 'undefined') {
+      jQuery(els.mainTabs).on('change.zf.tabs.cardEditor', handleTabChanged);
+    }
+  }
   window.addEventListener('blur', function () { setVariantMode(false); });
   window.addEventListener('i18n:changed', function () { renderAll(false); });
   window.addEventListener('resize', scheduleTreeColumns);
   window.addEventListener('hashchange', scheduleTreeColumns);
+  window.addEventListener('beforeunload', function (event) {
+    if (!hasDiscardableProgramChanges()) return;
+    event.preventDefault();
+    event.returnValue = '';
+  });
 }
 
 function bindButton(id, handler) {
   var button = byId(id);
   if (button) button.addEventListener('click', handler);
+}
+
+function onProgramContentClick(event) {
+  if (!isProgramSource() || !isProgramEditorMounted()) return;
+  var target = event.target && event.target.closest ? event.target.closest('[data-program-node-id]') : null;
+  if (!target || !target.dataset.programNodeId) return;
+  if (target.dataset.programTextId) {
+    state.selectedId = target.dataset.programTextId;
+    rememberProgramDocumentSelection();
+    renderProgramToolbar();
+    return;
+  }
+  selectNode(target.dataset.programNodeId);
 }
 
 function modeForDropEvent(event, row) {
@@ -794,7 +1512,7 @@ function modeForDropEvent(event, row) {
 function normalizeDropMode(targetId, mode) {
   if (mode === 'before' || mode === 'after') return mode;
   var info = targetId ? findNodeInfo(targetId) : null;
-  return info && !info.node.element ? 'after' : 'child';
+  return info && !canContainChildren(info.node) ? 'after' : 'child';
 }
 
 function dropTargetForRow(event, row, mode) {
@@ -836,7 +1554,7 @@ function clearDropIndicator() {
   state.dropMode = '';
   if (!els.tree) return;
   els.tree.classList.remove('is-drop-root');
-  Array.from(els.tree.querySelectorAll('.is-drop-before, .is-drop-after, .is-drop-inside')).forEach(function (row) {
+  Array.from(document.querySelectorAll('.editor-context .is-drop-before, .editor-context .is-drop-after, .editor-context .is-drop-inside')).forEach(function (row) {
     row.classList.remove('is-drop-before', 'is-drop-after', 'is-drop-inside');
   });
 }
@@ -918,7 +1636,7 @@ function activatePointerDrag() {
   state.draggingNodeId = pointerDrag.type === 'node' ? pointerDrag.id : '';
 }
 
-function getPointerDropTarget(event, preferIndicator) {
+function getPointerDropTarget(event, preferIndicator, dragType) {
   var element = document.elementFromPoint(event.clientX, event.clientY);
   var row = element && element.closest && element.closest('.editor-node-row');
   if (row && els.tree && els.tree.contains(row)) {
@@ -943,7 +1661,7 @@ function onDocumentPointerMove(event) {
     activatePointerDrag();
   }
   event.preventDefault();
-  var target = getPointerDropTarget(event, false);
+  var target = getPointerDropTarget(event, false, pointerDrag.type);
   if (!target || isInvalidDrop(state.draggingNodeId, target.targetId)) {
     clearDropIndicator();
     return;
@@ -958,8 +1676,12 @@ function onDocumentPointerUp(event) {
   removePointerDragListeners();
   if (!drag.active) return;
   event.preventDefault();
-  var target = getPointerDropTarget(event, true);
-  var dropped = applyDropPayload(drag.type === 'entry' ? drag.key : '', drag.type === 'node' ? drag.id : '', target);
+  var target = getPointerDropTarget(event, true, drag.type);
+  var dropped = applyDropPayload(
+    drag.type === 'entry' ? drag.key : '',
+    drag.type === 'node' ? drag.id : '',
+    target
+  );
   state.draggingEntryKey = '';
   state.draggingNodeId = '';
   state.suppressClick = dropped;
@@ -1026,8 +1748,43 @@ function commitInlineEdit(id, value) {
   var nextValue = info.node.element ? (value.trim() || 'span') : value;
   if (nodeValueText(info.node) === nextValue) {
     state.editingNodeId = '';
-    renderTree();
-    renderInspector();
+    if (isProgramSource()) renderProgramToolbar();
+    else {
+      renderTree();
+      renderInspector();
+    }
+    return;
+  }
+  if (info.node.element && ns.Data.isSafeTag && !ns.Data.isSafeTag(nextValue)) {
+    notify(t('editor.node.unsafeTag'), 'error');
+    state.editingNodeId = '';
+    if (isProgramSource()) renderProgramToolbar();
+    else {
+      renderTree();
+      renderInspector();
+    }
+    return;
+  }
+  if (info.node.element && ns.Data.isSafeAttribute && Object.keys(info.node.attrs || {}).some(function (name) {
+    return !ns.Data.isSafeAttribute(nextValue, name, info.node.attrs[name]);
+  })) {
+    notify(t('editor.node.unsafeTagAttributes'), 'error');
+    state.editingNodeId = '';
+    if (isProgramSource()) renderProgramToolbar();
+    else {
+      renderTree();
+      renderInspector();
+    }
+    return;
+  }
+  if (info.node.element && ns.Data.isVoidTag && ns.Data.isVoidTag(nextValue) && (info.node.children || []).length) {
+    notify(t('editor.node.voidChildren'), 'error');
+    state.editingNodeId = '';
+    if (isProgramSource()) renderProgramToolbar();
+    else {
+      renderTree();
+      renderInspector();
+    }
     return;
   }
   pushTreeHistory();
@@ -1066,16 +1823,77 @@ function onTreeEditFocusOut(event) {
   commitInlineEdit(input.dataset.id || '', input.value || '');
 }
 
-function updateSelectedAttr() {
+function updateSelectedAttr(event) {
   var info = getSelectedInfo();
   if (!info || !info.node.element) return;
   info.node.attrs = info.node.attrs || {};
-  var className = els.classInput ? els.classInput.value : '';
-  var epithet = els.epithetInput ? els.epithetInput.value : '';
-  if ((info.node.attrs.class_name || '') === className && (info.node.attrs.epithet || '') === epithet) return;
+  var input = event && event.target && event.target.closest('[data-attr-field]');
+  var row = input && input.closest('.editor-attribute-row');
+  if (!input || !row) return;
+  var oldName = row.dataset.attrName || '';
+  if (input.dataset.attrField === 'name') {
+    var nextName = input.value.trim();
+    if (!ns.Data.isSafeAttribute(info.node.tag, nextName, info.node.attrs[oldName]) || (nextName !== oldName && Object.prototype.hasOwnProperty.call(info.node.attrs, nextName))) {
+      notify(t('editor.attributes.invalidName'), 'error');
+      input.value = oldName;
+      return;
+    }
+    if (nextName !== oldName) {
+      var valueInput = row.querySelector('[data-attr-field="value"]');
+      delete info.node.attrs[oldName];
+      info.node.attrs[nextName] = valueInput ? valueInput.value : '';
+      row.dataset.attrName = nextName;
+    }
+  } else if (oldName) {
+    if (!ns.Data.isSafeAttribute(info.node.tag, oldName, input.value)) {
+      notify(t('editor.attributes.unsafeValue'), 'error');
+      input.value = info.node.attrs[oldName] === true ? '' : String(info.node.attrs[oldName] == null ? '' : info.node.attrs[oldName]);
+      return;
+    }
+    info.node.attrs[oldName] = input.value;
+  }
+  updateOutput();
+  saveState();
+}
+
+function onAttributeFocusIn(event) {
+  var row = event.target.closest('.editor-attribute-row');
+  if (!row || row.dataset.historyStarted === '1') return;
   pushTreeHistory();
-  info.node.attrs.class_name = className;
-  info.node.attrs.epithet = epithet;
+  row.dataset.historyStarted = '1';
+}
+
+function onAttributeFocusOut(event) {
+  var row = event.target.closest('.editor-attribute-row');
+  if (!row || (event.relatedTarget && row.contains(event.relatedTarget))) return;
+  delete row.dataset.historyStarted;
+  renderTree();
+}
+
+function addSelectedAttribute(targetList) {
+  var info = getSelectedInfo();
+  if (!info || !info.node.element) return;
+  info.node.attrs = info.node.attrs || {};
+  pushTreeHistory();
+  var index = 1;
+  var name = 'data-attribute';
+  while (Object.prototype.hasOwnProperty.call(info.node.attrs, name)) name = 'data-attribute-' + (++index);
+  info.node.attrs[name] = '';
+  renderAll(true);
+  window.requestAnimationFrame(function () {
+    var list = targetList && targetList.querySelector ? targetList : els.attributeList;
+    var input = list && list.querySelector('.editor-attribute-row[data-attr-name="' + name + '"] [data-attr-field="name"]');
+    if (input) { input.focus(); input.select(); }
+  });
+}
+
+function removeSelectedAttribute(event) {
+  var button = event.target.closest('[data-attr-action="remove"]');
+  var row = button && button.closest('.editor-attribute-row');
+  var info = getSelectedInfo();
+  if (!row || !info || !info.node.element) return;
+  pushTreeHistory();
+  delete info.node.attrs[row.dataset.attrName || ''];
   renderAll(true);
 }
 
@@ -1097,7 +1915,7 @@ function toggleSelectedElement() {
     node.tag = (node.text || node.tag || 'span').trim() || 'span';
     node.text = (state.chineseMap[String(node.tag).toLowerCase()] || {}).label || node.tag;
     node.children = node.children || [];
-    node.attrs = node.attrs || { class_name: '', epithet: '' };
+    node.attrs = node.attrs || {};
   } else {
     node.text = node.tag || node.text || '';
   }
@@ -1116,8 +1934,8 @@ function clearTree() {
 }
 
 function applyOutputToDraft() {
+  if (isProgramSource()) return;
   var text = ns.Data.serializeNodes(state.nodes, state.escapeQuotes);
-  state.outputHtml = text;
   if (window.draftPanel && typeof window.draftPanel.setContent === 'function') {
     window.draftPanel.setContent(text);
   } else {
@@ -1131,6 +1949,7 @@ function applyOutputToDraft() {
 }
 
 function importFromDraft() {
+  if (isProgramSource()) return;
   var input = byId('htmlInput');
   var raw = input ? input.value : '';
   if (!raw.trim()) return;
@@ -1152,6 +1971,159 @@ async function reloadPalette() {
   renderAll(true);
 }
 
+function notify(message, type) {
+  if (window.showToast) window.showToast(message, type);
+}
+
+function applyProgramResponse(data) {
+  if (!data || !data.document) throw new Error(t('editor.program.invalidData'));
+  var parsed = ns.Data.nodesFromDocument(data.document, state.chineseMap);
+  state.nodes = parsed.nodes;
+  state.documentRootId = parsed.rootId;
+  state.programRevision = Number(data.revision || 0);
+  state.programBaseline = JSON.stringify(data.document);
+  state.programDirty = false;
+  state.programMigrationPending = !!data.migratedFrom;
+  state.programError = '';
+  state.escapeQuotes = false;
+  resetTreeSession();
+}
+
+async function loadProgramDocument(force) {
+  if (state.programLoading) return false;
+  if (hasDiscardableProgramChanges() && force && !window.confirm(t('editor.confirm.discardProgram'))) return false;
+  if (!window.endpoints || typeof window.endpoints.requestJson !== 'function') {
+    notify(t('editor.program.apiMissing'), 'error');
+    return false;
+  }
+  var previousMode = state.sourceMode;
+  if (!isProgramSource()) saveState();
+  state.sourceMode = 'program';
+  state.programLoading = true;
+  state.programError = '';
+  renderSourceMode();
+  try {
+    var suffix = force ? '&_=' + Date.now() : '';
+    var data = await window.endpoints.requestJson('/program-panel/editor?id=panel_term' + suffix, { auth: 'always' });
+    applyProgramResponse(data);
+    renderAll(false);
+    return true;
+  } catch (error) {
+    state.programError = error && error.message ? error.message : t('editor.program.loadFailed');
+    notify(state.programError, 'error');
+    if (previousMode === 'draft') {
+      state.sourceMode = 'draft';
+      loadState();
+      resetTreeSession();
+      renderAll(false);
+    }
+    renderSourceStatus();
+    return false;
+  } finally {
+    state.programLoading = false;
+    renderSourceStatus();
+  }
+}
+
+function loadDraftSource(skipConfirm) {
+  if (!isProgramSource()) return true;
+  if (!skipConfirm && hasDiscardableProgramChanges() && !window.confirm(t('editor.confirm.discardProgram'))) return false;
+  state.sourceMode = 'draft';
+  state.programError = '';
+  state.programMigrationPending = false;
+  loadState();
+  resetTreeSession();
+  renderAll(false);
+  return true;
+}
+
+async function saveProgramDocument() {
+  if (!canSaveProgram()) return false;
+  state.programLoading = true;
+  state.programError = '';
+  renderSourceStatus();
+  try {
+    var data = await window.endpoints.requestJson('/program-panel/editor', {
+      method: 'PUT',
+      auth: 'always',
+      body: {
+        panelId: 'panel_term',
+        revision: state.programRevision,
+        document: ns.Data.documentFromNodes(state.nodes, state.documentRootId)
+      }
+    });
+    applyProgramResponse(data);
+    renderAll(false);
+    if (!isProgramEditorMounted()) {
+      try { await window.summonProgramPanel?.(); } catch (_) {}
+    }
+    return true;
+  } catch (error) {
+    state.programError = error && error.message ? error.message : t('editor.program.saveFailed');
+    if (error && error.status === 409) state.programError = t('editor.program.conflict');
+    notify(state.programError, 'error');
+    renderSourceStatus();
+    return false;
+  } finally {
+    state.programLoading = false;
+    renderSourceStatus();
+  }
+}
+
+async function openProgramEditor() {
+  if (isProgramEditorMounted()) return closeProgramEditor();
+  if (!canEditProgram()) return false;
+  var loaded = await loadProgramDocument(false);
+  if (!loaded || !mountProgramEditor()) return false;
+  renderAll(false);
+  return true;
+}
+
+function mountProgramEditor() {
+  if (isProgramEditorMounted()) return true;
+  if (!els.programWorkspace || !els.programToolbar) return false;
+  els.programToolbar.hidden = false;
+  els.programWorkspace.classList.add('is-editing');
+  dispatchProgramEditorChange();
+  return true;
+}
+
+function restoreEditorHome() {
+  if (els.programToolbar) els.programToolbar.hidden = true;
+  if (els.programWorkspace) els.programWorkspace.classList.remove('is-editing');
+}
+
+function closeProgramEditor() {
+  if (!isProgramEditorMounted()) return true;
+  if (state.programLoading) return false;
+  if (hasDiscardableProgramChanges() && !window.confirm(t('editor.confirm.discardProgram'))) return false;
+  state.programLoading = true;
+  renderSourceStatus();
+  Promise.resolve(window.summonProgramPanel?.()).catch(function () { return false; }).then(function () {
+    state.programLoading = false;
+    loadDraftSource(true);
+    restoreEditorHome();
+    dispatchProgramEditorChange();
+  });
+  return true;
+}
+
+function handleTabNavigation(event) {
+  if (!isProgramEditorMounted()) return;
+  var link = event.target && event.target.closest ? event.target.closest('#main-tabs a[href^="#panel_"]') : null;
+  if (!link || link.getAttribute('href') === '#panel_term') return;
+  if (closeProgramEditor()) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
+}
+
+function handleTabChanged() {
+  if (!isProgramEditorMounted() || window.TabsUI?.isPanelActive?.('panel_term')) return;
+  if (closeProgramEditor()) return;
+  window.TabsUI?.selectPanel?.('panel_term');
+}
+
 function setVariantMode(active) {
   active = !!active;
   if (state.variantMode === active) return;
@@ -1166,6 +2138,14 @@ function handleVariantKey(event, active) {
   setVariantMode(active);
   event.preventDefault();
   return true;
+}
+
+function handleProgramShortcut(event) {
+  if (!(event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey && event.key === 'F8')) return;
+  var activePanel = window.TabsUI?.getActivePanelId?.() || '';
+  if (activePanel !== 'panel_term' || !canEditProgram()) return;
+  event.preventDefault();
+  openProgramEditor();
 }
 
 function handleKeydown(event) {
@@ -1213,6 +2193,20 @@ function collectElements() {
   els = {
     panel: byId('panel_draft'),
     draftPage: document.querySelector('#panel_draft .draft-page'),
+    editorShell: document.querySelector('#panel_draft .editor-shell'),
+    editorAnchor: byId('editor-shell-anchor'),
+    programPanel: byId('panel_term'),
+    programWorkspace: byId('program-workspace'),
+    programToolbar: byId('program-editor-toolbar'),
+    programContent: document.querySelector('#panel_term [data-program-content]'),
+    mainTabs: byId('main-tabs'),
+    title: byId('editor-title'),
+    sourceStatus: byId('editor-source-status'),
+    programSaveStatus: byId('program-save-status'),
+    saveProgramButton: byId('editor-save-program'),
+    reloadProgramButton: byId('editor-reload-program'),
+    closeProgramButton: byId('editor-close-program'),
+    advancedActions: Array.from(document.querySelectorAll('#panel_draft [data-editor-advanced-action]')),
     viewTabs: Array.from(document.querySelectorAll('#panel_draft .draft-module-tab[data-editor-view]')),
     editorView: byId('draft-editor-view'),
     relationView: byId('draft-relations-view'),
@@ -1224,15 +2218,20 @@ function collectElements() {
     tree: byId('editor-tree'),
     treeDropRoot: byId('editor-tree-pane'),
     workspace: document.querySelector('#panel_draft .editor-workspace'),
+    programBlockStyle: byId('program-block-style'),
+    programOutdentButton: byId('program-outdent'),
+    programIndentButton: byId('program-indent'),
+    programDeleteButton: byId('program-delete-block'),
+    programTokenSearch: byId('program-token-search'),
+    programTokenResults: byId('program-token-results'),
+    programScrollButton: byId('program-toggle-scroll'),
     inspector: byId('editor-inspector'),
-    classInput: byId('editor-class-input'),
-    epithetInput: byId('editor-epithet-input'),
+    attributeList: byId('editor-attribute-list'),
+    addAttributeButton: byId('editor-add-attribute'),
     convertButton: byId('editor-convert-node'),
     variantBadge: byId('editor-variant-badge'),
     logList: byId('editor-log-list'),
     clearLogButton: byId('editor-clear-log'),
-    output: null,
-    preview: byId('editor-rendered-preview'),
     draftInput: byId('htmlInput'),
     draftPreview: document.querySelector('#panel_draft .draftBlock'),
     escapeToggle: byId('editor-escape-toggle')
@@ -1265,4 +2264,13 @@ if (document.readyState === 'loading') {
   boot();
 }
 
-ns.Panel = { init: init, renderAll: renderAll, reloadPalette: reloadPalette };
+ns.Panel = {
+  init: init,
+  renderAll: renderAll,
+  reloadPalette: reloadPalette,
+  openProgram: openProgramEditor,
+  closeProgram: closeProgramEditor,
+  saveProgram: saveProgramDocument,
+  isProgramOpen: isProgramEditorMounted,
+  hasUnsavedProgramChanges: hasDiscardableProgramChanges
+};

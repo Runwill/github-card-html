@@ -21,7 +21,20 @@
     return u;
   }
 
-  function setImageSrc(el, src, display){ if (!el) return; if (src) { el.src = src; el.style.display = display || 'inline-block'; } else { try { el.removeAttribute('src'); } catch(_){} el.style.display = 'none'; } }
+  function setImageSrc(el, src, display){
+    if (!el) return;
+    if (!src) {
+      try { el.removeAttribute('src'); } catch(_){}
+      el.style.display = 'none';
+      return;
+    }
+    var visibleDisplay = display || 'inline-block';
+    el.style.display = 'none';
+    el.onload = function(){ el.style.display = visibleDisplay; };
+    el.onerror = function(){ el.style.display = 'none'; };
+    el.src = src;
+    if (el.complete && el.naturalWidth > 0) el.style.display = visibleDisplay;
+  }
   function setImagesSrc(ids, src, display){ (ids || []).forEach(function(id){ setImageSrc($(id), src, display); }); }
 
   ns.dom = { $, qs, abs, api, resolveAvatarUrl, setImageSrc, setImagesSrc };
