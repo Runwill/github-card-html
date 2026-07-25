@@ -2,67 +2,12 @@
 // 渲染统计瓦片、各集合区块与卡片；绑定操作；对接搜索/收起/展开状态
   const T = window.tokensAdmin;
   const { state } = T;
-  const { esc, getAccent, computeTint } = T;
+  const { esc, getAccent } = T;
   const { apiJson, COLLECTIONS, COLLECTION_TYPES, getAuth } = T;
   const { filterByQuery, HIDE_KEYS } = T;
 
-  // 类型摘要卡（type-tile）的浅色基色映射（与 CSS 中保持一致）
-  const TYPE_TILE_BASE_BG = Object.freeze({
-    'term-fixed':   '#EDF2F7',
-    'term-dynamic': '#E6FFFA',
-    'card':         '#FEF3C7',
-    'character':    '#E9D8FD',
-    'skill':        '#C6F6D5'
-  });
-
-  function isDarkTheme(){
-    const t = document.documentElement.getAttribute('data-theme');
-    return t === 'dark' || t === 'elegant';
-  }
-
-  // 根据当前主题为 #tokens-summary 内的 .type-tile 应用背景色；深色时反转亮度
-  function applyTypeTileTheme(){
-    try{
-      const list = document.querySelectorAll('#tokens-summary .type-tile');
-      if(!list || list.length===0) return;
-      const invert = (col)=>{
-        try{
-          if(window.ColorUtils && typeof ColorUtils.invertColor === 'function'){
-            // 仅反转亮度，保持色相/饱和度；输出使用 rgb/rgba
-            return ColorUtils.invertColor(col, { mode:'luma', amount:1, output:'rgb' });
-          }
-        }catch(_){ }
-        return col; // 兜底：原色
-      };
-      const dark = isDarkTheme();
-      list.forEach(tile=>{
-        const tp = tile.getAttribute('data-type') || '';
-        const base = TYPE_TILE_BASE_BG[tp];
-        if(!base) return;
-        // 仅设置 backgroundColor，避免干扰边框/阴影等
-        const color = dark ? invert(base) : base;
-        // 使用 !important 覆盖主题中对背景的强制设定
-        try { tile.style.setProperty('background-color', color, 'important'); }
-        catch(_) { tile.style.backgroundColor = color; }
-      });
-    }catch(_){ }
-  }
-
-  // 绑定主题切换监听，主题变化时重新应用
-  function ensureThemeObserverForTiles(){
-    const host = document.getElementById('tokens-summary');
-    if(!host) return;
-    if(host.__tileThemeObserverBound) return;
-    host.__tileThemeObserverBound = true;
-    try{
-      const mo = new MutationObserver(()=> applyTypeTileTheme());
-      mo.observe(document.documentElement, { attributes:true, attributeFilter:['data-theme'] });
-      host.__tileThemeObserver = mo;
-    }catch(_){ }
-  }
-
   // 以键值对树形形式渲染对象；支持缩略模式
-  function renderKV(obj, accent=null, basePath=''){
+  function renderKV(obj, accent=null, basePath='', hiddenRootKeys=null){
     const isObj=(v)=> v && typeof v==='object' && !Array.isArray(v);
     if(!obj || typeof obj!=='object'){
       const bp=esc(basePath);
@@ -79,6 +24,7 @@
     const parts=[];
     for(const k of Object.keys(obj)){
       if(HIDE_KEYS.has(k)) continue;
+      if(!basePath && hiddenRootKeys && hiddenRootKeys.has(k)) continue;
       
       if(state.compactMode){
         if(k === 'color') continue;
@@ -119,39 +65,41 @@
     return parts.join('');
   }
   const tagAttrs=(coll, obj)=>` data-coll="${coll}" data-id="${esc(obj&&obj._id||'')}"`;
-  function tokenLabel(coll, obj){
+  function identityKey(obj){
     if(!obj || typeof obj!=='object') return '';
-    return obj.cn || obj.name || obj.en || obj.id || obj._id || coll || '';
+    return ['cn', 'name', 'en', 'id', '_id'].find(key => {
+      const value = obj[key];
+      return value !== undefined && value !== null && String(value).trim() !== '';
+    }) || '';
   }
-  function renderCardTokenFace(coll, obj){
-    const label = tokenLabel(coll, obj);
-    if(!label) return '';
-    const detail = {
-      collection: coll,
-      id: obj && obj._id,
-      token: obj || {},
-      semantic: { label }
-    };
-    const inline = T.renderTokenDetailInline
-      ? T.renderTokenDetailInline(detail, 'token-card__token')
-      : `<span class="token-card__token is-static">${esc(label)}</span>`;
-    return `<div class="token-card__face" data-dynamic-html-scope>${inline}</div>`;
+  function renderIdentityRow(coll, obj, key, canEdit){
+    if(!key) return '';
+    const value = obj[key];
+    return `<div class="kv-row token-card__identity" data-path="${esc(key)}">
+      <div class="kv-key">${esc(key)}</div>
+      <div class="kv-val token-card__identity-value" data-path="${esc(key)}" data-type="${typeof value}">${esc(value)}</div>
+      <div class="token-card__identity-actions">
+        <button type="button" class="btn-inline-action btn-token-detail" data-i18n-attr="aria-label,title" data-i18n-aria-label="tokens.toolbar.detail" data-i18n-title="tokens.toolbar.detail" aria-label="查看详情" title="查看详情">↗</button>
+        <span class="token-card__toolbar-advanced">
+          <button class="btn btn--secondary btn--xs btn-go-doc" data-i18n="tokens.toolbar.go"></button>
+          <button class="btn btn--secondary btn--xs btn-edit-doc" data-i18n="tokens.toolbar.editDoc"></button>
+          <button class="btn btn--danger btn--lift btn--xs btn-del-doc${canEdit? '':' is-disabled'}" data-i18n="tokens.toolbar.deleteDoc"></button>
+        </span>
+      </div>
+    </div>`;
   }
-  // 卡片包装：左侧色带、工具栏（跳转/编辑/删除）+ 内部键值树
+  // 词元身份只在首行表达一次，其余区域继续渲染可编辑属性树。
   function cardShell(coll, obj, innerHtml){
     const col=getAccent(obj);
-    const style= col? ` style="--token-accent:${esc(col)}; --token-bg:${esc(computeTint(col))}; border-left:1px solid ${esc(col)}"`: '';
+    const style= col? ` style="--token-accent:${esc(col)}"`: '';
     const { canEdit }=getAuth();
-    const toolbar = `<div class="token-card__toolbar">
-      <span class="token-card__toolbar-advanced">
-      <button class="btn btn--secondary btn--xs btn-go-doc" data-i18n="tokens.toolbar.go"></button>
-      <button class="btn btn--secondary btn--xs btn-edit-doc" data-i18n="tokens.toolbar.editDoc"></button>
-      <button class="btn btn--danger btn--lift btn--xs btn-del-doc${canEdit? '':' is-disabled'}" data-i18n="tokens.toolbar.deleteDoc"></button>
-      </span>
-    </div>`;
-    return `<div class="token-card"${style}${tagAttrs(coll,obj)}>${toolbar}${renderCardTokenFace(coll,obj)}${innerHtml}</div>`;
+    const key = identityKey(obj);
+    return `<div class="token-card"${style}${tagAttrs(coll,obj)}>${renderIdentityRow(coll,obj,key,canEdit)}${innerHtml}</div>`;
   }
-  const renderCollectionItem = (coll, doc)=> cardShell(coll, doc, renderKV(doc, getAccent(doc), ''));
+  const renderCollectionItem = (coll, doc)=> {
+    const key = identityKey(doc);
+    return cardShell(coll, doc, renderKV(doc, getAccent(doc), '', key ? new Set([key]) : null));
+  };
   function hasLoadedDashboardData(){
     const data = state.data;
     if(!data) return false;
@@ -219,15 +167,56 @@
           s2: bucket(allSkills,2)
         };
       }
-  const { termFixed, termDynamic, cards, characters, s0, s1, s2 } = state.data; const skills=[].concat(s0||[], s1||[], s2||[]); const dataByType={ 'term-fixed':termFixed, 'term-dynamic':termDynamic, card:cards, character:characters, skill:skills }; const tiles=COLLECTION_TYPES.map(type=>{ const items=dataByType[type]; return { type, i18nKey:COLLECTIONS[type].summaryKey, value:Array.isArray(items)? items.length: 0 }; }); if(!summaryEl.__initialized || forceReload){ summaryEl.innerHTML = tiles.map(t=>{ const isActive= state.activeType===t.type; const active=isActive? ' is-active': ''; const dim= state.activeType && !isActive? ' is-dim': ''; return `<div class="type-tile${active}${dim}" data-type="${t.type}" tabindex="0"><div class="type-tile__label" data-i18n="${t.i18nKey}"></div><div class="type-tile__value">${t.value}</div></div>`; }).join(''); window.i18n?.applySafe?.(summaryEl); summaryEl.__initialized=true;
-        // 初次渲染后应用主题色，并绑定主题观察者
-        applyTypeTileTheme();
-        ensureThemeObserverForTiles();
-      } else { const map=new Map(tiles.map(t=>[t.type,t])); summaryEl.querySelectorAll('.type-tile').forEach(node=>{ const tp=node.getAttribute('data-type'); const conf=map.get(tp); if(!conf) return; const isActive= state.activeType===tp; node.classList.toggle('is-active',!!isActive); node.classList.toggle('is-dim',!!(state.activeType && !isActive)); const valEl=node.querySelector('.type-tile__value'); if(valEl) valEl.textContent=String(conf.value); }); 
-        // 更新统计值后也重新应用（防止列表被重建导致样式丢失）
-        applyTypeTileTheme();
-      }
-  const q=state.q; const sections=COLLECTION_TYPES.map(type=>{ const items=dataByType[type]; return { type, titleKey:COLLECTIONS[type].sectionKey, items:Array.isArray(items)? filterByQuery(items,q): [], render: doc=> renderCollectionItem(type, doc) }; }); const filtered= state.activeType? sections.filter(s=> s.type===state.activeType): sections; contentEl.innerHTML = filtered.map(s=> section(s.type,s.titleKey,s.items,s.render)).join(''); window.i18n?.applySafe?.(contentEl); try{ contentEl.querySelectorAll('.token-card').forEach((el,i)=>{ const d=Math.min(i,12)*40; el.style.setProperty('--enter-delay', d+'ms'); }); }catch(_){ }
+  const { termFixed, termDynamic, cards, characters, s0, s1, s2 } = state.data;
+  const skills = [].concat(s0 || [], s1 || [], s2 || []);
+  const dataByType = {
+    'term-fixed': termFixed,
+    'term-dynamic': termDynamic,
+    card: cards,
+    character: characters,
+    skill: skills
+  };
+  const tiles = COLLECTION_TYPES.map(type => ({
+    type,
+    i18nKey: COLLECTIONS[type].summaryKey,
+    value: Array.isArray(dataByType[type]) ? dataByType[type].length : 0
+  }));
+  if (!summaryEl.__initialized || forceReload) {
+    summaryEl.innerHTML = tiles.map(tile => {
+      const active = state.activeType === tile.type ? ' is-active' : '';
+      return `<div class="type-tile${active}" data-type="${tile.type}" tabindex="0" role="tab" aria-selected="${state.activeType === tile.type}"><div class="type-tile__label" data-i18n="${tile.i18nKey}"></div><div class="type-tile__value">${tile.value}</div></div>`;
+    }).join('');
+    summaryEl.setAttribute('role', 'tablist');
+    window.i18n?.applySafe?.(summaryEl);
+    summaryEl.__initialized = true;
+  } else {
+    const tileMap = new Map(tiles.map(tile => [tile.type, tile]));
+    summaryEl.querySelectorAll('.type-tile').forEach(node => {
+      const type = node.getAttribute('data-type');
+      const conf = tileMap.get(type);
+      if (!conf) return;
+      const active = state.activeType === type;
+      node.classList.toggle('is-active', active);
+      node.setAttribute('aria-selected', active ? 'true' : 'false');
+      const value = node.querySelector('.type-tile__value');
+      if (value) value.textContent = String(conf.value);
+    });
+  }
+  const q = state.q;
+  const visibleTypes = state.activeType && COLLECTIONS[state.activeType]
+    ? [state.activeType]
+    : COLLECTION_TYPES;
+  contentEl.innerHTML = visibleTypes.map(type => {
+    const collection = COLLECTIONS[type];
+    const items = Array.isArray(dataByType[type]) ? filterByQuery(dataByType[type], q) : [];
+    return section(type, collection.sectionKey, items, doc => renderCollectionItem(type, doc));
+  }).join('') || '<div class="tokens-empty" data-i18n="common.empty"></div>';
+  window.i18n?.applySafe?.(contentEl);
+  try{
+    contentEl.querySelectorAll('.token-card').forEach((el, i) => {
+      el.style.setProperty('--enter-delay', Math.min(i, 8) * 28 + 'ms');
+    });
+  }catch(_){ }
 
       // 点击区段抬头，等效于点击“展开/收起”按钮
       if(!contentEl.__sectionHeaderToggleBound){
@@ -250,7 +239,7 @@
       }
   // 搜索区初始化（刷新按钮和“详细/缩略”开关）
   window.tokensAdmin.setupSearch && window.tokensAdmin.setupSearch();
-  if(!summaryEl.__bindTypeFilter){ summaryEl.__bindTypeFilter=true; const handler=(ev)=>{ const t= ev.target && ev.target.closest? ev.target.closest('.type-tile'): null; if(!t) return; const tp=t.getAttribute('data-type'); if(!tp) return; state.activeType = (state.activeType===tp)? null: tp; renderTokensDashboard(false); }; summaryEl.addEventListener('click', handler); summaryEl.addEventListener('keydown', (e)=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); handler(e); } }); }
+  if(!summaryEl.__bindTypeFilter){ summaryEl.__bindTypeFilter=true; const handler=(ev)=>{ const t= ev.target && ev.target.closest? ev.target.closest('.type-tile'): null; if(!t) return; const tp=t.getAttribute('data-type'); if(!tp) return; state.activeType = state.activeType===tp ? null : tp; renderTokensDashboard(false); }; summaryEl.addEventListener('click', handler); summaryEl.addEventListener('keydown', (e)=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); handler(e); } }); }
   // 行内删除、整卡删除（仅管理员）
   if(canEdit){
         window.tokensAdmin.bindInlineDelete?.(contentEl);

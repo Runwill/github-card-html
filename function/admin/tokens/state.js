@@ -7,6 +7,7 @@
     data: {},
     q: '',
     timer: null,
+    // null 表示显示全部集合；再次点击已选分类会回到该状态。
     activeType: null,
     openTypes: new Set(),
     compactMode: false,

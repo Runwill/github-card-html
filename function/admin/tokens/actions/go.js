@@ -15,6 +15,22 @@
     rootEl.__goDocBound = true;
 
     rootEl.addEventListener('click', function (ev) {
+      const detailBtn = ev.target && ev.target.closest ? ev.target.closest('.btn-token-detail') : null;
+      if (detailBtn) {
+        const card = detailBtn.closest('.token-card[data-coll][data-id]');
+        if (!card) return;
+        const coll = card.getAttribute('data-coll');
+        const id = card.getAttribute('data-id');
+        if (typeof window.openTokenDetail === 'function') {
+          window.openTokenDetail(coll, id, { sourcePanel: 'panel_tokens' });
+        } else if (typeof T.buildTokenDetailUrl === 'function') {
+          const url = T.buildTokenDetailUrl(coll, id, { sourcePanel: 'panel_tokens' });
+          const opened = window.open(url, '_blank');
+          if (!opened) window.location.href = url;
+        }
+        return;
+      }
+
       const btn = ev.target && ev.target.closest ? ev.target.closest('.btn-go-doc') : null;
       if (!btn) return;
 

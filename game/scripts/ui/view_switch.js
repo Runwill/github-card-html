@@ -4,7 +4,7 @@
  *   - 'setup'  : 游戏设置面板 (#game-view-setup)
  *   - 'online' : 在线房间面板 (#game-view-online)
  *   - 'play'   : 对局内容面板 (#game-view-play)
- *   - 'none'   : 全部隐藏（初始状态）
+ *   - 'none'   : 仅供初始化过程使用；无对局时稳定落点为 setup
  *
  * 同时控制底部区域(game-main-area) 仅在 'play' 时显示。
  */
@@ -32,8 +32,7 @@ window.Game = window.Game || {};
         online: 'btn-show-online'
     };
 
-    let currentView = 'none';
-    let previousView = 'none';
+    let currentView = 'setup';
 
     function setHidden(id, hidden) {
         const el = document.getElementById(id);
@@ -45,8 +44,6 @@ window.Game = window.Game || {};
      * @param {'setup'|'online'|'play'|'none'} viewName
      */
     function switchGameView(viewName) {
-        // 记录前一个视图（用于取消时恢复）
-        previousView = currentView;
         // 隐藏所有 view 容器
         Object.values(VIEW_IDS).forEach(id => setHidden(id, true));
 
@@ -89,14 +86,14 @@ window.Game = window.Game || {};
 
     /**
      * 恢复到上一个视图（用于取消操作）
-     * 关闭面板后：有对局 → 回到对局；否则 → 全部隐藏
+     * 关闭临时面板后：有对局 → 回到对局；否则 → 回到设置
      */
     function restorePreviousView() {
         const gs = window.Game.GameState;
         if (gs && gs.isGameRunning) {
             switchGameView('play');
         } else {
-            switchGameView('none');
+            switchGameView('setup');
         }
     }
 

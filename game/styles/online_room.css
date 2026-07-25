@@ -1,11 +1,11 @@
 /* ── Online Room Panel ─────────────────────────────────────────────────── */
 
 #online-room-ui {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    padding: var(--game-online-panel-pad, var(--space-3xl));
-    box-shadow: var(--shadow-elev-1);
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-none);
+    padding: var(--game-online-panel-pad, var(--space-xl)) 0;
+    box-shadow: none;
     color: var(--text);
     font-size: var(--game-online-panel-fs, var(--fs-base));
 }
@@ -88,9 +88,9 @@
     max-height: var(--game-online-list-maxh, 200px);
     overflow-y: auto;
     border: 1px solid var(--border);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-none);
     background: var(--bg-start);
-    padding: var(--game-online-list-pad, var(--space-2xs));
+    padding: 0;
 }
 
 .room-empty {
@@ -105,7 +105,7 @@
     align-items: center;
     justify-content: space-between;
     padding: 0.615em 0.923em;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-none);
     transition: background var(--dur-fast) var(--ease-default);
     cursor: default;
 }

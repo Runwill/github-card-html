@@ -43,7 +43,7 @@ window.Game = window.Game || {};
     }
 
     function init() {
-        // 绑定"游戏设置"按钮（点击切换：再次点击=取消）
+        // 顶部模式导航：当前模式再次点击时保持稳定，不制造空白页。
         bind('btn-show-setup', 'click', toggleSetupPanel);
 
         // 绑定"确认开始"按钮
@@ -100,6 +100,8 @@ window.Game = window.Game || {};
                 }
             });
         }
+
+        showSetupPanel();
     }
 
     /**
@@ -135,8 +137,7 @@ window.Game = window.Game || {};
      * 切换设置面板（打开/关闭）
      */
     function toggleSetupPanel() {
-        if (window.Game.UI.getCurrentView?.() === 'setup') hideSetupPanel();
-        else showSetupPanel();
+        if (window.Game.UI.getCurrentView?.() !== 'setup') showSetupPanel();
     }
 
     async function showSetupPanel() {

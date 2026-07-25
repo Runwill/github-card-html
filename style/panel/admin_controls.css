@@ -1,7 +1,7 @@
 /* style/panel/admin_controls.css -- 管理面板共享输入组与分段控件 */
 
 .admin-panel {
-  --ui-input-group-max-w: 60vw;
+  --ui-input-group-max-w: var(--admin-input-group-max-w, 60vw);
   --ui-field-h: var(--admin-input-h, 36px);
   --ui-field-pad-y: 0.571em;
   --ui-field-pad-x: 0.714em;

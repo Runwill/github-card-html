@@ -2,7 +2,7 @@
   // 行内编辑与删除、整对象删除、编辑对象的事件绑定（保持只读用户无效）
 
   const T = window.tokensAdmin;
-  const { setByPath, deleteFieldInDocByPath, computeTint } = T;
+  const { setByPath, deleteFieldInDocByPath } = T;
   const { apiJson } = T;
 
   function getTokenCardMeta(node) {
@@ -17,14 +17,9 @@
     try {
       const col = String(color || '').trim();
       if (!tokenCard || !col) return;
-      const tint = computeTint(col);
       [tokenCard, ...Array.from(tokenCard.querySelectorAll('.token-card, .nest-block'))].forEach((el) => {
         try {
           el.style.setProperty('--token-accent', col);
-          if (el.classList.contains('token-card')) {
-            if (tint) el.style.setProperty('--token-bg', tint);
-            el.style.borderLeft = `1px solid ${col}`;
-          }
         } catch (_) {}
       });
     } catch (_) {}

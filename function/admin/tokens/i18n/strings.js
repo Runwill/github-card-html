@@ -90,6 +90,7 @@ const zh = {
         'time.yearsAgo': '{n} 年前',
         // Tokens toolbar
         'tokens.toolbar.go': '跳转',
+        'tokens.toolbar.detail': '查看词元详情',
         'tokens.toolbar.editDoc': '编辑对象',
         'tokens.toolbar.deleteDoc': '删除对象',
         // Tokens summary tiles
@@ -202,6 +203,7 @@ const en = {
         'time.yearsAgo': '{n} years ago',
         // Tokens toolbar
         'tokens.toolbar.go': 'Open',
+        'tokens.toolbar.detail': 'Open token details',
         'tokens.toolbar.editDoc': 'Edit object',
         'tokens.toolbar.deleteDoc': 'Delete object',
         // Tokens summary tiles

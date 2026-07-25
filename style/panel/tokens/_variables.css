@@ -19,10 +19,24 @@
 
   /* -- 需要独立于字号的尺寸 ----------------------------- */
   --admin-input-h:      clamp(20px, 3.797vh, 40px);    /* 管理输入框 / 按钮固定高度 */
+  --admin-panel-min-h:  calc(100vh - var(--header-height));
+  --admin-input-group-max-w: 60vw;
   --tokens-kv-key-w:    clamp(60px, 8.368vw, 180px);   /* 键值对键名列宽（横向 → vw） */
   --tokens-log-max-h:   clamp(100px, 27.426vh, 300px); /* 日志面板最大高度 */
   --tokens-toolbar-mt:  clamp(4px, 0.844vh, 8px);      /* 工具栏上间距 */
   --tokens-toolbar-mb:  clamp(11px, 2.321vh, 22px);    /* 工具栏下间距 */
+}
+
+/* 原生短横屏：保留 vh 连续缩放，只抬高可读性与触控下限。 */
+@media (orientation: landscape) and (max-height: 45rem) {
+  :root {
+    --tp-fs-sm:       clamp(10px, 1.266vh, 14px);
+    --tp-fs-base:     clamp(11px, 1.371vh, 15px);
+    --tp-fs-md:       clamp(12px, 1.477vh, 16px);
+    --tp-fs-2xl:      clamp(13px, 1.899vh, 20px);
+    --tp-fs-4xl:      clamp(16px, 2.321vh, 26px);
+    --admin-input-h:  clamp(28px, 3.797vh, 40px);
+  }
 }
 
 /* -- force-landscape：vh↔vw 互换 -------------------------
@@ -33,15 +47,17 @@
  */
 html.force-landscape {
   /* 字号 & 纵向尺寸：视觉高度 = 物理宽 → vw */
-  --tp-fs-sm:         clamp(8px, 1.266vw, 14px);
-  --tp-fs-base:       clamp(8px, 1.371vw, 15px);
-  --tp-fs-md:         clamp(9px, 1.477vw, 16px);
-  --tp-fs-2xl:        clamp(10px, 1.899vw, 20px);
-  --tp-fs-4xl:        clamp(12px, 2.321vw, 26px);
-  --admin-input-h:    clamp(20px, 3.797vw, 40px);
+  --tp-fs-sm:         clamp(10px, calc(6px + 1.333vw), 14px);
+  --tp-fs-base:       clamp(11px, calc(7px + 1.333vw), 15px);
+  --tp-fs-md:         clamp(12px, calc(8px + 1.333vw), 16px);
+  --tp-fs-2xl:        clamp(13px, calc(8px + 1.6vw), 20px);
+  --tp-fs-4xl:        clamp(16px, calc(10px + 1.6vw), 22px);
+  --admin-input-h:    clamp(28px, calc(18px + 2.667vw), 36px);
+  --admin-panel-min-h: calc(100vw - var(--header-height));
   --tokens-log-max-h: clamp(100px, 27.426vw, 300px);
 
   /* 横向尺寸：视觉宽度 = 物理高 → vh */
+  --admin-input-group-max-w: 60vh;
   --tokens-kv-key-w:  clamp(60px, 8.368vh, 180px);
   --tokens-toolbar-mt:  clamp(4px, 0.844vw, 8px);
   --tokens-toolbar-mb:  clamp(11px, 2.321vw, 22px);
@@ -52,6 +68,7 @@ html.force-landscape {
  */
 #panel_tokens,
 #panel_permissions {
+  container-type: inline-size;
   --btn-sm-font-size: var(--tp-fs-base, 13px);
   --btn-sm-padding: 0.462em 0.923em;   /* 6/13, 12/13 */
 }

@@ -64,17 +64,6 @@ import { esc } from '../log_utils.js?v=202607232219';
     return null;
   };
 
-  const computeTint = (col, ratio = 0.95) => {
-    // 返回与主题背景（var(--surface)）按比例混合的 CSS 表达式，随主题切换自动适配。
-    // 旧含义：ratio 为“白色占比”，例如 0.95 表示 95% 白 + 5% 原色。
-    // 新实现：将“白色”替换为主题表面色 var(--surface)。为保持观感一致，保留相同的原色占比。
-    if (!col) return '';
-    const accentPct = Math.max(0, Math.min(100, Math.round((1 - ratio) * 100)));
-    // 例：ratio=0.95 -> accentPct=5（5% 原色 + 95% 主题表面色）
-    // 使用 CSS color-mix，确保在暗/亮主题切换时跟随 var(--surface) 变化。
-    return `color-mix(in srgb, ${col} ${accentPct}%, var(--surface))`;
-  };
-
   const HIDE_KEYS = new Set(['_id', '__v', '_v', 'py', 'pyAbbr', 'pyLabel', 'pyLabelAbbr']);
   function stripHidden(v){
     if (!v || typeof v !== 'object') return v;
@@ -84,4 +73,4 @@ import { esc } from '../log_utils.js?v=202607232219';
     return o;
   }
 
-  Object.assign(window.tokensAdmin, { esc, showToast, setByPath, deleteFieldInDocByPath, getAccent, computeTint, HIDE_KEYS, stripHidden });
+  Object.assign(window.tokensAdmin, { esc, showToast, setByPath, deleteFieldInDocByPath, getAccent, HIDE_KEYS, stripHidden });

@@ -390,12 +390,6 @@ html[data-theme="dark"] .btn--accent {
   color: var(--text);
 }
 
-/* Tokens 页：容器与卡片/分区 */
-#tokens-summary .type-tile {
-  border-color: var(--border);
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-}
-
 .tabs.nav[data-tabs],
 #main-tabs {
   /* Foundation tabs 容器继承 Header 背景 */
@@ -430,26 +424,20 @@ html.force-landscape {
 /* 面板内临时白底块统一随主题 */
 #panel_character #character-placeholder { min-height: var(--character-placeholder-min-h, 500px); background-color: var(--surface); }
 
-#tokens-content .token-card {
-  background: var(--token-bg, var(--surface));
-  border: 1px solid var(--border);
-  border-left-color: var(--token-accent, var(--border));
-}
-
 #tokens-content .kv-val:not(.is-editing):hover { background: color-mix(in srgb, var(--border) 30%, transparent) !important; }
 #tokens-content .kv-val.is-editing { background: color-mix(in srgb, var(--surface) 92%, transparent) !important; box-shadow: var(--shadow-inset-border) !important; }
 
 .tokens-log .log-time, .tokens-log .log-ctx { color: var(--text-subtle) !important; }
 
 /* Tokens / Permissions 主面板占满可视高度，避免底部露出背景色差 */
-#panel_tokens, #panel_permissions { min-height: calc(100vh - var(--header-height)); background: var(--surface); }
+#panel_tokens, #panel_permissions { min-height: var(--admin-panel-min-h, calc(100vh - var(--header-height))); background: var(--surface); }
 
 /* 审核窗口列表项（暗色/浅色自适应） */
 .approval-row {
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-lg);
   padding: var(--space-lg); margin-bottom: var(--space-md);
-  border: 1px solid var(--border) !important;
-  border-radius: var(--radius-sm); background: color-mix(in srgb, var(--surface) 92%, transparent) !important;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm); background: color-mix(in srgb, var(--surface) 92%, transparent);
 }
 .approval-left { display: flex; align-items: center; gap: var(--space-md); }
 .approval-img { width: var(--approval-img-size, 48px); height: var(--approval-img-size, 48px); border-radius: var(--radius-full); object-fit: cover; border: 1px solid var(--border) !important; background: var(--surface) !important; }

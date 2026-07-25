@@ -139,11 +139,12 @@
       ]
     },
     "panel_tokens": [
+      { "keys": ["集合导航"], "desc": "help.tokens.category" },
       { "keys": ["搜索框"], "desc": "help.tokens.search" },
       { "keys": ["刷新"], "desc": "help.tokens.refresh" },
       { "keys": ["缩略/详细"], "desc": "help.tokens.compact" },
       { "keys": ["点击值"], "desc": "help.tokens.inlineEdit" },
-      { "keys": ["词元标签 / Enter"], "desc": "help.tokens.detail" },
+      { "keys": ["↗ 详情"], "desc": "help.tokens.detail" },
       { "keys": ["跳转按钮"], "desc": "help.tokens.go" },
       { "keys": ["日志面板"], "desc": "help.tokens.logs" },
       { "keys": ["日志操作"], "desc": "help.tokens.logOps" }

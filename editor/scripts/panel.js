@@ -1084,7 +1084,8 @@ function renderEntryButton(entry, area) {
   var name = createEl('span', 'editor-entry__name', entry.key);
 
   var metaParts = [];
-  if (area !== 'program-document-token') metaParts.push(ns.Data.sourceLabel(entry.source));
+  // 普通词元已经由元素库上下文表达来源，不再为每一项重复显示“词元”。
+  if (area === 'recommendation' && entry.source !== 'token') metaParts.push(ns.Data.sourceLabel(entry.source));
   if (entry.hasVariant) metaParts.push(t('editor.variant.short'));
   if (recommendation) {
     metaParts.push(t('editor.recommendation.scoreDetail', {

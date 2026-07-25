@@ -9,7 +9,10 @@
 .tokens-log__filters {
   display: flex;
   flex-direction: column;
-  gap: 0;
+  gap: 0.556em;
+  padding: 0.667em;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 96%, var(--bg-soft, var(--surface)));
   overflow: visible;
 }
 
@@ -23,9 +26,56 @@
 
 #panel_permissions .tokens-log__filters-main {
   flex-wrap: nowrap;
-  --ui-input-group-radius: var(--radius-none);
+  --ui-input-group-radius: var(--radius-md);
 }
 
 #panel_permissions #perms-log-q { flex: 1 1 18em; }
 #panel_permissions #perms-log-from,
 #panel_permissions #perms-log-to { flex: 0 1 10em; }
+
+#panel_permissions .tokens-log__filters > .admin-segmented {
+  align-items: center;
+  border: 0;
+  border-radius: var(--radius-md);
+}
+
+#panel_permissions .tokens-log__filters > .admin-segmented + .admin-segmented {
+  margin-top: 0;
+}
+
+#panel_permissions .tokens-log__filters .admin-segmented__label {
+  min-width: 4.5em;
+  border: 0;
+  background: transparent;
+}
+
+#panel_permissions .tokens-log__filters .admin-segmented__btn {
+  flex: 0 1 auto;
+  min-width: 5.5em;
+  border: 0;
+  border-radius: var(--radius-sm);
+  margin: 0;
+  background: transparent;
+}
+
+#panel_permissions .tokens-log__filters .admin-segmented__btn:hover,
+#panel_permissions .tokens-log__filters .admin-segmented__btn:focus-visible {
+  background: color-mix(in srgb, var(--primary-2) 8%, var(--surface));
+}
+
+#panel_permissions .tokens-log__filters .admin-segmented__btn.is-active {
+  background: color-mix(in srgb, var(--primary-2) 13%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-2) 34%, var(--border));
+}
+
+@container (max-width: 47.5rem) {
+  #panel_permissions .tokens-log__filters-main {
+    flex-wrap: wrap;
+  }
+
+  #panel_permissions #perms-log-q,
+  #panel_permissions #perms-log-from,
+  #panel_permissions #perms-log-to {
+    flex: 1 1 100%;
+  }
+}

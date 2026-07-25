@@ -21,12 +21,26 @@
 /* ── 用户行（动态间距覆盖） ─────────────────────────────── */
 #panel_permissions .approval-row {
   font-size: var(--tp-fs-2xl, 18px);
-  gap: 0.667em;                     /* 12/18 */
-  padding: 0.667em;                 /* 12/18 */
-  margin-bottom: 0.556em;           /* 10/18 */
+  gap: 0.889em;
+  padding: 0.722em 0.333em;
+  margin-bottom: 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-none);
+  background: transparent;
+  transition: background-color var(--dur-fast) var(--ease-default);
+}
+#panel_permissions .approval-row:hover,
+#panel_permissions .approval-row:focus-within {
+  background: color-mix(in srgb, var(--primary-2) 5%, transparent);
 }
 #panel_permissions .approval-left {
-  gap: 0.556em;                     /* 10/18 */
+  min-width: 0;
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(9em, 0.7fr) minmax(0, 1.3fr);
+  align-items: center;
+  gap: 0.778em;
 }
 #panel_permissions .approval-img {
   width: 2.667em;                   /* 48/18 */
@@ -36,7 +50,8 @@
   font-size: var(--tp-fs-sm, 12px);
 }
 #panel_permissions .approval-right {
-  gap: 0.444em;                     /* 8/18 */
+  flex: 0 0 auto;
+  gap: 0.333em;
 }
 
 /* 注册时间（替代 JS 内联样式）
@@ -52,7 +67,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.333em;                     /* 6/18 */
-  margin-top: 0.333em;              /* 6/18 */
+  margin-top: 0;
 }
 #panel_permissions .perm-tag {
   display: inline-flex;
@@ -116,11 +131,40 @@
 }
 
 /* ── 容器外边距 ────────────────────────────────────────── */
-#perm-list    { margin-top: 0.778em; /* 14/18 */ }
+#panel_permissions .permissions-workspace {
+  display: block;
+  width: min(100%, 78rem);
+  margin-inline: auto;
+}
+
+#perm-list {
+  margin-top: 0.778em;
+  border-top: 1px solid var(--border);
+}
 #perm-message { margin-top: 0.556em; /* 10/18 */ }
 
 /* ── 加载态按钮 ────────────────────────────────────────── */
 #panel_permissions .btn.is-loading {
   opacity: 0.7;
   pointer-events: none;
+}
+
+/* 窄而高的视口才纵向堆叠；短横屏优先保留首屏信息密度。 */
+@media (orientation: portrait), (min-height: 36rem) {
+  @container (max-width: 47.5rem) {
+    html:not(.force-landscape) #panel_permissions .approval-row {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+
+    html:not(.force-landscape) #panel_permissions .approval-left {
+      width: 100%;
+      grid-template-columns: 1fr;
+      gap: 0.444em;
+    }
+
+    html:not(.force-landscape) #panel_permissions .approval-right {
+      align-self: flex-end;
+    }
+  }
 }

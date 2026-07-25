@@ -4,7 +4,7 @@
  *   .draft-page 字号     <- --draft-fs-page (vh)
  *   面板内距 / 间距      <- em（跟随 .draft-page 字号）
  *   控件字号            <- --draft-fs-control (vh)
- *   编辑器栏宽          <- 宿主布局 token；草稿页为三栏，程序页为上一区域 + 下两栏
+ *   编辑器栏宽          <- 工作区网格比例与容器宽度
  *   页面工作高度        <- --draft-page-h (vh)，内部区域按行比例分配
  *   草稿/结构滚动高度   <- grid/flex 剩余空间，内容区内部滚动
  */
@@ -13,20 +13,14 @@
   --draft-fs-page: clamp(10px, 1.899vh, 20px);        /* 基准 18px */
   --draft-fs-control: clamp(9px, 1.477vh, 16px);      /* 基准 14px */
   --draft-live-min-h: clamp(150px, 23.207vh, 220px);  /* 基准 220px */
-  --editor-pane-h: clamp(300px, 54.852vh, 520px);     /* 基准 520px */
   --draft-page-h: clamp(560px, 88.500vh, 840px);      /* 基准接近当前页签可用高度 */
-  --editor-palette-w: clamp(210px, 15.690vw, 320px);  /* 基准 300px */
-  --editor-inspector-w: clamp(240px, 18.305vw, 360px);/* 基准 350px */
 }
 
 html.force-landscape {
   --draft-fs-page: clamp(10px, 1.899vw, 20px);
   --draft-fs-control: clamp(9px, 1.477vw, 16px);
   --draft-live-min-h: clamp(150px, 23.207vw, 220px);
-  --editor-pane-h: clamp(300px, 54.852vw, 520px);
   --draft-page-h: clamp(560px, 88.500vw, 840px);
-  --editor-palette-w: clamp(210px, 15.690vh, 320px);
-  --editor-inspector-w: clamp(240px, 18.305vh, 360px);
 }
 
 .editor-context {
@@ -145,15 +139,16 @@ html.force-landscape {
 }
 
 .editor-context .editor-shell {
+  container-type: inline-size;
   height: var(--editor-shell-height, auto);
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--surface) 94%, var(--bg-soft, var(--surface)));
-  box-shadow: var(--shadow-panel);
-  padding: 0.5em;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-none);
+  background: transparent;
+  padding: 0;
 }
 
 .editor-context .relation-graph-shell {
@@ -544,8 +539,8 @@ html.force-landscape {
 }
 
 .editor-context .editor-toolbar {
-  padding: 0 0 0.444em;
-  margin-bottom: 0.444em;
+  padding: 0.5em 0.667em;
+  margin-bottom: 0;
   border-bottom: 1px solid var(--border);
 }
 
@@ -566,12 +561,11 @@ html.force-landscape {
   height: 100%;
   min-height: 0;
   overflow: auto;
-  display: var(--editor-workspace-display, flex);
-  grid-template-columns: var(--editor-workspace-columns, none);
-  grid-template-rows: var(--editor-workspace-rows, none);
+  display: grid;
+  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.75fr) minmax(0, 0.92fr);
+  grid-template-rows: minmax(0, 1fr);
   align-items: stretch;
-  gap: 0.667em;
-  flex-wrap: nowrap;
+  gap: 0;
 }
 
 .editor-context .editor-pane {
@@ -583,28 +577,27 @@ html.force-landscape {
   flex-direction: column;
   gap: 0.556em;
   padding: 0.667em;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--surface) 96%, var(--bg-soft, var(--surface)));
+  border: 0;
+  border-inline-end: 1px solid var(--border);
+  border-radius: var(--radius-none);
+  background: transparent;
 }
 
 .editor-context .editor-palette {
-  flex: 1 1 var(--editor-palette-w, 300px);
-  grid-column: var(--editor-palette-column, auto);
-  grid-row: var(--editor-palette-row, auto);
+  grid-column: 1;
+  grid-row: 1;
 }
 
 .editor-context .editor-tree-pane {
-  flex: 2.1 1 31em;
-  grid-column: var(--editor-tree-column, auto);
-  grid-row: var(--editor-tree-row, auto);
+  grid-column: 2;
+  grid-row: 1;
   position: relative;
 }
 
 .editor-context .editor-inspector {
-  flex: 1.2 1 var(--editor-inspector-w, 350px);
-  grid-column: var(--editor-inspector-column, auto);
-  grid-row: var(--editor-inspector-row, auto);
+  grid-column: 3;
+  grid-row: 1;
+  border-inline-end: 0;
   overflow: auto;
 }
 
@@ -660,8 +653,9 @@ html.force-landscape {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(9em, 100%), 1fr));
+  align-content: start;
   gap: 0.333em;
   padding-right: 0.222em;
 }
@@ -1080,4 +1074,33 @@ html.force-landscape {
 .editor-context .editor-search-row .btn {
   flex: 0 0 auto;
   white-space: nowrap;
+}
+
+@container (max-width: 52rem) {
+  .editor-context .editor-workspace {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr);
+    grid-template-rows: minmax(13em, 1fr) minmax(9em, 0.62fr);
+  }
+
+  .editor-context .editor-palette {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .editor-context .editor-tree-pane {
+    grid-column: 2;
+    grid-row: 1;
+    border-inline-end: 0;
+  }
+
+  .editor-context .editor-inspector {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    height: auto;
+    border-block-start: 1px solid var(--border);
+  }
+
+  .editor-context .editor-attributes {
+    flex: 0 0 auto;
+  }
 }

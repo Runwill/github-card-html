@@ -12,6 +12,13 @@
     min-height: 0;
 }
 
+#game-view-setup,
+#game-view-online {
+    width: min(100%, 68rem);
+    margin-inline: auto;
+    overflow: auto;
+}
+
 .game-view.hidden {
     display: none !important;
 }
@@ -27,11 +34,11 @@
 /* ── Setup Panel ───────────────────────────────────────────────────────── */
 
 .setup-panel {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    padding: var(--game-online-panel-pad, var(--space-3xl));
-    box-shadow: var(--shadow-elev-1);
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-none);
+    padding: var(--game-online-panel-pad, var(--space-xl)) 0;
+    box-shadow: none;
     color: var(--text);
     font-size: var(--game-online-panel-fs, var(--fs-base));
 }

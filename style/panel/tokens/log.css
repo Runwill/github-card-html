@@ -27,7 +27,7 @@
 .tokens-log {
   margin-top: 0.778em;         /* 14/18 — 继承 body 18px */
   border: 1px solid var(--log-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-none);
   overflow: hidden;
   background: var(--log-bg);
 }

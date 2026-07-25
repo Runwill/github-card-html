@@ -66,8 +66,7 @@ window.Game = window.Game || {};
      * 切换在线面板（打开/关闭）
      */
     function toggleOnlinePanel() {
-        if (window.Game.UI.getCurrentView?.() === 'online') hideOnlinePanel();
-        else showOnlinePanel();
+        if (window.Game.UI.getCurrentView?.() !== 'online') showOnlinePanel();
     }
 
     async function showOnlinePanel() {

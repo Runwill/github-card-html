@@ -1,5 +1,17 @@
 <div class="tabs-panel" id="panel_game">
     <div class="game-container">
+        <!-- Mode navigation stays next to the workspace it controls. -->
+        <nav class="game-panel game-action-panel panel-enter-target" aria-label="Game mode">
+            <div id="game-controls">
+                <button class="btn btn--primary" id="btn-show-setup" data-i18n="game.setup">Game Setup</button>
+                <button class="btn btn--accent" id="btn-show-online" data-i18n="online.room">Online Room</button>
+                <button class="btn btn--primary btn--lift hidden" id="btn-start-game" data-i18n="game.start">Start Game</button>
+                <button class="btn btn--secondary hidden" id="btn-pause-game">Pause</button>
+                <button class="btn btn--success btn--lift hidden" id="btn-play-card" data-i18n="game.playCard">Play Card</button>
+                <button class="btn btn--danger btn--lift hidden" id="btn-end-turn" data-i18n="game.endTurn">End Turn</button>
+            </div>
+        </nav>
+
         <!-- Top Section: Board/Controls + Sidebar -->
         <div class="game-top-section">
 
@@ -165,20 +177,6 @@
         
         <!-- Bottom Section: Main Perspective -->
         <div class="game-bottom-section">
-            <!-- Independent Control Panel -->
-                <div class="game-panel game-action-panel panel-enter-target">
-                <div id="game-controls">
-                    <button class="btn btn--primary" id="btn-show-setup" data-i18n="game.setup">Game Setup</button>
-                    <button class="btn btn--accent" id="btn-show-online" data-i18n="online.room">Online Room</button>
-                    <button class="btn btn--primary btn--lift hidden" id="btn-start-game" data-i18n="game.start">Start Game</button>
-                    <button class="btn btn--secondary hidden" id="btn-pause-game">Pause</button>
-                    
-
-                    <button class="btn btn--success btn--lift hidden" id="btn-play-card" data-i18n="game.playCard">Play Card</button>
-                    <button class="btn btn--danger btn--lift hidden" id="btn-end-turn" data-i18n="game.endTurn">End Turn</button>
-                </div>
-            </div>
-
             <div class="game-main-area hidden panel-enter-target" id="game-main-area">
                 <div class="main-perspective-container">
                 <div class="current-character-panel">
