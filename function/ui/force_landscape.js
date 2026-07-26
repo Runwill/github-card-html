@@ -53,6 +53,12 @@
     return top;
   }
 
+  function defineViewportProxy(target, name, get, set) {
+    var descriptor = { get: get, configurable: true };
+    if (set) descriptor.set = set;
+    try { Object.defineProperty(target, name, descriptor); } catch (_) {}
+  }
+
   /* ── 用 visualViewport / innerWidth 计算精确尺寸 ── */
   function getPhysicalSize() {
     var vv = window.visualViewport;
@@ -176,53 +182,37 @@
 
     // scrollY / pageYOffset
     function flScrollTop() { return scrollEl ? scrollEl.scrollTop : 0; }
-    try { Object.defineProperty(window, 'scrollY',     { get: flScrollTop, configurable: true }); } catch (_) {}
-    try { Object.defineProperty(window, 'pageYOffset',  { get: flScrollTop, configurable: true }); } catch (_) {}
+    defineViewportProxy(window, 'scrollY', flScrollTop);
+    defineViewportProxy(window, 'pageYOffset', flScrollTop);
 
     // document.documentElement.scrollTop
-    try {
-      Object.defineProperty(document.documentElement, 'scrollTop', {
-        get: function () { return scrollEl ? scrollEl.scrollTop : 0; },
-        set: function (v) { if (scrollEl) scrollEl.scrollTop = v; },
-        configurable: true
-      });
-    } catch (_) {}
+    defineViewportProxy(
+      document.documentElement,
+      'scrollTop',
+      function () { return scrollEl ? scrollEl.scrollTop : 0; },
+      function (v) { if (scrollEl) scrollEl.scrollTop = v; }
+    );
 
     // document.documentElement.scrollHeight
-    try {
-      Object.defineProperty(document.documentElement, 'scrollHeight', {
-        get: function () { return scrollEl ? scrollEl.scrollHeight : document.body.scrollHeight; },
-        configurable: true
-      });
-    } catch (_) {}
+    defineViewportProxy(document.documentElement, 'scrollHeight', function () {
+      return scrollEl ? scrollEl.scrollHeight : document.body.scrollHeight;
+    });
 
     // innerWidth / innerHeight（旋转后交换）
-    try {
-      Object.defineProperty(window, 'innerWidth', {
-        get: function () { return scrollEl ? scrollEl.clientWidth : screen.width; },
-        configurable: true
-      });
-    } catch (_) {}
-    try {
-      Object.defineProperty(window, 'innerHeight', {
-        get: function () { return scrollEl ? scrollEl.clientHeight : screen.height; },
-        configurable: true
-      });
-    } catch (_) {}
+    defineViewportProxy(window, 'innerWidth', function () {
+      return scrollEl ? scrollEl.clientWidth : screen.width;
+    });
+    defineViewportProxy(window, 'innerHeight', function () {
+      return scrollEl ? scrollEl.clientHeight : screen.height;
+    });
 
     // document.documentElement.clientWidth / clientHeight
-    try {
-      Object.defineProperty(document.documentElement, 'clientWidth', {
-        get: function () { return scrollEl ? scrollEl.clientWidth : 0; },
-        configurable: true
-      });
-    } catch (_) {}
-    try {
-      Object.defineProperty(document.documentElement, 'clientHeight', {
-        get: function () { return scrollEl ? scrollEl.clientHeight : 0; },
-        configurable: true
-      });
-    } catch (_) {}
+    defineViewportProxy(document.documentElement, 'clientWidth', function () {
+      return scrollEl ? scrollEl.clientWidth : 0;
+    });
+    defineViewportProxy(document.documentElement, 'clientHeight', function () {
+      return scrollEl ? scrollEl.clientHeight : 0;
+    });
   }
 
   /* ── 启用 viewport-fit=cover ─────────────────── */

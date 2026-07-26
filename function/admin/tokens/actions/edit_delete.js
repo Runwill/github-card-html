@@ -28,17 +28,19 @@
   function hasCtrlIntent(ev) { return !!(ev && ev.ctrlKey) || document.body.classList.contains('ctrl-down'); }
   function requireCtrlIntent(ev, toastKey) { if (hasCtrlIntent(ev)) return true; T.showToast(window.t(toastKey)); return false; }
 
+  function bindDelegatedClick(rootEl, boundKey, selector, handler) {
+    if (rootEl[boundKey]) return;
+    rootEl[boundKey] = true;
+    rootEl.addEventListener('click', function (ev) {
+      const target = ev.target && ev.target.closest ? ev.target.closest(selector) : null;
+      if (target) handler(ev, target);
+    });
+  }
 
   // 行内编辑（单击 kv 值触发）
   function bindInlineEdit(rootEl) {
-    if (rootEl.__inlineEditBound) return;
-    rootEl.__inlineEditBound = true;
-
-    rootEl.addEventListener('click', function (ev) {
+    bindDelegatedClick(rootEl, '__inlineEditBound', '.kv-val', function (ev, host) {
       if (ev.ctrlKey || document.body.classList.contains('ctrl-down')) return;
-
-      const host = ev.target && ev.target.closest ? ev.target.closest('.kv-val') : null;
-      if (!host) return;
 
       const target = host;
       const openEditing = rootEl.querySelector('.kv-val[data-editing="1"]');
@@ -267,13 +269,7 @@
 
   // 行内删除字段
   function bindInlineDelete(rootEl) {
-    if (rootEl.__inlineDeleteBound) return;
-    rootEl.__inlineDeleteBound = true;
-
-    rootEl.addEventListener('click', async function (ev) {
-      const btn = ev.target && ev.target.closest ? ev.target.closest('.btn-del') : null;
-      if (!btn) return;
-
+    bindDelegatedClick(rootEl, '__inlineDeleteBound', '.btn-del', async function (ev, btn) {
       if (hasCtrlIntent(ev)) {
         T.showToast(window.t('tokens.toast.useCtrlToDelete'));
         ev.preventDefault();
@@ -308,13 +304,7 @@
 
   // 删除整对象
   function bindDeleteDoc(rootEl) {
-    if (rootEl.__deleteDocBound) return;
-    rootEl.__deleteDocBound = true;
-
-    rootEl.addEventListener('click', async function (ev) {
-      const btn = ev.target && ev.target.closest ? ev.target.closest('.btn-del-doc') : null;
-      if (!btn) return;
-
+    bindDelegatedClick(rootEl, '__deleteDocBound', '.btn-del-doc', async function (ev, btn) {
       if (!requireCtrlIntent(ev, 'tokens.toast.useCtrlToDelete')) return;
 
       const meta = getTokenCardMeta(btn);
@@ -337,13 +327,7 @@
 
   // 编辑对象（整文档）
   function bindEditDoc(rootEl) {
-    if (rootEl.__editDocBound) return;
-    rootEl.__editDocBound = true;
-
-    rootEl.addEventListener('click', async function (ev) {
-      const btn = ev.target && ev.target.closest ? ev.target.closest('.btn-edit-doc') : null;
-      if (!btn) return;
-
+    bindDelegatedClick(rootEl, '__editDocBound', '.btn-edit-doc', function (ev, btn) {
       if (!requireCtrlIntent(ev, 'tokens.toast.useCtrlToEdit')) return;
 
       const meta = getTokenCardMeta(btn);

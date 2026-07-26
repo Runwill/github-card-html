@@ -1,7 +1,7 @@
 // admin/log_utils
 // 日志面板共享工具：复制、删除、悬浮时间切换
 // 消费者：tokens/ui/logger.js、permissions/logs/logs.js
-import { formatAbsForLang, formatAbsOrRaw, formatRel, getLocaleFromI18n, parseTimeValue } from './time_fmt.js?v=202607260239';
+import { formatAbsForLang, formatAbsOrRaw, formatRel, getLocaleFromI18n, parseTimeValue } from './time_fmt.js?v=202607261639';
 export { formatAbsOrRaw, getLocaleFromI18n, parseTimeValue };
 
   export function esc(value){ return String(value == null ? '' : value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
@@ -188,30 +188,28 @@ export { formatAbsOrRaw, getLocaleFromI18n, parseTimeValue };
     root.addEventListener('mouseout', onOut);
   }
 
+  function updateLogTime(el, includeAbsolute){
+    const ts = Number(el.getAttribute('data-ts')) || Date.now(), rel = formatRel(ts);
+    el.setAttribute('data-rel', rel);
+    if (includeAbsolute) {
+      const abs = formatAbsForLang(ts);
+      el.setAttribute('data-abs', abs);
+      el.textContent = el.matches(':hover') ? abs : rel;
+    } else if (!el.matches(':hover')) el.textContent = rel;
+  }
+
   export function startRelTimeRefresh(selector, timerKey){
     if (window[timerKey]) return;
     window[timerKey] = setInterval(()=>{
       try{
-        document.querySelectorAll(selector)?.forEach(el=>{
-          const ts = Number(el.getAttribute('data-ts')) || Date.now();
-          const rel = formatRel(ts);
-          el.setAttribute('data-rel', rel);
-          if (!el.matches(':hover')) el.textContent = rel;
-        });
+        document.querySelectorAll(selector)?.forEach(el=> updateLogTime(el, false));
       }catch(_){}
     }, 60000);
   }
 
   export function refreshLogTimes(selector){
     try{
-      document.querySelectorAll(selector)?.forEach(el=>{
-        const ts = Number(el.getAttribute('data-ts')) || Date.now();
-        const rel = formatRel(ts);
-        const abs = formatAbsForLang(ts);
-        el.setAttribute('data-rel', rel);
-        el.setAttribute('data-abs', abs);
-        el.textContent = el.matches(':hover') ? abs : rel;
-      });
+      document.querySelectorAll(selector)?.forEach(el=> updateLogTime(el, true));
     }catch(_){}
   }
 

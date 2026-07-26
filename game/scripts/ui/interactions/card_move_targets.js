@@ -156,6 +156,15 @@
         return null;
     }
 
+    function anchorTarget(zones, fallbackAnchor) {
+        const anchor = zones.find(zone => isVisible(zone) && isViewerZone(zone))
+            || fallbackAnchor
+            || zones.find(isVisible)
+            || zones[0]
+            || null;
+        return anchor ? { target: anchor, zone: anchor, isCard: false } : null;
+    }
+
     function getContainerForAreaPath(areaPath) {
         const zones = zonesForPath(areaPath);
         return zones.find(zone => isVisible(zone) && cardElements(zone).length)
@@ -172,13 +181,7 @@
         const cardTarget = cardTargetFromZones(zones, options, area);
         if (cardTarget) return cardTarget;
 
-        const viewerZone = zones.find(zone => isVisible(zone) && isViewerZone(zone));
-        const anchor = viewerZone
-            || fallbackAnchorForPath(areaPath)
-            || zones.find(isVisible)
-            || zones[0]
-            || null;
-        return anchor ? { target: anchor, zone: anchor, isCard: false } : null;
+        return anchorTarget(zones, fallbackAnchorForPath(areaPath));
     }
 
     function findAnimationTargetForDropZone(zoneId, options = {}) {
@@ -193,13 +196,7 @@
         const cardTarget = cardTargetFromZones(zones, options, area);
         if (cardTarget) return cardTarget;
 
-        const viewerZone = zones.find(zone => isVisible(zone) && isViewerZone(zone));
-        const anchor = viewerZone
-            || fallbackAnchorForZone(zoneId)
-            || zones.find(isVisible)
-            || zones[0]
-            || null;
-        return anchor ? { target: anchor, zone: anchor, isCard: false } : null;
+        return anchorTarget(zones, fallbackAnchorForZone(zoneId));
     }
 
     window.Game.UI.CardMoveTargets = {

@@ -9,13 +9,7 @@ window.Game = window.Game || {};
     /** Current mode value: 'auto' or 'sandbox' */
     let currentMode = 'sandbox';
 
-    const byId = window.Game.Utils.byId;
-
-    function bind(id, event, handler) {
-        const el = byId(id);
-        if (el) el.addEventListener(event, handler);
-        return el;
-    }
+    const { byId, bind } = window.Game.Utils;
 
     function createEl(tag, className, text) {
         const el = document.createElement(tag);

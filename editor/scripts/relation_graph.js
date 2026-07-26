@@ -1026,8 +1026,6 @@ function activate() {
 }
 
 ns.RelationGraph = {
-  mount: mount,
   update: update,
-  activate: activate,
-  reset: resetView
+  activate: activate
 };

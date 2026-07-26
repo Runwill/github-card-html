@@ -83,13 +83,6 @@ const STORAGE_KEY = 'lang';
     return next;
   }
 
-  function dict(){
-    const lang = current();
-    const pack = window.I18N_STRINGS?.[lang] || {};
-    // debug 是 Proxy，但也可直接使用
-    return pack;
-  }
-
   function format(str, params){
     if (!params) return str;
     return String(str).replace(/\{(\w+)\}/g, (_, k) => (params[k] != null ? params[k] : '{'+k+'}'));

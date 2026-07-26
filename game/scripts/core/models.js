@@ -82,13 +82,7 @@ class Area {
 
     remove(card) {
         const index = this.cards.indexOf(card);
-        if (index > -1) {
-            if (this.fixedSlots) {
-                this.cards[index] = null; // Replace with null hole
-            } else {
-                this.cards.splice(index, 1);
-            }
-        }
+        if (index > -1) this.removeAt(index);
     }
 
     removeAt(index) {

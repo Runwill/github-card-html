@@ -12,6 +12,12 @@ function shuffle(array) {
 
 /** DOM helper */
 var byId = function(id) { return document.getElementById(id); };
+function bind(id, event, handler) {
+    const el = byId(id);
+    if (el) el.addEventListener(event, handler);
+    return el;
+}
 
 window.Game.Utils.shuffle = shuffle;
 window.Game.Utils.byId = byId;
+window.Game.Utils.bind = bind;

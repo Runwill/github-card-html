@@ -113,10 +113,7 @@ window.Game = window.Game || {};
         const DRAG_CONFIG = UI.DragConfig;
         
         // Options defaults
-        const { 
-            matchSize = true,  // If false, centers on target but keeps ghost size
-            forceCenter = false // If true, calculates target based on center point alignment
-        } = options;
+        const { matchSize = true } = options;
 
         // ... existing sync logic ...
         // we apply it to the dragging ghost to trigger CSS transitions (flip/fade).
@@ -159,7 +156,7 @@ window.Game = window.Game || {};
         
         // FORCE REFLOW: Ensure the browser registers the "Before" state (e.g. key='dodge', transition enabled)
         // before we flip the switch to 'CardBack'. This is crucial for triggering the transition.
-        const reflowVal = el.offsetWidth;
+        void el.offsetWidth;
 
         // If the target (placeholder) has a different state (e.g. CardBack),
         // we apply it to the dragging ghost to trigger CSS transitions (flip/fade).

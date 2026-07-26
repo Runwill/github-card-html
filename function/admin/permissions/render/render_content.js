@@ -1,12 +1,12 @@
 const w = window;
   // permissions/render/render_content — 内容渲染: 用户权限块 + 主渲染入口
   // 动效与绑定在 render.js 中，通过 TokensPerm._RenderUI 共享
-import { formatAbsOrRaw } from '../../time_fmt.js?v=202607260239';
+import { formatAbsOrRaw } from '../../time_fmt.js?v=202607261639';
 
   const ns = w.TokensPerm;
   const S = ns.state;
   const API = ns.API || {};
-  const { makeEl, tag, bindPermTooltip, spinnerBtn, toggleSection } = ns.UI || {};
+  const { makeEl, tag, spinnerBtn, toggleSection } = ns.UI || {};
   const { t, setI18nAttr, setText, toast, ensureSearchBindings, measureNewHeight, isVisible, animateExitRows, animateEnterRows, getUsersData, getMasterData, searchKeyFromInput } = ns._RenderUI;
 
   // 单个用户块（行 + 三个编辑器）
@@ -47,7 +47,7 @@ import { formatAbsOrRaw } from '../../time_fmt.js?v=202607260239';
     const tagsWrap = makeEl('div', 'perm-tags');
     left.append(meta, tagsWrap);
     const renderPermissionTags = ()=>{
-      const tags = current.slice(0, ns.constants.MAX_TAGS_SHOWN).map(p => { const el = tag(p, false); bindPermTooltip(el, p); return el; });
+      const tags = current.slice(0, ns.constants.MAX_TAGS_SHOWN).map(p => tag(p, false));
       const extra = current.slice(ns.constants.MAX_TAGS_SHOWN);
       if (extra.length) tags.push(tag('+' + extra.length, true, extra.join('、')));
       tagsWrap.replaceChildren(...tags);
@@ -139,7 +139,6 @@ import { formatAbsOrRaw } from '../../time_fmt.js?v=202607260239';
     const renderChecklist = ()=>{
       list.replaceChildren(...allPerms.map(p => {
         const item = makeEl('label', 'perm-editor__option');
-        bindPermTooltip(item, p);
         const cb = makeEl('input', { type:'checkbox', value:p, checked:current.includes(p) });
         cb.addEventListener('change', updatePermissionSummary);
         const text = makeEl('span', 'perm-editor__item-text', p);

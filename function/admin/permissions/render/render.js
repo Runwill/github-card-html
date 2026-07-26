@@ -7,7 +7,7 @@ const w = window;
   // 依赖
   const UI = ns.UI || {};
   const API = ns.API || {};
-  const { makeEl, tag, bindPermTooltip, spinnerBtn, toggleSection } = UI;
+  const { toggleSection } = UI;
 
   // 工具：i18n/文本/提示
   const t = (key, fallback) => {
@@ -44,25 +44,24 @@ const w = window;
   };
   const searchValueFromKey = (key)=> key === DEFAULT_SEARCH_KEY ? '' : key;
   const staggerFallback = (base, rows, step, extra)=> base + (rows.length > 0 ? (rows.length - 1) * step : 0) + (extra || 0);
+  const loadPrefetch = (entry, forceRefresh, fetcher, normalize, save)=>{
+    if (!forceRefresh) {
+      if (entry.data) return Promise.resolve(entry.data);
+      if (entry.promise) return entry.promise;
+    }
+    const promise = Promise.resolve().then(fetcher).then(normalize).catch(()=>[]).then(data => { save({ data }); return data; });
+    save({ ...entry, promise });
+    return promise;
+  };
   const getUsersData = (key, forceRefresh)=>{
     try {
       const store = prefetchState.users;
       const entry = store.get(key) || {};
-      if (!forceRefresh) {
-        if (entry.data) return Promise.resolve(entry.data);
-        if (entry.promise) return entry.promise;
-      }
       const query = searchValueFromKey(key);
-      const promise = (API.fetchUsers ? API.fetchUsers(query) : Promise.resolve([])).then(users => {
-        const list = Array.isArray(users) ? users : [];
-        store.set(key, { data: list });
-        return list;
-      }).catch(()=>{
-        store.set(key, { data: [] });
-        return [];
-      });
-      store.set(key, { ...entry, promise });
-      return promise;
+      return loadPrefetch(entry, forceRefresh,
+        () => API.fetchUsers ? API.fetchUsers(query) : [],
+        users => Array.isArray(users) ? users : [],
+        value => store.set(key, value));
     } catch {
       prefetchState.users.set(key, { data: [] });
       return Promise.resolve([]);
@@ -71,20 +70,10 @@ const w = window;
   const getMasterData = (forceRefresh)=>{
     try {
       const entry = prefetchState.master || {};
-      if (!forceRefresh) {
-        if (entry.data) return Promise.resolve(entry.data);
-        if (entry.promise) return entry.promise;
-      }
-      const promise = (API.getMasterPermissions ? API.getMasterPermissions() : Promise.resolve([])).then(perms => {
-        const list = Array.isArray(perms) ? perms.map(String) : [];
-        prefetchState.master = { data: list };
-        return list;
-      }).catch(()=>{
-        prefetchState.master = { data: [] };
-        return [];
-      });
-      prefetchState.master = { ...entry, promise };
-      return promise;
+      return loadPrefetch(entry, forceRefresh,
+        () => API.getMasterPermissions ? API.getMasterPermissions() : [],
+        perms => Array.isArray(perms) ? perms.map(String) : [],
+        value => { prefetchState.master = value; });
     } catch {
       prefetchState.master = { data: [] };
       return Promise.resolve([]);

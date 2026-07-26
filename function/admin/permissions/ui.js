@@ -1,11 +1,7 @@
-import { elem as makeEl } from '../log_utils.js?v=202607260239';
+import { elem as makeEl } from '../log_utils.js?v=202607261639';
 
 const w = window;
   const ns = w.TokensPerm = w.TokensPerm || {};
-
-  function bindPermTooltip(el){
-    return el;
-  }
 
   function tag(text, more=false){
     const s = makeEl('span', 'perm-tag' + (more ? ' perm-tag--more' : ''), text);
@@ -89,4 +85,4 @@ const w = window;
     }
   }
 
-  ns.UI = { bindPermTooltip, makeEl, tag, spinnerBtn, toggleSection };
+  ns.UI = { makeEl, tag, spinnerBtn, toggleSection };

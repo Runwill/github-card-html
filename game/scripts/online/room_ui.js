@@ -13,13 +13,7 @@ window.Game = window.Game || {};
         return window.i18n?.t?.(key) || key;
     }
 
-    const byId = window.Game.Utils.byId;
-
-    function bind(id, event, handler) {
-        const el = byId(id);
-        if (el) el.addEventListener(event, handler);
-        return el;
-    }
+    const { byId, bind } = window.Game.Utils;
 
     /**
      * 初始化在线房间 UI

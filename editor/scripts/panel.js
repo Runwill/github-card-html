@@ -1743,49 +1743,38 @@ function startInlineEdit(id) {
   });
 }
 
+function finishInlineEdit() {
+  state.editingNodeId = '';
+  if (isProgramSource()) renderProgramToolbar();
+  else {
+    renderTree();
+    renderInspector();
+  }
+}
+
 function commitInlineEdit(id, value) {
   var info = findNodeInfo(id);
   if (!info) return;
   var nextValue = info.node.element ? (value.trim() || 'span') : value;
   if (nodeValueText(info.node) === nextValue) {
-    state.editingNodeId = '';
-    if (isProgramSource()) renderProgramToolbar();
-    else {
-      renderTree();
-      renderInspector();
-    }
+    finishInlineEdit();
     return;
   }
   if (info.node.element && ns.Data.isSafeTag && !ns.Data.isSafeTag(nextValue)) {
     notify(t('editor.node.unsafeTag'), 'error');
-    state.editingNodeId = '';
-    if (isProgramSource()) renderProgramToolbar();
-    else {
-      renderTree();
-      renderInspector();
-    }
+    finishInlineEdit();
     return;
   }
   if (info.node.element && ns.Data.isSafeAttribute && Object.keys(info.node.attrs || {}).some(function (name) {
     return !ns.Data.isSafeAttribute(nextValue, name, info.node.attrs[name]);
   })) {
     notify(t('editor.node.unsafeTagAttributes'), 'error');
-    state.editingNodeId = '';
-    if (isProgramSource()) renderProgramToolbar();
-    else {
-      renderTree();
-      renderInspector();
-    }
+    finishInlineEdit();
     return;
   }
   if (info.node.element && ns.Data.isVoidTag && ns.Data.isVoidTag(nextValue) && (info.node.children || []).length) {
     notify(t('editor.node.voidChildren'), 'error');
-    state.editingNodeId = '';
-    if (isProgramSource()) renderProgramToolbar();
-    else {
-      renderTree();
-      renderInspector();
-    }
+    finishInlineEdit();
     return;
   }
   pushTreeHistory();

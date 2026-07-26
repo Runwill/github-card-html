@@ -161,7 +161,7 @@
     }
 
     function _buildOptions(ctx) {
-        const { sel, dropdown, label } = ctx;
+        const { sel, dropdown } = ctx;
 
         const items = Array.from(sel.options).map((opt, i) => {
             const item = document.createElement('div');
