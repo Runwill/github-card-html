@@ -590,12 +590,6 @@ html.token-detail-root body {
     padding: var(--space-md);
   }
 
-  .token-detail-hero {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .token-detail-meta,
-  .tokens-detail-tabs,
   .tokens-detail-log__diff {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -605,9 +599,6 @@ html.token-detail-root body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .tokens-detail__rail {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 @media (max-width: 520px) {

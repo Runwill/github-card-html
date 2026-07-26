@@ -135,8 +135,7 @@
 }
 
 .ui-input-action,
-.admin-panel .admin-input-btn,
-.setup-click-toggle {
+.admin-panel .admin-input-btn {
   min-height: var(--ui-action-h, var(--ui-field-h, auto));
   padding: var(--ui-action-pad-y, var(--ui-field-pad-y, 0.571em)) var(--ui-action-pad-x, var(--ui-field-pad-x, 0.714em));
   font-size: var(--ui-action-fs, var(--ui-field-fs, inherit));
@@ -153,7 +152,6 @@
   .input-group-label,
   .input-group-field,
   .custom-select,
-  .setup-click-toggle,
   .btn,
   button
 ) {
@@ -171,7 +169,6 @@
   .input-group-label,
   .input-group-field,
   .custom-select,
-  .setup-click-toggle,
   .btn,
   button
 ) + :is(
@@ -184,7 +181,6 @@
   .input-group-label,
   .input-group-field,
   .custom-select,
-  .setup-click-toggle,
   .btn,
   button
 ) {
@@ -201,7 +197,6 @@
   .input-group-label,
   .input-group-field,
   .custom-select,
-  .setup-click-toggle,
   .btn,
   button
 ):not(:first-child):not(:last-child),
@@ -219,7 +214,6 @@
   .input-group-label,
   .input-group-field,
   .custom-select,
-  .setup-click-toggle,
   .btn,
   button
 ):first-child:not(:last-child),
@@ -237,7 +231,6 @@
   .input-group-label,
   .input-group-field,
   .custom-select,
-  .setup-click-toggle,
   .btn,
   button
 ):last-child:not(:first-child),
@@ -266,7 +259,6 @@
   .input-group-label,
   .input-group-field,
   .custom-select,
-  .setup-click-toggle,
   .btn,
   button
 ):hover,
@@ -280,7 +272,6 @@
   .input-group-label,
   .input-group-field,
   .custom-select,
-  .setup-click-toggle,
   .btn,
   button
 ):focus-within,
@@ -288,8 +279,7 @@
   z-index: 2;
 }
 
-.ui-choice,
-.setup-click-toggle {
+.ui-choice {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -318,22 +308,19 @@
     transform var(--dur-fast) var(--ease-default);
 }
 
-.ui-choice:hover,
-.setup-click-toggle:hover {
+.ui-choice:hover {
   background: var(--ui-choice-hover-bg, color-mix(in srgb, var(--border) 24%, transparent));
   border-color: var(--ui-choice-hover-border, color-mix(in srgb, var(--primary-2) 28%, var(--border)));
   color: var(--ui-choice-hover-color, var(--text));
 }
 
-.ui-choice:focus-visible,
-.setup-click-toggle:focus-visible {
+.ui-choice:focus-visible {
   outline: 1px solid var(--ui-choice-focus-ring, var(--primary-ring));
   outline-offset: 2px;
 }
 
 .ui-choice.is-active,
-.ui-choice[aria-pressed="true"],
-.setup-click-toggle.is-active {
+.ui-choice[aria-pressed="true"] {
   background: var(--ui-choice-active-bg, transparent);
   color: var(--ui-choice-active-color, var(--primary-2));
   border-color: var(--ui-choice-active-border, var(--primary-2));
@@ -342,16 +329,14 @@
 }
 
 .ui-choice.is-active:hover,
-.ui-choice[aria-pressed="true"]:hover,
-.setup-click-toggle.is-active:hover {
+.ui-choice[aria-pressed="true"]:hover {
   background: var(--ui-choice-active-hover-bg, color-mix(in srgb, var(--primary-2) 10%, transparent));
   color: var(--ui-choice-active-hover-color, var(--ui-choice-active-color, var(--primary-2)));
 }
 
 .ui-choice:disabled,
 .ui-choice.is-disabled,
-.ui-choice[aria-disabled="true"],
-.setup-click-toggle.is-locked {
+.ui-choice[aria-disabled="true"] {
   cursor: not-allowed;
   opacity: var(--ui-choice-disabled-opacity, 0.62);
   transform: none;

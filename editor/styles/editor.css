@@ -203,7 +203,6 @@ html.force-landscape {
 
 .editor-context .relation-graph-search {
   --draft-field-width: min(18em, 24vw);
-  width: min(18em, 24vw);
   min-width: min(10em, 100%);
 }
 

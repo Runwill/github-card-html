@@ -125,13 +125,4 @@ const broadcasterApi = {
         pushFullState,
     };
 
-function attachBroadcasterApi() {
-    const syncManager = window.Game.Online?.SyncManager;
-    if (!syncManager) return false;
-    Object.assign(syncManager, broadcasterApi);
-    return true;
-}
-
-if (!attachBroadcasterApi()) {
-    window.addEventListener('game-sync-manager-ready', attachBroadcasterApi, { once: true });
-}
+Object.assign(window.Game.Online.SyncManager, broadcasterApi);

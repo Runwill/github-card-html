@@ -23,7 +23,6 @@
   --game-online-header-mb: clamp(6px, calc(var(--main-axis-block) * 1.477), 14px);
   --game-online-header-pad-b: clamp(4px, calc(var(--main-axis-block) * 1.055), 10px);
   --game-online-row-gap: clamp(4px, calc(var(--main-axis-block) * 0.844), 8px);
-  --game-online-list-pad: clamp(2px, calc(var(--main-axis-block) * 0.422), 4px);
   --game-online-list-maxh: clamp(96px, calc(var(--main-axis-block) * 21.097), 200px);
   --game-online-label-gap: clamp(1px, calc(var(--main-axis-block) * 0.211), 2px);
   --game-online-viewer-label-maxw: clamp(72px, calc(var(--main-axis-inline) * 6.276), 120px);
@@ -45,8 +44,6 @@
   --game-context-menu-minw: clamp(112px, calc(var(--main-axis-inline) * 9.414), 180px);
   --game-context-menu-icon-w: clamp(12px, calc(var(--main-axis-inline) * 0.837), 16px);
 
-  --game-action-panel-pad: clamp(0px, calc(var(--main-axis-block) * 1.582), 15px);
-  --bottom-section-pt: clamp(0px, calc(var(--main-axis-block) * 0.527), 5px);
   --bottom-section-pb: clamp(6px, calc(var(--main-axis-block) * 2.11), 20px);
   --bottom-section-mb: clamp(8px, calc(var(--main-axis-block) * 2.11), 20px);
   --bottom-section-gap: clamp(6px, calc(var(--main-axis-block) * 1.688), 16px);
@@ -68,8 +65,6 @@
   --timing-badge-pad: clamp(2px, calc(var(--main-axis-block) * 0.633), 6px) clamp(8px, calc(var(--main-axis-block) * 1.688), 16px);
 
   --play-view-gap: clamp(8px, calc(var(--main-axis-block) * 2.11), 20px);
-  --equip-slots-gap: clamp(6px, calc(var(--main-axis-block) * 2.11), 20px);
-  --equip-slots-pad: clamp(6px, calc(var(--main-axis-block) * 3.165), 30px);
   --player-hand-h4-mb: clamp(0px, calc(var(--main-axis-block) * 1.582), 15px);
   --pad-character-info-l: clamp(6px, min(calc(var(--main-axis-inline) * 1.046), calc(var(--main-axis-block) * 2.11)), 20px);
   --character-info-textalign: left;

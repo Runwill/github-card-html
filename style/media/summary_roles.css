@@ -19,7 +19,6 @@
   --summary-detail-btn-fs: clamp(11px, calc(6.55px + 0.786vh), 14px);   /* 摘要判定/装备按钮字号 */
   --char-stats-minh: clamp(16px, 3.376vh, 32px);
   --role-panel-title-fs: clamp(10px, min(0.837vw, 1.688vh), 16px);
-  --role-list-gap: clamp(4px, min(0.418vw, 0.844vh), 8px);
   --player-judge-count-size: clamp(12px, 1.899vh, 18px);
   --player-judge-count-fs: clamp(8px, 1.266vh, 12px);
   --player-judge-count-offset: calc(var(--player-judge-count-size) * -0.222);
@@ -49,7 +48,6 @@ html.force-landscape {
   --summary-detail-btn-fs: clamp(11px, calc(6.55px + 0.786vw), 14px);
   --char-stats-minh: clamp(16px, 3.376vw, 32px);
   --role-panel-title-fs: clamp(10px, min(0.837vh, 1.688vw), 16px);
-  --role-list-gap: clamp(4px, min(0.418vh, 0.844vw), 8px);
   --player-judge-count-size: clamp(12px, 1.899vw, 18px);
   --player-judge-count-fs: clamp(8px, 1.266vw, 12px);
   --player-judge-count-offset: calc(var(--player-judge-count-size) * -0.222);

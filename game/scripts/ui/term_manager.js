@@ -51,8 +51,7 @@ function populateTerms(data) {
 }
 
 function refreshTerms() {
-     if (!cachedData) return;
-     populateTerms(cachedData);
+     if (cachedData) populateTerms(cachedData);
      window.Game.UI.updateUI?.();
 }
 

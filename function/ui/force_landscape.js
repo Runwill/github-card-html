@@ -121,7 +121,6 @@
     }).observe(document.body, { childList: true });
 
     // 暴露全局引用
-    window.__flScroll      = scrollEl;
     window.__flRotate      = rotateEl;
     window.__flOffsetTopTo = offsetTopTo;
 

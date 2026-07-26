@@ -69,7 +69,4 @@
   border-radius: var(--btn-xs-radius, var(--radius-xs));
 }
 
-/* 间距工具（用于堆叠按钮轻微错位） */
-.btn--mt-2 { margin-top: var(--space-3xs); }
-
 /* 全站按钮的移动端防误触已由 style.css 全局 * 规则统一提供 */

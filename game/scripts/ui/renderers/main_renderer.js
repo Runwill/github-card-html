@@ -98,9 +98,7 @@ window.Game = window.Game || {};
                 // Composite key for uniqueness
                 const uniqueKey = `${item.key}:${JSON.stringify(item.data)}`;
 
-                let updated = window.Game.UI.safeRender(crumb, newHtml, uniqueKey);
-                // safeRender sets data-render-key. We also set data-key for legacy compat if needed.
-                if (updated) crumb.setAttribute('data-key', item.key);
+                const updated = window.Game.UI.safeRender(crumb, newHtml, uniqueKey);
 
                 if (updated) {
                      // 重置动画
@@ -266,30 +264,16 @@ window.Game = window.Game || {};
         const sourceArea = resolveDropArea(GameState, sourceAreaName, currentPlayer, cardData, 'source').area;
 
         // cardData 是 Card 对象 (or String)
-        // Delegate to Controller to handle mode-specific logic
-        if (window.Game.Controller?.dispatch) {
-            const isDrag = !!(options && options.isDrag);
+        const isDrag = !!(options && options.isDrag);
 
-            window.Game.Controller.dispatch('move', {
-                moveRole: currentPlayer,
-                card: cardData,
-                toArea: targetArea,
-                position,
-                fromArea: sourceArea,
-                fromIndex: sourceIndex,
-                callbacks,
-                isDrag // 标记来自拖拽，跳过 CardMoveAnimator
-            });
-        } else {
-            // Fallback to direct event trigger (Legacy/Auto)
-            window.Game.Core.Events.move(
-                currentPlayer,
-                cardData,
-                targetArea,
-                position,
-                sourceArea,
-                sourceIndex,
-                callbacks
-            );
-        }
+        window.Game.Controller.dispatch('move', {
+            moveRole: currentPlayer,
+            card: cardData,
+            toArea: targetArea,
+            position,
+            fromArea: sourceArea,
+            fromIndex: sourceIndex,
+            callbacks,
+            isDrag // 标记来自拖拽，跳过 CardMoveAnimator
+        });
     };

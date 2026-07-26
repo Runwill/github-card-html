@@ -75,11 +75,7 @@ window.Game = window.Game || {};
     function renderValue(node, value) {
         if (value && typeof value === 'object' && value.html !== undefined) {
             node.classList.add('game-inspector-rich-value');
-            if (window.Game?.UI?.safeRender) {
-                window.Game.UI.safeRender(node, value.html, value.key || value.html);
-            } else {
-                node.innerHTML = value.html;
-            }
+            window.Game.UI.safeRender(node, value.html, value.key || value.html);
             return;
         }
         node.classList.remove('game-inspector-rich-value');

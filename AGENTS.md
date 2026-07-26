@@ -75,7 +75,7 @@ Use the skill tool to load a skill when a task matches its description.
 1. **修改 CSS 前**：先读 `ARCHITECTURE.md` §0.12 反模式清单，逐条检查是否违反。
 2. **非平凡 bug / 回归 / 用户可见异常**：先查 `bug-patterns.md` 和 `missed-cases.md`。
 3. **变更后**：更新 `base/announcements.json`，用标准验收尺寸检查布局。
-4. **清理 / owner 合并汇报**：先报入口与可见差异，再报收益账，最后报验证与风险。
+4. **清理 / owner 合并汇报**：严格使用 `.github/copilot-instructions.md` 的“清理 / owner 合并汇报（唯一输出契约）”；不得只模仿段落顺序或自行改写字段。
 5. **经验库命中后**：必须转成当前任务的自检门禁，不能只停留在"知道有相似条目"。
 
 ## 执行检查清单
@@ -86,7 +86,7 @@ Agent 在执行任务前必须先过一遍对应类型的检查清单：
 
 1. **先算账再动手**：新增任何共享定义（`:root` 块、helper 函数、工具类）前，先计算"新增 N 行能消除 M 行"，M > N 才执行。
 2. **每批次结束前**：运行 `git diff --shortstat` 检查净收益，确保删除行数 > 新增行数。
-3. **汇报前**：按 `copilot-instructions.md` §清理汇报 模板输出，第一段必须是"入口与可见差异"。
+3. **汇报前**：逐项执行 `copilot-instructions.md` §清理汇报的发送门禁；最终回复必须直接以四个固定标题中的第一个开始，入口表每行必须包含路径与检查点、样式差异、脚本差异、验证状态。
 
 ### Bug 修复任务
 

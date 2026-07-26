@@ -130,10 +130,8 @@ function logMove(params) {
     }
 
     const entry = {
-        timestamp: Date.now(),
         moverName: moveRole ? (window.Game.UI._RoleUtils?.roleCharacterKey?.(moveRole) || moveRole.name || '') : null,
         moverCharacterId: moveRole ? moveRole.characterId : null,
-        moverId: moveRole ? moveRole.id : null,
         cardName: card ? (card.name || card.key || 'unknown') : 'unknown',
         fromAreaPath,
         toAreaPath,

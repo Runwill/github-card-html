@@ -1,6 +1,6 @@
 // 审批弹窗入口与基于角色的界面可见性控制。
 // CardUI Manager Controllers - approvals & visibility
-import { countPendingApprovalGroups, fetchPendingApprovalGroups, setPendingApprovalGroupsCache } from '../../../admin/approvals.js?v=202607232219';
+import { countPendingApprovalGroups, fetchPendingApprovalGroups, setPendingApprovalGroupsCache } from '../../../admin/approvals.js?v=202607260239';
 
   'use strict';
   var w = window;

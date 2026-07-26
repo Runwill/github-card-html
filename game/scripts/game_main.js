@@ -12,14 +12,7 @@ function initGame() {
     const pauseBtn = document.getElementById('btn-pause-game');
 
     if (startBtn) {
-        startBtn.addEventListener('click', () => {
-            const controller = window.Game.Controller;
-            if (controller?.startGame) {
-                controller.startGame();
-            } else {
-                window.Game.Core.startGame();
-            }
-        });
+        startBtn.addEventListener('click', () => window.Game.Controller.startGame());
     }
 
     // Initialize Custom Select dropdowns for static selects
@@ -54,9 +47,6 @@ function initGame() {
         playCardBtn.addEventListener('click', window.Game.Core.playCard);
     }
 
-    // Listen for theme changes to update colors
-    const observer = new MutationObserver(() => window.Game.UI.updateUI());
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 }
 
 window.whenReady(initGame);

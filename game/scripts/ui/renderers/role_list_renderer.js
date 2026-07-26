@@ -77,11 +77,7 @@ const { fitSummaryName, setupHandInspector, roleCharacterKey, updateAvatarImage,
                     }
                     const judgeHTML = GameText?.render?.('judgeArea') || '判定区';
                     const renderKey = `summary-judge:${role.id}`;
-                    if (window.Game.UI.safeRender) window.Game.UI.safeRender(nameEl, judgeHTML, renderKey);
-                    else {
-                        nameEl.innerHTML = judgeHTML;
-                        nameEl.setAttribute('data-render-key', renderKey);
-                    }
+                    window.Game.UI.safeRender(nameEl, judgeHTML, renderKey);
                     requestAnimationFrame(() => fitSummaryName(nameEl));
                 };
 
@@ -196,14 +192,7 @@ const { fitSummaryName, setupHandInspector, roleCharacterKey, updateAvatarImage,
             const key = roleCharacterKey(role);
             const renderKey = role.characterId ? `char:${role.characterId}:${key}` : `char:default:${key}`;
             const newNameHtml = GameText.render('Character', { id: role.characterId, name: key });
-            const didRenderName = window.Game.UI.safeRender
-                ? window.Game.UI.safeRender(nameSpan, newNameHtml, renderKey)
-                : nameSpan.getAttribute('data-render-key') !== renderKey;
-            if (didRenderName && !window.Game.UI.safeRender) {
-                nameSpan.innerHTML = newNameHtml;
-                nameSpan.setAttribute('data-render-key', renderKey);
-                nameSpan.__lastRenderedContent = newNameHtml;
-            }
+            const didRenderName = window.Game.UI.safeRender(nameSpan, newNameHtml, renderKey);
             if (didRenderName) requestAnimationFrame(() => fitSummaryName(nameSpan));
             
             // 判定区牌数

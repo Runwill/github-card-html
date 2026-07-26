@@ -297,11 +297,7 @@ window.Game = window.Game || {};
 
         // 开始游戏
         const gameConfig = { mode: mode, players: playersConfig, deck: deck };
-        if (window.Game.Controller?.startGame) {
-            window.Game.Controller.startGame(gameConfig);
-        } else if (window.Game.Core?.startGame) {
-            window.Game.Core.startGame({ players: playersConfig, deck: deck });
-        }
+        window.Game.Controller.startGame(gameConfig);
 
         // Online: broadcast game start to room members
         if (isOnline) {

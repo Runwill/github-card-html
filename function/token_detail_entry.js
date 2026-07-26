@@ -1,32 +1,28 @@
-import './ui/theme.js?v=202607232219';
-import './ui/color_utils.js?v=202607232219';
-import './state/term_status.js?v=202607232219';
-import '../i18n/strings.js?v=202607232219';
-import './admin/tokens/i18n/strings.js?v=202607232219';
-import './i18n/i18n.js?v=202607232219';
-import './ui/token_detail_preferences.js?v=202607232219';
-import './api/endpoints.js?v=202607232219';
-import './auth/login_check.js?v=202607232219';
-import './ui/theme_toggle_button.js?v=202607232219';
-import './ui/key_bindings.js?v=202607232219';
-import './ui/help_panel.js?v=202607232219';
-import './admin/tokens/state.js?v=202607232219';
-import './admin/tokens/utils.js?v=202607232331';
-import './admin/tokens/api.js?v=202607232219';
-import './animation/highlight.js?v=202607232219';
-import './button/utils.js?v=202607232219';
-import './button/hide.js?v=202607232219';
-import './button/replace.js?v=202607232219';
-import './button/wave.js?v=202607232219';
-import './replace/utils.js?v=202607232219';
-import './replace/replace_common.js?v=202607232219';
-import './replace/decompress.js?v=202607232219';
-import './replace/character_name.js?v=202607232219';
-import './replace/skill_name.js?v=202607232219';
-import './replace/term.js?v=202607232219';
-import './replace/card_name.js?v=202607232219';
-import './ui/tooltip.js?v=202607232219';
-import './ui/event_bindings.js?v=202607232219';
+import './ui/theme.js?v=202607260239';
+import './ui/color_utils.js?v=202607260239';
+import './state/term_status.js?v=202607260239';
+import '../i18n/strings.js?v=202607260239';
+import './admin/tokens/i18n/strings.js?v=202607260239';
+import './i18n/i18n.js?v=202607260239';
+import './ui/token_detail_preferences.js?v=202607260239';
+import './api/endpoints.js?v=202607260239';
+import './auth/login_check.js?v=202607260239';
+import './ui/theme_toggle_button.js?v=202607260239';
+import './ui/key_bindings.js?v=202607260239';
+import './ui/help_panel.js?v=202607260239';
+import './admin/tokens/state.js?v=202607260239';
+import './admin/tokens/utils.js?v=202607260239';
+import './admin/tokens/api.js?v=202607260239';
+import './animation/highlight.js?v=202607260239';
+import './button/wave.js?v=202607260239';
+import './replace/utils.js?v=202607260239';
+import './replace/replace_common.js?v=202607260239';
+import './replace/decompress.js?v=202607260239';
+import './replace/character_name.js?v=202607260239';
+import './replace/skill_name.js?v=202607260239';
+import './replace/term.js?v=202607260239';
+import './replace/card_name.js?v=202607260239';
+import './ui/tooltip.js?v=202607260239';
 import {
   renderDetail,
   renderTokenInline,
@@ -35,7 +31,7 @@ import {
   collectionName,
   buildLocatorUrl,
   buildTokenDetailUrl
-} from './admin/tokens/ui/detail.js?v=202607232219';
+} from './admin/tokens/ui/detail.js?v=202607260239';
 
 const T = window.tokensAdmin;
 let currentDetail = null;
@@ -304,7 +300,6 @@ function applyPreviewReplacements(root) {
   try { window.decompress?.('base/compression.json', root); } catch (_) {}
   try { mirrorProgramPreviewScrollMarkers(root); } catch (_) {}
   try { window.runTextReplacers?.(root); } catch (_) {}
-  try { window.syncTermPanelButtonStates?.(); } catch (_) {}
   try { window.add_button_wave?.(); } catch (_) {}
 }
 

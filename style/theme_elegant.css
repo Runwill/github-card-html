@@ -34,11 +34,7 @@ html[data-theme="elegant"] {
   --danger-soft-bg:    rgba(200,92,92,0.12);
   --danger-soft-text:  #e8a0a0;
   --danger-soft-border:rgba(200,92,92,0.30);
-  --danger-soft-hover-bg: rgba(200,92,92,0.22);
-  --danger-soft-hover-text: #f0c0c0;
 
-  --token-odd-bg:  rgba(211, 173, 107, 0.04);
-  --token-even-bg: rgba(211, 173, 107, 0.02);
   --token-accent-blue: rgba(211, 173, 107, 0.15);
   --token-accent-green:rgba(125, 184, 125, 0.15);
 
@@ -55,7 +51,6 @@ html[data-theme="elegant"] {
   --toast-err-text: #e8a0a0;
   --toast-err-icon: #d08080;
 
-  --text-active: var(--primary-1);
   --pronoun-color: #d3ad6b;
   --font-kbd: "PingFang SC", "Songti SC", "Noto Serif SC", "Source Han Serif SC", "STSong", serif;
   --ui-field-hover-bg: rgba(211, 173, 107, 0.06);

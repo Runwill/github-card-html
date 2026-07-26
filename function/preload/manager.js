@@ -14,20 +14,6 @@
     return Array.isArray(allowed) && allowed.indexOf(context) !== -1;
   }
 
-  function whenDomReady(){
-    return document.readyState === 'loading'
-      ? new Promise(function(resolve){ document.addEventListener('DOMContentLoaded', resolve, { once: true }); })
-      : Promise.resolve();
-  }
-
-  function whenReady(context){
-    return whenDomReady().then(function(){
-      if (context === 'app' && typeof window.partialsReady?.then === 'function') {
-        return window.partialsReady.catch(function(){});
-      }
-    });
-  }
-
   function idle(fn, timeout){
     if ('requestIdleCallback' in window) {
       return window.requestIdleCallback(fn, { timeout: timeout || 1600 });
@@ -71,7 +57,7 @@
     if (started) return;
     started = true;
     activeContext = (options && options.context) || detectContext();
-    readyPromise = whenReady(activeContext).then(function(){
+    readyPromise = window.whenReady().then(function(){
       tasks
         .filter(function(task){ return matchesContext(task, activeContext); })
         .sort(function(a, b){ return (a.priority || 50) - (b.priority || 50); })

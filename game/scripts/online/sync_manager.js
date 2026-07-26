@@ -499,5 +499,3 @@ window.Game = window.Game || {};
         get isApplyingRemote() { return isApplyingRemote; },
         get perspectives() { return perspectives; }
     };
-
-    window.dispatchEvent(new CustomEvent('game-sync-manager-ready'));

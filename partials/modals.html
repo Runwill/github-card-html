@@ -188,56 +188,20 @@
         <button type="button" class="btn btn--sm btn--secondary key-settings-tab" id="key-settings-tab-draft" data-key-settings-category="draft" role="tab" aria-selected="false" aria-controls="key-settings-pane-draft" data-i18n="keySettings.category.draft">草稿</button>
       </div>
       <section class="key-settings-pane is-active" id="key-settings-pane-global" data-key-settings-pane="global" role="tabpanel" aria-labelledby="key-settings-tab-global">
-        <div class="info-row">
-          <span class="info-label" data-i18n="keySettings.toggleTheme">切换主题</span>
-          <button id="key-bind-toggle-theme" class="btn btn--sm key-bind-btn">T</button>
-        </div>
+        <div data-key-settings-actions="global"></div>
         <div class="info-row">
           <span class="info-label" data-i18n="keySettings.tokenDetailClose">返回主站后关闭详情页</span>
           <button id="token-detail-close-toggle" class="btn btn--sm key-bind-btn" type="button" aria-pressed="false">否</button>
         </div>
       </section>
       <section class="key-settings-pane" id="key-settings-pane-terms" data-key-settings-pane="terms" role="tabpanel" aria-labelledby="key-settings-tab-terms">
-        <div class="info-row">
-          <span class="info-label" data-i18n="keySettings.expandAll">展开所有术语</span>
-          <button id="key-bind-expand-all" class="btn btn--sm key-bind-btn">未设置</button>
-        </div>
+        <div data-key-settings-actions="terms"></div>
       </section>
       <section class="key-settings-pane" id="key-settings-pane-game" data-key-settings-pane="game" role="tabpanel" aria-labelledby="key-settings-tab-game">
-        <div class="info-row">
-          <span class="info-label" data-i18n="keySettings.inspectDetails">显示属性</span>
-          <button id="key-bind-inspect" class="btn btn--sm key-bind-btn">Ctrl</button>
-        </div>
+        <div data-key-settings-actions="game"></div>
       </section>
       <section class="key-settings-pane" id="key-settings-pane-draft" data-key-settings-pane="draft" role="tabpanel" aria-labelledby="key-settings-tab-draft">
-        <div class="info-row">
-          <span class="info-label" data-i18n="keySettings.editorFocusSearch">聚焦搜索</span>
-          <button id="key-bind-editor-focus-search" class="btn btn--sm key-bind-btn">F</button>
-        </div>
-        <div class="info-row">
-          <span class="info-label" data-i18n="keySettings.editorClearSelection">清除选择</span>
-          <button id="key-bind-editor-clear-selection" class="btn btn--sm key-bind-btn">Q</button>
-        </div>
-        <div class="info-row">
-          <span class="info-label" data-i18n="keySettings.editorAddChild">添加子节点</span>
-          <button id="key-bind-editor-add-child" class="btn btn--sm key-bind-btn">Z</button>
-        </div>
-        <div class="info-row">
-          <span class="info-label" data-i18n="keySettings.editorAddSibling">添加同级节点</span>
-          <button id="key-bind-editor-add-sibling" class="btn btn--sm key-bind-btn">X</button>
-        </div>
-        <div class="info-row">
-          <span class="info-label" data-i18n="keySettings.editorEditSelected">编辑选中节点</span>
-          <button id="key-bind-editor-edit-selected" class="btn btn--sm key-bind-btn">/</button>
-        </div>
-        <div class="info-row">
-          <span class="info-label" data-i18n="keySettings.editorDeleteSelected">删除选中节点</span>
-          <button id="key-bind-editor-delete-selected" class="btn btn--sm key-bind-btn">Delete</button>
-        </div>
-        <div class="info-row">
-          <span class="info-label" data-i18n="keySettings.editorVariantMode">变体插入</span>
-          <button id="key-bind-editor-variant-mode" class="btn btn--sm key-bind-btn">Ctrl</button>
-        </div>
+        <div data-key-settings-actions="draft"></div>
       </section>
       <div class="info-hint" data-i18n="keySettings.hint">
         录制按键时，Esc 恢复该项预设，Backspace 清除绑定。
@@ -246,7 +210,6 @@
         <button type="button" id="key-settings-reset" class="btn btn--sm btn--ghost" data-i18n="keySettings.reset">恢复预设</button>
       </div>
     </div>
-    <div id="key-settings-message" class="modal-message"></div>
   </div>
 
   <!-- 对局设置弹窗 -->
@@ -266,7 +229,7 @@
       <!-- 拖动惯性 -->
       <div class="info-row">
         <span class="info-label" data-i18n="gameSettings.dragInertia">拖动惯性</span>
-        <div class="arrow-selector" id="inertia-selector">
+        <div class="arrow-selector">
           <button type="button" class="arrow-btn" id="inertia-prev">‹</button>
           <span class="arrow-value" id="inertia-value">中等</span>
           <button type="button" class="arrow-btn" id="inertia-next">›</button>
@@ -277,5 +240,4 @@
         <button type="button" id="game-settings-reset" class="btn btn--sm btn--ghost" data-i18n="gameSettings.reset">重置</button>
       </div>
     </div>
-    <div id="game-settings-message" class="modal-message"></div>
   </div>

@@ -3,9 +3,9 @@
   
   // Actions Definition
     const ACTIONS = Object.assign({
-      'inspect_details': { label: 'Inspect Details (Toggle)', default: { key: 'Control' }, btnId: 'key-bind-inspect' },
-      'expand_all_terms': { label: 'Expand All Terms', default: null, btnId: 'key-bind-expand-all' },
-      'toggle_theme': { label: 'Toggle Theme', default: { key: 'T' }, btnId: 'key-bind-toggle-theme' }
+      'inspect_details': { label: '显示属性', labelKey: 'keySettings.inspectDetails', category: 'game', default: { key: 'Control' }, btnId: 'key-bind-inspect' },
+      'expand_all_terms': { label: '展开所有术语', labelKey: 'keySettings.expandAll', category: 'terms', default: null, btnId: 'key-bind-expand-all' },
+      'toggle_theme': { label: '切换主题', labelKey: 'keySettings.toggleTheme', category: 'global', default: { key: 'T' }, btnId: 'key-bind-toggle-theme' }
     }, window.CardEditorKeyActions || {});
 
   let bindings = {};
@@ -54,6 +54,16 @@
   function actionButton(action) {
     const conf = ACTIONS[action];
     return conf && document.getElementById(conf.btnId);
+  }
+
+  function renderActionRows() {
+    document.querySelectorAll('[data-key-settings-actions]').forEach(container => {
+      const category = container.dataset.keySettingsActions;
+      container.innerHTML = Object.entries(ACTIONS)
+        .filter(([, conf]) => conf.category === category)
+        .map(([action, conf]) => `<div class="info-row"><span class="info-label" data-i18n="${conf.labelKey}">${window.t ? window.t(conf.labelKey) : conf.label}</span><button id="${conf.btnId}" class="btn btn--sm key-bind-btn" type="button">${getBindingText(action)}</button></div>`)
+        .join('');
+    });
   }
 
   function updateUI() {
@@ -166,6 +176,7 @@
 
   loadBindings();
   whenReady(()=>{
+    renderActionRows();
     const keySettingsBtn = document.getElementById(KEY_SETTINGS_BUTTON_ID);
     if (keySettingsBtn) keySettingsBtn.addEventListener('click', () => {
       var OV = window.CardUI?.Manager?.Controllers?.overlay;

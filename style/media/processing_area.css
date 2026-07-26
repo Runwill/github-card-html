@@ -4,18 +4,15 @@
    ═══════════════════════════════════════════════════════════ */
 
 :root {
-  --processing-axis-inline: 1vw;
   --processing-axis-block: 1vh;
   --processing-axis-dvb: 1dvh;
   --card-mover-label-fs: clamp(7px, calc(3.054px + var(--processing-axis-block) * 0.733), 10px);        /* 处理区角色名字号 */
   --viewer-modal-pad: clamp(6px, calc(var(--card-w, 100px) * 0.2), 20px);
   --viewer-body-pad: clamp(6px, calc(var(--card-w, 100px) * 0.2), 20px);
-  --viewer-slot-body-pad: var(--viewer-body-pad);
   --viewer-content-max-h: calc(var(--processing-axis-dvb) * 80);
 }
 
 html.force-landscape {
-  --processing-axis-inline: 1vh;
   --processing-axis-block: 1vw;
   --processing-axis-dvb: 1dvw;
 }

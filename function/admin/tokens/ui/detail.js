@@ -1,5 +1,6 @@
 // Shared token-detail renderer.
-import { renderProgramTreeNodes } from '../../../summon/program_panel.js?v=202607232219';
+import { renderProgramTreeNodes } from '../../../summon/program_panel.js?v=202607260239';
+import { formatAbsOrRaw } from '../../time_fmt.js?v=202607260239';
 
 const T = window.tokensAdmin || (window.tokensAdmin = {});
 
@@ -173,12 +174,6 @@ function renderRelated(detail) {
   '</section>';
 }
 
-function logTime(log) {
-  const raw = log && (log.createdAt || log.ts || log.time);
-  if (!raw) return '';
-  try { return new Date(raw).toLocaleString(); } catch (_) { return String(raw); }
-}
-
 function logBadge(log) {
   const type = log && log.type || '';
   const key = type === 'create' ? 'tokens.log.create'
@@ -200,11 +195,12 @@ function renderLogValue(label, value) {
 function renderLog(log) {
   const path = log && log.path ? String(log.path) : '';
   const user = log && log.username ? String(log.username) : '';
+  const time = formatAbsOrRaw(log && (log.createdAt || log.ts || log.time));
   const afterValue = log && (log.value !== undefined ? log.value : log.to);
   return '<article class="tokens-detail-log">' +
     '<div class="tokens-detail-log__head">' +
       '<span class="tokens-detail-log__badge">' + esc(logBadge(log)) + '</span>' +
-      (logTime(log) ? '<time>' + esc(logTime(log)) + '</time>' : '') +
+      (time ? '<time>' + esc(time) + '</time>' : '') +
       (user ? '<i>' + esc(user) + '</i>' : '') +
     '</div>' +
     (path ? '<code class="tokens-detail-log__path">' + esc(path) + '</code>' : '') +

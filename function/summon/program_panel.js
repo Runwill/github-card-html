@@ -18,7 +18,6 @@ window.summonProgramPanel = async function summonProgramPanel() {
     panel.dataset.programPanelMode = 'generated';
     panel.dataset.programPanelSource = 'backend';
     delete panel.dataset.programPanelError;
-    window.programPanelData = data;
     return true;
   } catch (err) {
     console.error('[program_panel] database render failed', err);
@@ -39,7 +38,6 @@ function renderProgramPanelError(panel, main, err) {
   panel.dataset.programPanelMode = 'error';
   panel.dataset.programPanelSource = 'backend';
   panel.dataset.programPanelError = 'load-failed';
-  window.programPanelData = null;
   const message = err && err.message ? err.message : tProgram('programPanel.loadFailed', '程序页数据库内容加载失败');
   main.innerHTML = [
     '<div class="callout alert" data-program-panel-error>',

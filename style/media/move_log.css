@@ -4,7 +4,6 @@
    ═══════════════════════════════════════════════════════════ */
 
 :root {
-  --log-panel-pad: clamp(2px, 0.844vh, 8px) clamp(6px, 1.582vh, 15px); /* 日志面板内距 */
   --log-panel-gap: clamp(4px, 1.688vh, 16px);
   --move-log-fs: clamp(8px, 1.16vh, 11px);                /* 移动记录字号 */
   --move-log-maxh: clamp(45px, 29.536vh, 280px);          /* 移动记录高度 */
@@ -12,7 +11,6 @@
 }
 
 html.force-landscape {
-  --log-panel-pad: clamp(2px, 0.844vw, 8px) clamp(6px, 1.582vw, 15px);
   --log-panel-gap: clamp(4px, 1.688vw, 16px);
   --move-log-fs: clamp(8px, 1.16vw, 11px);
   --move-log-maxh: clamp(45px, 29.536vw, 280px);

@@ -14,7 +14,6 @@
     --game-inspector-window-gap: 0.35rem;
     --game-inspector-summary-width: clamp(7.5rem, 16vw, 11rem);
     --game-inspector-raw-width: clamp(13rem, 34vw, 34rem);
-    --game-inspector-group-width: calc(var(--game-inspector-summary-width) + var(--game-inspector-raw-width) + var(--game-inspector-window-gap));
     --game-inspector-pad: 0.45rem;
     --game-inspector-radius: 6px;
     --game-inspector-fs: 0.625rem;
@@ -334,12 +333,6 @@ html[data-theme="dark"] .card-placeholder[data-card-key='CardBack']::before {
     min-width: 0;
     color: var(--text);
     overflow-wrap: anywhere;
-}
-
-.game-inspector-section-title {
-    margin: 0.45em 0 0.25em;
-    color: var(--text-muted);
-    font-weight: 700;
 }
 
 .game-inspector-raw {

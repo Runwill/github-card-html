@@ -16,9 +16,7 @@
   --modal-fs-base:  clamp(9px, 1.371vh, 15px);   /* 13px */
   --modal-fs-md:    clamp(9px, 1.477vh, 16px);   /* 14px */
   --modal-fs-lg:    clamp(10px, 1.582vh, 17px);  /* 15px */
-  --modal-fs-xl:    clamp(11px, 1.688vh, 18px);  /* 16px */
   --modal-fs-2xl:   clamp(12px, 1.899vh, 20px);  /* 18px */
-  --modal-fs-3xl:   clamp(13px, 2.110vh, 22px);  /* 20px */
   --modal-title-fs: clamp(18px, 3.165vh, 30px);  /* 30px = 1.5rem@20px */
 
   /* 通用弹窗容器 */
@@ -58,9 +56,7 @@ html.force-landscape {
   --modal-fs-base:  clamp(9px, 1.371vw, 15px);
   --modal-fs-md:    clamp(9px, 1.477vw, 16px);
   --modal-fs-lg:    clamp(10px, 1.582vw, 17px);
-  --modal-fs-xl:    clamp(11px, 1.688vw, 18px);
   --modal-fs-2xl:   clamp(12px, 1.899vw, 20px);
-  --modal-fs-3xl:   clamp(13px, 2.110vw, 22px);
   --modal-title-fs: clamp(18px, 3.165vw, 30px);
 
   --modal-max-w: min(90vh, calc(100vh - 1.778em));

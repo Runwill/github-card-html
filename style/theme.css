@@ -21,11 +21,9 @@
   --shadow-subtle: 0 1px 2px rgba(0,0,0,0.04);
   --shadow-subtle-2: 0 2px 6px rgba(0,0,0,0.03);
   --shadow-soft: 0 8px 32px var(--shadow-2), 0 4px 16px var(--shadow-1);
-  --shadow-soft-2: 0 4px 8px var(--shadow-1);
   --shadow-elev-0: 0 2px 4px var(--shadow-1);
   --shadow-elev-1: 0 4px 6px -1px var(--shadow-1), 0 2px 4px -1px var(--shadow-1);
   --shadow-elev-2: 0 10px 15px -3px var(--shadow-1), 0 4px 6px -2px var(--shadow-1);
-  --shadow-elev-2-soft: 0 8px 18px var(--shadow-1);
   --shadow-elev-3: 0 20px 25px -5px var(--shadow-2), 0 10px 10px -5px var(--shadow-1);
   --shadow-elev-4: 0 25px 50px -12px var(--shadow-3);
   --shadow-ring: 0 0 0 1px var(--primary-ring);
@@ -33,9 +31,6 @@
   --shadow-primary-1: 0 4px 6px -1px var(--primary-shadow);
   --shadow-primary-2: 0 6px 8px -1px var(--primary-shadow);
   --shadow-header: 0 2px 8px var(--shadow-1), 0 4px 16px color-mix(in srgb, var(--shadow-1) 50%, transparent);
-  --shadow-avatar: 0 2px 8px var(--shadow-1);
-  --shadow-hover-soft: 0 4px 12px var(--shadow-2);
-  --shadow-hover-card: 0 6px 14px var(--shadow-1);
   --shadow-card-1: 0 4px 10px var(--shadow-1);
   --shadow-card-2: 0 6px 18px var(--shadow-1);
   --shadow-perm-editor: 0 4px 12px -6px var(--shadow-1);
@@ -64,12 +59,8 @@
   --danger-soft-bg:    #FED7D7;
   --danger-soft-text:  #742A2A;
   --danger-soft-border:#FEB2B2;
-  --danger-soft-hover-bg: #FEB2B2;
-  --danger-soft-hover-text: #63171B;
 
   /* 组件专用（tokens、toast 等） */
-  --token-odd-bg:  #F7FAFC;
-  --token-even-bg: #FFFFFF;
   --token-accent-blue: #BEE3F8;
   --token-accent-green:#C6F6D5;
 
@@ -117,9 +108,6 @@
   --radius-full: 50%;   /* 头像、圆形控件 */
 
   /* z-index 层级表 */
-  --z-base:       0;     /* 水印、背景装饰 */
-  --z-content:    1;     /* 卡片内容微层 */
-  --z-raised:     2;     /* 容器、浮起元素 */
   --z-highlight:  3;     /* 行高亮条 */
   --z-header:     4;     /* 顶部导航栏 */
   --z-sticky:   100;     /* 搜索栏 sticky */
@@ -140,8 +128,6 @@
   --fs-lg:  15px;  /* 大按钮、modal 输入 */
   --fs-xl:  16px;  /* 次标题 */
   --fs-2xl: 18px;  /* 页面标题 */
-  --fs-3xl: 20px;  /* 大标题 */
-  --fs-4xl: 22px;  /* 特大字号 */
 
   /* 行高阶梯 */
   --lh-none:    1;    /* 紧凑：badge、pill、inline-action */
@@ -162,8 +148,6 @@
   --space-3xl: 20px;   /* 特大间距：区块分隔、布局间隔 */
   --space-4xl: 24px;   /* 最大间距：modal header 底距 */
 
-  /* Active State Text Color (Light Mode) */
-  --text-active: var(--primary-3);
 }
 
 /* 深色主题变量 */
@@ -198,11 +182,7 @@ html[data-theme="dark"] {
   --danger-soft-bg:    rgba(239,68,68,0.15);
   --danger-soft-text:  #fca5a5;
   --danger-soft-border:rgba(239,68,68,0.35);
-  --danger-soft-hover-bg: rgba(239,68,68,0.25);
-  --danger-soft-hover-text: #fecaca;
 
-  --token-odd-bg:  rgba(148,163,184,0.08); /* 淡石板 */
-  --token-even-bg: rgba(148,163,184,0.04);
   --token-accent-blue: rgba(56,189,248,0.15); /* Reduced opacity from 0.55 to 0.15 for better dark mode contrast */
   --token-accent-green:rgba(74,222,128,0.15);
 
@@ -219,9 +199,6 @@ html[data-theme="dark"] {
   --toast-err-text: #fecaca;
   --toast-err-icon: #fca5a5;
   
-  /* Active State Text Color for Dark Mode */
-  --text-active: var(--primary-1);
-
   /* 自定义：代词颜色（深色主题下提升亮度与对比） */
   --pronoun-color: #ff6b6b; /* 可视性更好，亦可根据需要调整为 #ff4d4f 等 */
 

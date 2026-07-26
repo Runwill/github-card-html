@@ -274,11 +274,7 @@ window.Game = window.Game || {};
             if (ownerText) html += `<div class="watermark-owner">${ownerText}</div>`;
             if (areaText) html += `<div class="watermark-area">${areaText}</div>`;
             
-            if (window.Game.UI.safeRender) {
-                window.Game.UI.safeRender(watermarkEl, html, `viewer-wm:${sourceId}`);
-            } else {
-                watermarkEl.innerHTML = html;
-            }
+            window.Game.UI.safeRender(watermarkEl, html, `viewer-wm:${sourceId}`);
         }
 
         // Initial Card Render

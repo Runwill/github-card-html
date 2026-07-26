@@ -17,7 +17,6 @@ var state = {
   scaleBadge: null,
   mode: 'combined',
   densityValue: 50,
-  graph: null,
   nodes: [],
   edges: [],
   visibleEdges: [],
@@ -151,11 +150,15 @@ function filterEdges() {
 
 function resizeCanvas() {
   if (!state.canvas) return false;
-  var rect = state.canvas.getBoundingClientRect();
-  var width = Math.max(1, Math.floor(rect.width));
-  var height = Math.max(1, Math.floor(rect.height));
+  var width = Math.max(1, Math.floor(state.canvas.clientWidth));
+  var height = Math.max(1, Math.floor(state.canvas.clientHeight));
   var ratio = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
-  if (width === state.width && height === state.height && state.canvas.width === Math.floor(width * ratio)) return false;
+  if (
+    width === state.width &&
+    height === state.height &&
+    state.canvas.width === Math.floor(width * ratio) &&
+    state.canvas.height === Math.floor(height * ratio)
+  ) return false;
   state.width = width;
   state.height = height;
   state.canvas.width = Math.floor(width * ratio);
@@ -365,11 +368,30 @@ function worldToScreen(node) {
   };
 }
 
-function screenToWorld(clientX, clientY) {
+function clientToCanvas(clientX, clientY) {
   var rect = state.canvas.getBoundingClientRect();
+  var point = { x: clientX, y: clientY };
+  if (
+    document.documentElement.classList.contains('force-landscape') &&
+    window.__flTransformPoint &&
+    window.__flTransformRect
+  ) {
+    point = window.__flTransformPoint(clientX, clientY);
+    rect = window.__flTransformRect(rect);
+  }
+  var rectWidth = Math.max(1, rect.width);
+  var rectHeight = Math.max(1, rect.height);
   return {
-    x: (clientX - rect.left - state.width / 2 - state.panX) / state.scale,
-    y: (clientY - rect.top - state.height / 2 - state.panY) / state.scale
+    x: (point.x - rect.left) * state.width / rectWidth,
+    y: (point.y - rect.top) * state.height / rectHeight
+  };
+}
+
+function screenToWorld(clientX, clientY) {
+  var point = clientToCanvas(clientX, clientY);
+  return {
+    x: (point.x - state.width / 2 - state.panX) / state.scale,
+    y: (point.y - state.height / 2 - state.panY) / state.scale
   };
 }
 
@@ -408,8 +430,7 @@ function displayLabel(node) {
 
 function pointerFromEvent(event) {
   if (!state.canvas) return null;
-  var rect = state.canvas.getBoundingClientRect();
-  return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  return clientToCanvas(event.clientX, event.clientY);
 }
 
 function spotlightRadius(zoom) {
@@ -754,10 +775,11 @@ function renderDetail() {
 function updateDetailPosition() {
   if (!state.detail || state.detail.hidden || !state.selectedNode || !state.stage) return;
   var point = worldToScreen(state.selectedNode);
-  var rect = state.stage.getBoundingClientRect();
   var detailRect = state.detail.getBoundingClientRect();
-  var left = Math.min(Math.max(8, point.x + 16), Math.max(8, rect.width - detailRect.width - 8));
-  var top = Math.min(Math.max(8, point.y + 16), Math.max(8, rect.height - detailRect.height - 8));
+  var detailWidth = state.detail.offsetWidth || detailRect.width;
+  var detailHeight = state.detail.offsetHeight || detailRect.height;
+  var left = Math.min(Math.max(8, point.x + 16), Math.max(8, state.stage.clientWidth - detailWidth - 8));
+  var top = Math.min(Math.max(8, point.y + 16), Math.max(8, state.stage.clientHeight - detailHeight - 8));
   state.detail.style.left = left + 'px';
   state.detail.style.top = top + 'px';
 }
@@ -861,14 +883,16 @@ function onPointerDown(event) {
   state.pointer = null;
   state.hoveredNode = null;
   state.canvas.classList.remove('is-hovering-node');
-  state.dragStart = { x: event.clientX, y: event.clientY, panX: state.panX, panY: state.panY };
+  var point = clientToCanvas(event.clientX, event.clientY);
+  state.dragStart = { x: point.x, y: point.y, panX: state.panX, panY: state.panY };
   state.canvas.setPointerCapture(event.pointerId);
 }
 
 function onPointerMove(event) {
   if (state.dragging && state.dragStart) {
-    var dx = event.clientX - state.dragStart.x;
-    var dy = event.clientY - state.dragStart.y;
+    var point = clientToCanvas(event.clientX, event.clientY);
+    var dx = point.x - state.dragStart.x;
+    var dy = point.y - state.dragStart.y;
     if (Math.sqrt(dx * dx + dy * dy) > 3) state.didDrag = true;
     state.panX = state.dragStart.panX + dx;
     state.panY = state.dragStart.panY + dy;
@@ -903,14 +927,14 @@ function onWheel(event) {
   if (!state.canvas) return;
   cancelViewportAnimation();
   event.preventDefault();
-  var rect = state.canvas.getBoundingClientRect();
+  var point = clientToCanvas(event.clientX, event.clientY);
   var before = screenToWorld(event.clientX, event.clientY);
   var factor = event.deltaY < 0 ? 1.12 : 0.89;
   state.scale = Math.max(minimumScale(), Math.min(3.4, state.scale * factor));
   var afterX = state.width / 2 + state.panX + before.x * state.scale;
   var afterY = state.height / 2 + state.panY + before.y * state.scale;
-  state.panX += event.clientX - rect.left - afterX;
-  state.panY += event.clientY - rect.top - afterY;
+  state.panX += point.x - afterX;
+  state.panY += point.y - afterY;
   draw();
 }
 
@@ -981,7 +1005,6 @@ function update(payload) {
   if (!mount(payload.root)) return;
   var graph = ns.Recommendations.buildGraph(payload.index, payload.entries);
   var cloned = cloneGraph(graph);
-  state.graph = graph;
   state.nodes = cloned.nodes;
   state.edges = cloned.edges;
   state.selectedNode = null;

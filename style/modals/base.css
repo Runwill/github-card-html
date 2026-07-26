@@ -246,18 +246,6 @@
   transform: translate(-50%, -50%) scale(1);
 }
 
-/* 页面面板（登录页） */
-.panel--page {
-  font-size: var(--login-panel-fs, var(--modal-fs-lg));
-  padding: 1.467em 1.333em;
-  border-radius: var(--radius-lg) ;
-  box-shadow: var(--shadow-soft);
-  transition: opacity var(--dur-moderate) var(--ease-default), transform var(--dur-moderate) var(--ease-default), visibility var(--dur-instant) linear var(--dur-moderate);
-}
-.panel--page.show {
-  transition: opacity var(--dur-moderate) var(--ease-default), transform var(--dur-moderate) var(--ease-default), visibility var(--dur-instant) linear var(--dur-instant);
-}
-
 /* High Contrast / Accessibility */
 @media (prefers-contrast: high) {
   .modal, .panel { border: 2px solid currentColor; box-shadow: none; }
