@@ -37,7 +37,7 @@ window.Game = window.Game || {};
     }
 
     function init() {
-        // 顶部模式导航：当前模式再次点击时保持稳定，不制造空白页。
+        // 顶部模式导航：再次点击当前入口时返回进行中的对局。
         bind('btn-show-setup', 'click', toggleSetupPanel);
 
         // 绑定"确认开始"按钮
@@ -131,7 +131,8 @@ window.Game = window.Game || {};
      * 切换设置面板（打开/关闭）
      */
     function toggleSetupPanel() {
-        if (window.Game.UI.getCurrentView?.() !== 'setup') showSetupPanel();
+        if (window.Game.UI.getCurrentView?.() === 'setup') hideSetupPanel();
+        else showSetupPanel();
     }
 
     async function showSetupPanel() {

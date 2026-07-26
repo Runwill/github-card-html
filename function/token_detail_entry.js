@@ -1,28 +1,28 @@
-import './ui/theme.js?v=202607261639';
-import './ui/color_utils.js?v=202607261639';
-import './state/term_status.js?v=202607261639';
-import '../i18n/strings.js?v=202607261639';
-import './admin/tokens/i18n/strings.js?v=202607261639';
-import './i18n/i18n.js?v=202607261639';
-import './ui/token_detail_preferences.js?v=202607261639';
-import './api/endpoints.js?v=202607261639';
-import './auth/login_check.js?v=202607261639';
-import './ui/theme_toggle_button.js?v=202607261639';
-import './ui/key_bindings.js?v=202607261639';
-import './ui/help_panel.js?v=202607261639';
-import './admin/tokens/state.js?v=202607261639';
-import './admin/tokens/utils.js?v=202607261639';
-import './admin/tokens/api.js?v=202607261639';
-import './animation/highlight.js?v=202607261639';
-import './button/wave.js?v=202607261639';
-import './replace/utils.js?v=202607261639';
-import './replace/replace_common.js?v=202607261639';
-import './replace/decompress.js?v=202607261639';
-import './replace/character_name.js?v=202607261639';
-import './replace/skill_name.js?v=202607261639';
-import './replace/term.js?v=202607261639';
-import './replace/card_name.js?v=202607261639';
-import './ui/tooltip.js?v=202607261639';
+import './ui/theme.js?v=202607261908';
+import './ui/color_utils.js?v=202607261908';
+import './state/term_status.js?v=202607261908';
+import '../i18n/strings.js?v=202607261908';
+import './admin/tokens/i18n/strings.js?v=202607261908';
+import './i18n/i18n.js?v=202607261908';
+import './ui/token_detail_preferences.js?v=202607261908';
+import './api/endpoints.js?v=202607261908';
+import './auth/login_check.js?v=202607261908';
+import './ui/theme_toggle_button.js?v=202607261908';
+import './ui/key_bindings.js?v=202607261908';
+import './ui/help_panel.js?v=202607261908';
+import './admin/tokens/state.js?v=202607261908';
+import './admin/tokens/utils.js?v=202607261908';
+import './admin/tokens/api.js?v=202607261908';
+import './animation/highlight.js?v=202607261908';
+import './button/wave.js?v=202607261908';
+import './replace/utils.js?v=202607261908';
+import './replace/replace_common.js?v=202607261908';
+import './replace/decompress.js?v=202607261908';
+import './replace/character_name.js?v=202607261908';
+import './replace/skill_name.js?v=202607261908';
+import './replace/term.js?v=202607261908';
+import './replace/card_name.js?v=202607261908';
+import './ui/tooltip.js?v=202607261908';
 import {
   renderDetail,
   renderTokenInline,
@@ -31,7 +31,7 @@ import {
   collectionName,
   buildLocatorUrl,
   buildTokenDetailUrl
-} from './admin/tokens/ui/detail.js?v=202607261639';
+} from './admin/tokens/ui/detail.js?v=202607261908';
 
 const T = window.tokensAdmin;
 const TOKEN_DETAIL_CHANNEL = 'card-html-token-detail';

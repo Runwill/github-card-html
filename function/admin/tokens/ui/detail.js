@@ -1,6 +1,6 @@
 // Shared token-detail renderer.
-import { renderProgramTreeNodes } from '../../../summon/program_panel.js?v=202607261639';
-import { formatAbsOrRaw } from '../../time_fmt.js?v=202607261639';
+import { renderProgramTreeNodes } from '../../../summon/program_panel.js?v=202607261908';
+import { formatAbsOrRaw } from '../../time_fmt.js?v=202607261908';
 
 const T = window.tokensAdmin || (window.tokensAdmin = {});
 
