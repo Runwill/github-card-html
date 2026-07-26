@@ -1,38 +1,26 @@
-/* style/panel/tokens/card.css -- 词元卡片
- *
- * ── .token-card ──────────────────────────────────────────
- * 尺寸继承链：
- *   字号     ← 继承 .tokens-section (--tp-fs-2xl, 18px)
- *   内距     ← em（字号），0.444em 0.556em = 8/18, 10/18
- *   高度     ← auto（由 kv-row 内容撑开）
- *
- * 向下传递：
- *   → .token-card__toolbar    字号：继承 18px；gap ← em
- *     → .btn--xs              字号 ← --tp-fs-sm (12px)；内距 ← em
- *   → .kv-row                 （见 kv.css）
- * ─────────────────────────────────────────────────────── */
+/* style/panel/tokens/card.css -- 词元记录卡片
+ * 尺寸链：继承分区字号 → em 内距、按钮和记录间距。
+ */
 
 #tokens-content .token-card {
-  border: 0;
-  border-bottom: 1px solid var(--border);
-  border-left: 2px solid var(--token-accent, transparent);
-  border-radius: var(--radius-none);
-  padding: 0.556em 0.667em;
-  background: transparent;
+  position: relative;
+  padding: 0.444em 0.556em;
+  background: color-mix(in srgb, var(--token-accent, var(--primary-2)) 5%, var(--surface));
+  border: 1px solid var(--border);
+  border-left-color: var(--token-accent, var(--border));
+  border-radius: var(--radius-sm);
   box-shadow: var(--shadow-none);
-  transform: translateY(6px);
   opacity: 0;
+  transform: translateY(6px);
   animation: token-card-in .36s ease both;
   animation-delay: var(--enter-delay, 0ms);
-  transition: border-color var(--dur-fast) var(--ease-default),
-              background-color var(--dur-fast) var(--ease-default),
+  transition: box-shadow var(--dur-normal) var(--ease-default),
               transform var(--dur-normal) var(--ease-default);
-  position: relative;
   content-visibility: auto;
   contain-intrinsic-size: 0 160px;
 }
 
-/* 身份行同时承担名称编辑与详情入口，不再额外重复一行名称。 */
+/* 身份首行保留新版去重结构，视觉沿用旧版卡片层级。 */
 #tokens-content .token-card__identity {
   --btn-xs-font-size: var(--tp-fs-sm, 12px);
   --btn-xs-padding: 0.167em 0.667em;
@@ -43,7 +31,9 @@
 
 #tokens-content .token-card__identity-value {
   color: var(--token-accent, var(--primary-2));
-  font-weight: 650;
+  font-size: var(--tp-fs-md, 14px);
+  font-weight: 600;
+  line-height: var(--lh-tight);
 }
 
 #tokens-content .token-card__identity-actions {
@@ -52,11 +42,6 @@
   align-items: center;
   justify-content: flex-end;
   gap: 0.333em;
-}
-
-#tokens-content .token-card:hover,
-#tokens-content .token-card:focus-within {
-  background: color-mix(in srgb, var(--primary-2) 4%, transparent);
 }
 
 #tokens-content .btn-token-detail {
@@ -77,30 +62,30 @@
 #tokens-content .token-card__toolbar-advanced {
   display: none;
   align-items: center;
-  gap: 0.333em;                /* 6/18 */
+  gap: 0.333em;
 }
 
 .ctrl-down #tokens-content .token-card__toolbar-advanced {
   display: inline-flex;
 }
 
-/* Ctrl 按住时隐藏属性删除按钮 */
-.ctrl-down #tokens-content .kv-row .kv-actions { display: none; }
+.ctrl-down #tokens-content .kv-row .kv-actions {
+  display: none;
+}
 
-/* 卡片列表容器 */
 #tokens-content .token-list {
   margin: 0;
   padding: 0;
 }
 
 #tokens-content .token-list .token-card {
-  margin-bottom: 0;
+  margin-bottom: 0.444em;
 }
 
-/* 奇偶行交替色 */
 #tokens-content .token-list > .token-card:nth-child(odd) {
   --token-accent: var(--token-accent-blue);
 }
+
 #tokens-content .token-list > .token-card:nth-child(even) {
   --token-accent: var(--token-accent-green);
 }

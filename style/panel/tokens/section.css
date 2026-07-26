@@ -1,7 +1,12 @@
-/* style/panel/tokens/section.css -- 当前词元集合工作区 */
+/* style/panel/tokens/section.css -- 词元面板分区容器
+ * 尺寸链：视口 → --tp-fs-2xl → em 内距与间距。
+ */
 
 .tokens-section {
+  margin-top: 0.667em;
   font-size: var(--tp-fs-2xl, 18px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
 }
 
 .tokens-section__header {
@@ -9,13 +14,15 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.667em;
-  padding: 0.111em 0.111em 0.556em;
+  padding: 0.556em 0.667em;
+  background: var(--panel-header-bg);
+  border-bottom: 1px solid var(--border);
 }
 
 .tokens-section__title {
   min-width: 0;
   color: var(--text);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .tokens-section__ops {
@@ -25,15 +32,13 @@
 }
 
 .tokens-section__body {
-  padding-block: 0.444em 0;
+  padding: 0.556em 0.667em;
 }
 
 .tokens-section__more {
-  margin-top: 0;
+  margin-top: 0.444em;
 }
 
 .tokens-empty {
-  padding: 1.333em 0;
   color: var(--text-subtle);
-  text-align: center;
 }

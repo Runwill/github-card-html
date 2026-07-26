@@ -184,7 +184,8 @@
   if (!summaryEl.__initialized || forceReload) {
     summaryEl.innerHTML = tiles.map(tile => {
       const active = state.activeType === tile.type ? ' is-active' : '';
-      return `<div class="type-tile${active}" data-type="${tile.type}" tabindex="0" role="tab" aria-selected="${state.activeType === tile.type}"><div class="type-tile__label" data-i18n="${tile.i18nKey}"></div><div class="type-tile__value">${tile.value}</div></div>`;
+      const dim = state.activeType && state.activeType !== tile.type ? ' is-dim' : '';
+      return `<div class="type-tile${active}${dim}" data-type="${tile.type}" tabindex="0" role="tab" aria-selected="${state.activeType === tile.type}"><div class="type-tile__label" data-i18n="${tile.i18nKey}"></div><div class="type-tile__value">${tile.value}</div></div>`;
     }).join('');
     summaryEl.setAttribute('role', 'tablist');
     window.i18n?.applySafe?.(summaryEl);
@@ -197,6 +198,7 @@
       if (!conf) return;
       const active = state.activeType === type;
       node.classList.toggle('is-active', active);
+      node.classList.toggle('is-dim', Boolean(state.activeType && !active));
       node.setAttribute('aria-selected', active ? 'true' : 'false');
       const value = node.querySelector('.type-tile__value');
       if (value) value.textContent = String(conf.value);
@@ -214,7 +216,7 @@
   window.i18n?.applySafe?.(contentEl);
   try{
     contentEl.querySelectorAll('.token-card').forEach((el, i) => {
-      el.style.setProperty('--enter-delay', Math.min(i, 8) * 28 + 'ms');
+      el.style.setProperty('--enter-delay', Math.min(i, 12) * 40 + 'ms');
     });
   }catch(_){ }
 

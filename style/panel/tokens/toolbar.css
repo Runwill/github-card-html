@@ -36,14 +36,6 @@
   min-width: 0;
 }
 
-#panel_tokens .tokens-search-tools {
-  min-width: 0;
-}
-
-#panel_tokens .tokens-search-field {
-  min-width: 7em;
-}
-
 /* 展开 / 收起按钮 */
 #panel_tokens .expand-btn {
   position: relative;

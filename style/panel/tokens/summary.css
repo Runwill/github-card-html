@@ -1,122 +1,160 @@
-/* style/panel/tokens/summary.css -- 词元集合导航
- * 这里表达“当前正在管理哪个集合”，不是统计看板。
+/* style/panel/tokens/summary.css -- 词元面板摘要统计卡片
+ * 尺寸链：视口 → --tp-fs-2xl / --tp-fs-4xl → em 内距与间距。
  */
+
+#panel_tokens {
+  --shadow-tile-hover: var(--shadow-card-1);
+  --shadow-tile-active: var(--shadow-elev-1), 0 0 0 2px var(--tile-accent-ring);
+  --shadow-tile-ring: 0 0 0 3px var(--tile-accent-ring);
+  --tokens-tile-fixed-bg: #EDF2F7;
+  --tokens-tile-dynamic-bg: #E6FFFA;
+  --tokens-tile-card-bg: #FEF3C7;
+  --tokens-tile-character-bg: #E9D8FD;
+  --tokens-tile-skill-bg: #C6F6D5;
+}
+
+html[data-theme="dark"] #panel_tokens,
+html[data-theme="elegant"] #panel_tokens {
+  --tokens-tile-fixed-bg: rgb(8, 13, 18);
+  --tokens-tile-dynamic-bg: rgb(0, 25, 20);
+  --tokens-tile-card-bg: rgb(56, 45, 1);
+  --tokens-tile-character-bg: rgb(19, 2, 39);
+  --tokens-tile-skill-bg: rgb(9, 57, 24);
+}
 
 #tokens-summary {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(10px, 1fr));
+  gap: 0.556em;
   margin-top: 0.667em;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  font-size: var(--tp-fs-md, 14px);
+  font-size: var(--tp-fs-2xl, 18px);
 }
 
 #tokens-content {
   margin-top: 0.778em;
 }
 
-#tokens-summary .type-tile {
-  position: relative;
-  min-width: 0;
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 0.5em;
-  padding: 0.643em 0.571em;
-  border: 0;
-  border-inline-end: 1px solid var(--border);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  outline: none;
-  transition: color var(--dur-fast) var(--ease-default),
-              background-color var(--dur-fast) var(--ease-default);
+#tokens-content .count-badge {
+  position: static;
+  display: inline-block;
+  margin-left: 0.333em;
+  font-size: var(--tp-fs-sm, 12px);
+  line-height: var(--lh-none);
+  vertical-align: baseline;
+  animation: none;
+  transition: none;
+  transform: none;
 }
 
-#tokens-summary .type-tile:last-child {
-  border-inline-end: 0;
+#tokens-summary .type-tile {
+  --tile-accent: var(--text-subtle);
+  --tile-accent-soft: color-mix(in srgb, var(--tile-accent) 38%, white);
+  --tile-accent-ring: color-mix(in srgb, var(--tile-accent) 20%, transparent);
+  position: relative;
+  min-width: 0;
+  padding: 0.556em;
+  overflow: hidden;
+  color: var(--text);
+  background: var(--tile-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  outline: none;
+  transition: transform var(--dur-normal) var(--ease-standard),
+              box-shadow var(--dur-normal) var(--ease-standard),
+              border-color var(--dur-normal) var(--ease-standard),
+              background-color var(--dur-normal) var(--ease-standard),
+              filter var(--dur-normal) var(--ease-standard),
+              opacity var(--dur-normal) var(--ease-standard);
+}
+
+#tokens-summary .type-tile__label {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--tp-fs-sm, 12px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#tokens-summary .type-tile__value {
+  color: var(--text);
+  font-size: var(--tp-fs-4xl, 22px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+#tokens-summary .type-tile:hover {
+  box-shadow: var(--shadow-tile-hover);
+  transform: translateY(-1px);
+}
+
+#tokens-summary .type-tile:focus-visible {
+  box-shadow: var(--shadow-tile-ring);
+}
+
+#tokens-summary .type-tile.is-active {
+  border-color: var(--tile-accent-soft);
+  box-shadow: var(--shadow-tile-active);
 }
 
 #tokens-summary .type-tile::after {
   content: '';
   position: absolute;
-  inset-inline: 18%;
-  inset-block-end: 0;
-  height: 2px;
-  background: var(--primary-2);
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  background: var(--tile-accent-soft);
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
   opacity: 0;
-  transform: scaleX(0.55);
-  transition: opacity var(--dur-fast) var(--ease-default),
-              transform var(--dur-fast) var(--ease-default);
-}
-
-#tokens-summary .type-tile:hover,
-#tokens-summary .type-tile:focus-visible {
-  color: var(--text);
-  background: color-mix(in srgb, var(--primary-2) 6%, transparent);
-}
-
-#tokens-summary .type-tile:focus-visible {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-2) 55%, var(--border));
-}
-
-#tokens-summary .type-tile.is-active {
-  color: var(--text);
-  background: color-mix(in srgb, var(--primary-2) 9%, transparent);
+  transition: width var(--dur-normal) var(--ease-standard),
+              opacity var(--dur-normal) var(--ease-standard);
 }
 
 #tokens-summary .type-tile.is-active::after {
+  width: 3px;
   opacity: 1;
-  transform: scaleX(1);
 }
 
-#tokens-summary .type-tile__label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
+#tokens-summary .type-tile.is-dim {
+  filter: grayscale(0.6) saturate(0.6);
+  opacity: 0.45;
 }
 
-#tokens-summary .type-tile__value {
-  flex: 0 0 auto;
-  color: var(--text-subtle);
-  font-size: var(--tp-fs-sm, 12px);
-  font-variant-numeric: tabular-nums;
+#tokens-summary .type-tile.is-dim:hover,
+#tokens-summary .type-tile.is-dim:focus-visible {
+  filter: grayscale(0.4) saturate(0.75);
+  opacity: 0.65;
 }
 
-#tokens-summary .type-tile.is-active .type-tile__value {
-  color: var(--primary-2);
+#tokens-summary .type-tile[data-type="term-fixed"] {
+  --tile-accent: #A0AEC0;
+  --tile-bg: var(--tokens-tile-fixed-bg);
 }
 
-#tokens-content .count-badge {
-  position: static;
-  display: inline-block;
-  margin-inline-start: 0.333em;
-  color: var(--text-subtle);
-  font-size: var(--tp-fs-sm, 12px);
-  font-variant-numeric: tabular-nums;
+#tokens-summary .type-tile[data-type="term-dynamic"] {
+  --tile-accent: #81E6D9;
+  --tile-bg: var(--tokens-tile-dynamic-bg);
+}
+
+#tokens-summary .type-tile[data-type="card"] {
+  --tile-accent: #F6E05E;
+  --tile-bg: var(--tokens-tile-card-bg);
+}
+
+#tokens-summary .type-tile[data-type="character"] {
+  --tile-accent: #B794F4;
+  --tile-bg: var(--tokens-tile-character-bg);
+}
+
+#tokens-summary .type-tile[data-type="skill"] {
+  --tile-accent: #9AE6B4;
+  --tile-bg: var(--tokens-tile-skill-bg);
 }
 
 .tokens-status {
   grid-column: 1 / -1;
-  padding: 0.714em;
 }
 
 .tokens-status--loading { color: var(--text-muted); }
 .tokens-status--error { color: var(--danger); }
-
-@container (max-width: 40rem) {
-  #tokens-summary {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  #tokens-summary .type-tile:nth-child(3) {
-    border-inline-end: 0;
-  }
-
-  #tokens-summary .type-tile:nth-child(n + 4) {
-    border-block-start: 1px solid var(--border);
-  }
-}

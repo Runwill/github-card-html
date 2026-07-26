@@ -132,12 +132,12 @@
 #main-tabs {
     display: flex;
     align-items: center;
-    gap: 0.12em;
+    gap: 0;
     width: 100%;
     min-width: max-content;
     height: 100%;
     margin: 0;
-    padding: 0;
+    padding: 0 0 0 clamp(0.48em, 1.1vw, 0.8em);
     background: transparent;
     border: 0;
 }
@@ -146,7 +146,7 @@
     display: block;
     flex: 0 0 auto;
     float: none;
-    margin: 0;
+    margin: 0 clamp(8px, 2.542vw, 1.5rem) 0 0;
 }
 
 #sidebar .title-a {
@@ -155,48 +155,58 @@
     align-items: center;
     justify-content: center;
     height: auto;
-    padding: 0.42em clamp(0.48em, 0.72vw, 0.72em);
-    color: var(--text-muted);
-    font-size: 0.8em;
-    font-weight: 650;
-    line-height: 1.15;
+    padding: 0.2em 0;
+    color: var(--text);
+    font-size: 0.9em;
+    line-height: var(--lh-tight);
     text-decoration: none;
     white-space: nowrap;
     background: transparent;
     border: 0;
-    border-radius: var(--radius-sm);
-    transition: color var(--dur-normal) var(--ease-default),
-                background var(--dur-normal) var(--ease-default);
+    border-radius: var(--radius-none);
+    transition: color var(--dur-moderate) var(--ease-standard),
+                transform var(--dur-moderate) var(--ease-standard);
 }
 
 #sidebar .title-a::after {
     content: '';
     position: absolute;
-    right: 24%;
-    bottom: -0.34em;
-    left: 24%;
+    bottom: 0;
+    left: 50%;
+    width: 58%;
     height: 2px;
     background: var(--primary-2);
-    border-radius: var(--radius-pill) var(--radius-pill) 0 0;
+    border-radius: var(--radius-pill);
     opacity: 0;
-    transform: scaleX(0.6);
+    transform: translateX(-50%) scaleX(0.55);
+    transform-origin: center;
     transition: opacity var(--dur-normal) var(--ease-default),
                 transform var(--dur-normal) var(--ease-default);
 }
 
 #sidebar .title-a:hover {
-    color: var(--text);
-    background: color-mix(in srgb, var(--primary-2) 5%, transparent);
+    color: var(--primary-2);
+    transform: translateY(-1px);
 }
 
 #sidebar .tabs-title.is-active > .title-a {
     color: var(--text);
-    background: color-mix(in srgb, var(--primary-2) 7%, transparent);
 }
 
 #sidebar .tabs-title.is-active > .title-a::after {
     opacity: 1;
-    transform: scaleX(1);
+    transform: translateX(-50%) scaleX(1);
+}
+
+#sidebar .title-a:active {
+    color: var(--primary-2);
+    transform: translateY(0);
+    transition-duration: var(--dur-fast);
+}
+
+#sidebar .tabs-title.is-active > .title-a:active::after {
+    transform: translateX(-50%) scaleX(0.86);
+    transition-duration: var(--dur-fast);
 }
 
 .workspace-actions {
