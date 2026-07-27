@@ -9,7 +9,10 @@ const apply=t=>{
 /* 主题切换前：标记所有已完成入场动画的元素，防止 CSS 变量重算导致
    animation-fill-mode 失效、元素回到 opacity:0（文本消失）*/
 const freezeAnimated=()=>{
-  window.document.querySelectorAll('.animate-in:not(.animate-done)').forEach(el=>el.classList.add('animate-done'))
+  window.document.querySelectorAll('.panel-enter-target.animate-in:not(.animate-done)').forEach(el=>{
+    el.classList.remove('animate-in')
+    el.classList.add('animate-done')
+  })
 }
 const fade=t=>{
   freezeAnimated()

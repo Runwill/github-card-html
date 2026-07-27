@@ -4,6 +4,7 @@
 
     const TARGET = '.panel-enter-target';
     const AUTO_TAGS = 'h1, h2, h3, .indent, padding';
+    const activeAnimationHandlers = new WeakMap();
     const hasStartupTokenLocator = (() => {
         try {
             return new URLSearchParams(window.location.search).has('tokenLocator');
@@ -21,6 +22,20 @@
         panel.querySelectorAll(AUTO_TAGS).forEach(el => {
             if (!el.classList.contains('panel-enter-target')) el.classList.add('panel-enter-target');
         });
+    }
+
+    function unbindAnimationLifecycle(el) {
+        const handler = activeAnimationHandlers.get(el);
+        if (!handler) return;
+        el.removeEventListener('animationend', handler);
+        el.removeEventListener('animationcancel', handler);
+        activeAnimationHandlers.delete(el);
+    }
+
+    function markAnimationDone(el, preserveEndFrame = false) {
+        unbindAnimationLifecycle(el);
+        if (!preserveEndFrame) el.classList.remove('animate-in');
+        el.classList.add('animate-done');
     }
 
     function assignIndexes(panel) {
@@ -45,34 +60,37 @@
             }
         });
         // 嵌套元素立即标记完成，跟随父容器一起入场
-        all.filter(el => !topLevel.includes(el)).forEach(el => el.classList.add('animate-done'));
-        // padding 包裹手动容器时立即显示，避免子元素动画被父容器 opacity:0 遮挡
+        all.filter(el => !topLevel.includes(el)).forEach(el => markAnimationDone(el));
+        // padding 直接包裹手动容器时立即显示，避免子元素动画被父容器 opacity:0 遮挡
         all.filter(el => el.tagName === 'PADDING')
            .filter(el => Array.from(el.children).some(c => c.matches(TARGET) && !c.matches(AUTO_TAGS)))
-           .forEach(el => el.classList.add('animate-done'));
+           .forEach(el => markAnimationDone(el));
     }
 
     function startAnimations(panel) {
         panel.querySelectorAll(TARGET).forEach(el => {
             if (el.classList.contains('animate-done')) return;
             if (el.offsetWidth === 0 && el.offsetHeight === 0) {
-                el.classList.add('animate-done');
+                markAnimationDone(el);
                 return;
             }
             el.classList.add('animate-in');
-            el.addEventListener('animationend', function handler(e) {
+            unbindAnimationLifecycle(el);
+            const handler = e => {
                 if (e.target !== el) return;
-                el.classList.add('animate-done');
-                el.removeEventListener('animationend', handler);
-            });
+                markAnimationDone(el, e.type === 'animationend');
+            };
+            activeAnimationHandlers.set(el, handler);
+            el.addEventListener('animationend', handler);
+            el.addEventListener('animationcancel', handler);
         });
     }
 
     function finishAnimations(panel) {
         assignIndexes(panel);
         panel.querySelectorAll(TARGET).forEach(el => {
-            el.classList.remove('animate-in', 'visible');
-            el.classList.add('animate-done');
+            el.classList.remove('visible');
+            markAnimationDone(el);
         });
     }
 
@@ -81,7 +99,10 @@
         const targets = panel.querySelectorAll(TARGET);
         if (!targets.length) return;
 
-        targets.forEach(el => el.classList.remove('animate-in', 'animate-done', 'visible'));
+        targets.forEach(el => {
+            unbindAnimationLifecycle(el);
+            el.classList.remove('animate-in', 'animate-done', 'visible');
+        });
         void panel.offsetWidth;
 
         assignIndexes(panel);
@@ -90,17 +111,19 @@
 
     function listenTabSwitch() {
         const hook = () => {
-            document.querySelectorAll('#main-tabs a[href^="#panel_"]').forEach(link => {
+            document.querySelectorAll('#main-tabs a[data-tabs-target^="panel_"]').forEach(link => {
                 link.addEventListener('click', () => {
-                    const panel = document.querySelector(link.getAttribute('href') || '');
+                    const panel = document.getElementById(link.dataset.tabsTarget || '');
                     if (panel && !panel.classList.contains('is-active')) {
+                        const currentPanel = document.querySelector('.tabs-panel.is-active');
+                        if (currentPanel && currentPanel !== panel) finishAnimations(currentPanel);
                         const skipReplay = !!window.__scrollActionActive;
                         requestAnimationFrame(() => {
-                            if (skipReplay) finishAnimations(panel);
+                            if (skipReplay || !panel.classList.contains('is-active')) finishAnimations(panel);
                             else replayAnimations(panel);
                         });
                     }
-                }, { passive: true });
+                }, { capture: true, passive: true });
             });
         };
         if (window.partialsReady?.then) {

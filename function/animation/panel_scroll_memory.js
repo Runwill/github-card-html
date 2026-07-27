@@ -70,7 +70,7 @@
 
   function bind() {
     // 1) Tab 点击前保存当前 panel 的滚动位置
-    const tabLinks = document.querySelectorAll('#main-tabs a[href^="#panel_"]');
+    const tabLinks = document.querySelectorAll('#main-tabs a[data-tabs-target^="panel_"]');
     tabLinks.forEach((a) => {
       a.addEventListener('click', function() {
         const currentId = getActivePanelId();

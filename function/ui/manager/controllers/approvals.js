@@ -29,13 +29,13 @@ import { countPendingApprovalGroups, fetchPendingApprovalGroups, setPendingAppro
     var approveBtn = $('approve-request-button');
     if (approveBtn) approveBtn.style.display = (role === 'admin' || role === 'moderator') ? '' : 'none';
 
-    var tokensTab = qs('a[href="#panel_tokens"]')?.parentElement || null;
+    var tokensTab = qs('a[data-tabs-target="panel_tokens"]')?.parentElement || null;
     var tokensPanel = $('panel_tokens');
     var canViewTokens = (role === 'admin' || role === 'moderator');
     if (tokensTab) tokensTab.style.display = canViewTokens ? '' : 'none';
     if (tokensPanel) tokensPanel.style.display = canViewTokens ? '' : 'none';
 
-    var permTabEl = qs('a[href="#panel_permissions"]')?.parentElement || null;
+    var permTabEl = qs('a[data-tabs-target="panel_permissions"]')?.parentElement || null;
     var permPanelEl = $('panel_permissions');
     var canViewPerms = (role === 'admin');
     if (permTabEl) permTabEl.style.display = canViewPerms ? '' : 'none';

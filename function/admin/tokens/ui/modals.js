@@ -4,10 +4,9 @@
   const { esc, setByPath, stripHidden, showToast: toast } = T;
   const { apiJson } = T;
 
-  // V7: 弹窗打开动画（display→show→animate-in→focus）
+  // 弹窗使用 .modal.show 自己的开合动画，标题不再挂入场动画状态。
   function showModalAnim(backdrop, modal, editor){
     backdrop.style.display = modal.style.display = 'block';
-    try{ const h2=modal.querySelector('.modal-header h2'); if(h2){ h2.classList.remove('animate-in','visible'); void h2.offsetWidth; h2.classList.add('animate-in'); } }catch(_){ }
     requestAnimationFrame(()=>{ backdrop.classList.add('show'); modal.classList.add('show'); });
     setTimeout(()=>{ try{ editor.focus(); }catch(_){} }, 80);
   }

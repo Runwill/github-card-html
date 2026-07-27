@@ -1,13 +1,14 @@
   const titles=['程序','技能','牌库','将池','草稿','词元','权限','对局'];
   const changeTitle=n=> document.title='Document丨'+(titles[n]||'');
   const isAdmin=()=> !!window.TokensPerm?.API?.isAdmin?.();
-  const isAdminPanel=href=> href==='#panel_tokens' || href==='#panel_permissions';
-  const getActivePanelId=(fallback)=> document.querySelector('.tabs-panel.is-active')?.id || document.querySelector('#main-tabs .tabs-title.is-active a')?.getAttribute('href')?.replace('#', '') || fallback || null;
+  const getTabPanelId=link=> link?.dataset?.tabsTarget || null;
+  const isAdminPanel=panelId=> panelId==='panel_tokens' || panelId==='panel_permissions';
+  const getActivePanelId=(fallback)=> document.querySelector('.tabs-panel.is-active')?.id || getTabPanelId(document.querySelector('#main-tabs .tabs-title.is-active a')) || fallback || null;
   const isPanelActive=(panelId)=>{ const activeId = panelId && getActivePanelId(); return !panelId || !activeId || activeId === (panelId[0] === '#' ? panelId.slice(1) : panelId); };
   const selectPanel=(panelId)=>{
     const id = String(panelId || '').replace(/^#/, '');
     if(!id) return false;
-    const link = Array.from(document.querySelectorAll('#main-tabs a.title-a')).find(a=> a.getAttribute('href') === '#' + id);
+    const link = Array.from(document.querySelectorAll('#main-tabs a.title-a')).find(a=> getTabPanelId(a) === id);
     if(link){ link.click(); return true; }
     try{ $("#main-tabs").foundation('selectTab', id, 1); return true; }catch(_){ return false; }
   };
@@ -18,21 +19,21 @@
   whenReady(()=>{
     document.querySelectorAll('#main-tabs a.title-a').forEach((a,idx)=>{
       a.addEventListener('click',e=>{
-        const href=a.getAttribute('href')||'';
-        if(isAdminPanel(href) && !isAdmin()) { e.preventDefault(); return; }
-        if(href==='#panel_tokens'){
+        const panelId=getTabPanelId(a);
+        if(isAdminPanel(panelId) && !isAdmin()) { e.preventDefault(); return; }
+        if(panelId==='panel_tokens'){
           window.tokensAdmin?.renderTokensDashboard && window.tokensAdmin.renderTokensDashboard();
         }
-        if(href==='#panel_permissions'){
+        if(panelId==='panel_permissions'){
           // 打开权限面板时渲染列表：若已预渲染过且存在行，则不重复触发，避免二次动画/重排
           const list = document.getElementById('perm-list');
           const hasRow = !!(list && list.querySelector && list.querySelector('.approval-row'));
           if(window.TokensPerm?.renderPermissionsPanel && !hasRow){ window.TokensPerm.renderPermissionsPanel(''); }
         }
-        if(href==='#panel_character' || href==='#panel_skill'){
-          requestAnimationFrame(()=> window.SharedSearch?.mountToPanel?.(href));
+        if(panelId==='panel_character' || panelId==='panel_skill'){
+          requestAnimationFrame(()=> window.SharedSearch?.mountToPanel?.('#' + panelId));
         }
-        if(href==='#panel_draft'){
+        if(panelId==='panel_draft'){
           requestAnimationFrame(()=>{
             window.draftPanel?.autosize && window.draftPanel.autosize();
             window.CardEditor?.Panel?.renderAll && window.CardEditor.Panel.renderAll(false);
@@ -62,8 +63,8 @@
           // 简单的可见性检查，如果被display:none隐藏则跳过
           if(getComputedStyle(tab).display === 'none') return false;
 
-          const href = link.getAttribute('href');
-            if(isAdminPanel(href)) {
+          const panelId = getTabPanelId(link);
+            if(isAdminPanel(panelId)) {
               return isAdmin();
           }
           return true;
@@ -95,4 +96,4 @@
       if(panelId) selectPanel(panelId);
     });
   });
-  window.TabsUI = Object.assign(window.TabsUI || {}, { changeTitle, getActivePanelId, isPanelActive, selectPanel });
+  window.TabsUI = Object.assign(window.TabsUI || {}, { changeTitle, getTabPanelId, getActivePanelId, isPanelActive, selectPanel });

@@ -34,9 +34,12 @@ padding.panel-enter-target { --index: 1; }
 padding padding.panel-enter-target { --index: 3; }
 padding padding padding.panel-enter-target { --index: 5; }
 
-.animate-in { animation-play-state: running; }
+.panel-enter-target.animate-in { animation-play-state: running; }
 
-.animate-done {
+/* 合成提示只属于实际播放期；结束后保留终帧，但不再保留合成提示。 */
+.panel-enter-target.animate-in:not(.animate-done) { will-change: transform, opacity; }
+
+.panel-enter-target.animate-done:not(.animate-in) {
     opacity: 1 !important;
     transform: none !important;
     animation: none !important;

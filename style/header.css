@@ -164,6 +164,7 @@
     background: transparent;
     border: 0;
     border-radius: var(--radius-none);
+    cursor: pointer;
     transition: color var(--dur-moderate) var(--ease-standard),
                 transform var(--dur-moderate) var(--ease-standard);
 }

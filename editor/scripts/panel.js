@@ -2100,8 +2100,8 @@ function closeProgramEditor() {
 
 function handleTabNavigation(event) {
   if (!isProgramEditorMounted()) return;
-  var link = event.target && event.target.closest ? event.target.closest('#main-tabs a[href^="#panel_"]') : null;
-  if (!link || link.getAttribute('href') === '#panel_term') return;
+  var link = event.target && event.target.closest ? event.target.closest('#main-tabs a[data-tabs-target^="panel_"]') : null;
+  if (!link || link.dataset.tabsTarget === 'panel_term') return;
   if (closeProgramEditor()) return;
   event.preventDefault();
   event.stopPropagation();

@@ -75,6 +75,7 @@ window.Game = window.Game || {};
             bringToFront(modal);
 
             isDragging = true;
+            modalContent.classList.add('is-dragging');
             startX = e.clientX;
             startY = e.clientY;
             
@@ -100,6 +101,7 @@ window.Game = window.Game || {};
         const onMouseUpDrag = () => {
             if (!isDragging) return;
             isDragging = false;
+            modalContent.classList.remove('is-dragging');
             modalContent.style.cursor = '';
             document.body.style.userSelect = '';
             document.removeEventListener('mousemove', onMouseMoveDrag);
@@ -109,7 +111,13 @@ window.Game = window.Game || {};
         modalContent.addEventListener('mousedown', onMouseDown);
         
         return () => { // Cleanup function
+             isDragging = false;
+             modalContent.classList.remove('is-dragging');
+             modalContent.style.cursor = '';
+             document.body.style.userSelect = '';
              modalContent.removeEventListener('mousedown', onMouseDown);
+             document.removeEventListener('mousemove', onMouseMoveDrag);
+             document.removeEventListener('mouseup', onMouseUpDrag);
         };
     }
 
