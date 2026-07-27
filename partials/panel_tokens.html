@@ -2,17 +2,30 @@
   <div class="main">
     <main>
       <padding>
-        <div class="tokens-toolbar panel-enter-target">
-          <h2 data-i18n="tokens.title">词元</h2>
-          <div class="toolbar-actions">
-            <div class="tokens-search-tools ui-input-group admin-input-group">
-              <input id="tokens-search" class="ui-field ui-input-field admin-input tokens-search-field" type="text" data-i18n-attr="placeholder" data-i18n-placeholder="tokens.search.placeholder" placeholder="搜索..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="search" data-lpignore="true" />
-              <button class="btn btn--secondary ui-input-action admin-input-btn admin-toolbar-action" id="tokens-refresh-btn" data-i18n="tokens.refresh">刷新</button>
+        <div class="admin-workspace" data-admin-workspace data-query-key="tokensView" data-default-view="manage">
+          <div class="tokens-toolbar panel-enter-target">
+            <div class="admin-workspace__heading">
+              <h2 data-i18n="tokens.title">词元</h2>
+              <div class="admin-workspace__tabs" role="tablist" data-i18n-attr="aria-label" data-i18n-aria-label="tokens.workspace.label" aria-label="词元工作区">
+                <button type="button" class="admin-workspace__tab is-active" id="tokens-tab-manage" role="tab" aria-selected="true" aria-controls="tokens-manage-view" data-admin-workspace-tab="manage" data-i18n="tokens.workspace.manage">管理</button>
+                <button type="button" class="admin-workspace__tab" id="tokens-tab-logs" role="tab" aria-selected="false" aria-controls="tokens-log-view" data-admin-workspace-tab="logs" data-i18n="tokens.workspace.logs">日志</button>
+              </div>
+            </div>
+            <div class="toolbar-actions" data-admin-workspace-tools="manage">
+              <div class="tokens-search-tools ui-input-group admin-input-group">
+                <input id="tokens-search" name="tokens-search" class="ui-field ui-input-field admin-input tokens-search-field" type="search" data-i18n-attr="placeholder,aria-label" data-i18n-placeholder="tokens.search.placeholder" data-i18n-aria-label="tokens.search.placeholder" placeholder="搜索…" aria-label="搜索词元" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="search" data-lpignore="true" />
+                <button type="button" class="btn btn--secondary ui-input-action admin-input-btn admin-toolbar-action" id="tokens-refresh-btn" data-i18n="tokens.refresh">刷新</button>
+              </div>
             </div>
           </div>
+          <section class="admin-workspace__view" id="tokens-manage-view" role="tabpanel" aria-labelledby="tokens-tab-manage" data-admin-workspace-view="manage">
+            <div class="tokens-management-layout">
+              <nav id="tokens-summary" class="panel-enter-target" data-i18n-attr="aria-label" data-i18n-aria-label="tokens.summary.label" aria-label="词元类型"></nav>
+              <div id="tokens-content" class="panel-enter-target"></div>
+            </div>
+          </section>
+          <section class="admin-workspace__view" id="tokens-log-view" role="tabpanel" aria-labelledby="tokens-tab-logs" data-admin-workspace-view="logs" hidden></section>
         </div>
-        <div id="tokens-summary" class="panel-enter-target"></div>
-        <div id="tokens-content" class="panel-enter-target"></div>
       </padding>
     </main>
   </div>

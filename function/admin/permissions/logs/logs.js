@@ -1,6 +1,6 @@
   // permissions/logs/logs: 在权限页添加用户变更日志，沿用 tokens 日志样式与行为
   // API 层复用 permissions/api.js 中的 TokensPerm.API
-import { LogUtils, esc, getLocaleFromI18n } from '../../log_utils.js?v=202607261908';
+import { LogUtils, esc, getLocaleFromI18n } from '../../log_utils.js?v=202607270310';
 
   const MAX_LOGS = 200;
   const TYPE_GROUPS = [
@@ -131,9 +131,9 @@ import { LogUtils, esc, getLocaleFromI18n } from '../../log_utils.js?v=202607261
         filters.className = 'tokens-log__filters';
         filters.innerHTML = [
           '<div class="tokens-log__filters-main ui-input-group admin-input-group">',
-            '<input id="perms-log-q" class="ui-field ui-input-field admin-input" type="text" data-i18n-attr="placeholder" data-i18n-placeholder="permissions.log.filter.keyword" placeholder="按申请人/审核人/内容搜索" />',
-            '<input id="perms-log-from" class="ui-field ui-input-field admin-input" type="date" data-i18n-attr="placeholder" data-i18n-placeholder="permissions.log.filter.from" placeholder="起始日期" />',
-            '<input id="perms-log-to" class="ui-field ui-input-field admin-input" type="date" data-i18n-attr="placeholder" data-i18n-placeholder="permissions.log.filter.to" placeholder="结束日期" />',
+            '<input id="perms-log-q" name="perms-log-q" class="ui-field ui-input-field admin-input" type="search" data-i18n-attr="placeholder,aria-label" data-i18n-placeholder="permissions.log.filter.keyword" data-i18n-aria-label="permissions.log.filter.keyword" placeholder="按申请人/审核人/内容搜索…" aria-label="按申请人/审核人/内容搜索" autocomplete="off" />',
+            '<input id="perms-log-from" name="perms-log-from" class="ui-field ui-input-field admin-input" type="date" data-i18n-attr="placeholder,aria-label" data-i18n-placeholder="permissions.log.filter.from" data-i18n-aria-label="permissions.log.filter.from" placeholder="起始日期" aria-label="起始日期" />',
+            '<input id="perms-log-to" name="perms-log-to" class="ui-field ui-input-field admin-input" type="date" data-i18n-attr="placeholder,aria-label" data-i18n-placeholder="permissions.log.filter.to" data-i18n-aria-label="permissions.log.filter.to" placeholder="结束日期" aria-label="结束日期" />',
             '<button id="perms-log-apply" class="btn btn--secondary ui-input-action admin-input-btn admin-toolbar-action" data-i18n="permissions.log.filter.apply">筛选</button>',
             '<button id="perms-log-reset" class="btn btn--secondary ui-input-action admin-input-btn" data-i18n="permissions.log.filter.reset">重置</button>',
           '</div>',
@@ -144,13 +144,15 @@ import { LogUtils, esc, getLocaleFromI18n } from '../../log_utils.js?v=202607261
         window.i18n?.applySafe?.(filters);
   // 根据语言为日期输入设置地区
         setDateInputLang?.(filters);
-        const container = parent.querySelector('padding') || parent; // 放在 panel 内
+        const container = document.getElementById('permissions-log-view');
+        if (!container) return null;
         body = LogUtils.ensureLogPanel({
           panelId: 'perms-log-panel',
           bodyId: 'perms-log',
           titleKey: 'permissions.log.title',
           mount: container,
-          beforeBody: filters
+          beforeBody: filters,
+          showHeader: false
         });
         panel = document.getElementById('perms-log-panel');
         try { syncKnownTypes(Array.from(KNOWN_TYPES.values())); } catch(_){ }

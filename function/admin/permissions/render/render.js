@@ -43,7 +43,6 @@ const w = window;
     } catch { return DEFAULT_SEARCH_KEY; }
   };
   const searchValueFromKey = (key)=> key === DEFAULT_SEARCH_KEY ? '' : key;
-  const staggerFallback = (base, rows, step, extra)=> base + (rows.length > 0 ? (rows.length - 1) * step : 0) + (extra || 0);
   const loadPrefetch = (entry, forceRefresh, fetcher, normalize, save)=>{
     if (!forceRefresh) {
       if (entry.data) return Promise.resolve(entry.data);
@@ -86,12 +85,6 @@ const w = window;
   // 提前启动默认查询的预加载
   try { getUsersData(DEFAULT_SEARCH_KEY, false); } catch {}
   try { getMasterData(false); } catch {}
-
-  // 动效能力缓存
-  const CAN_WAAPI = !!(Element.prototype && Element.prototype.animate);
-  const PREFERS_REDUCED = !!(w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const STAGGER_EXIT = 18; // ms
-  const STAGGER_ENTER = 14; // ms
 
   // 绑定搜索/切换模式控件（仅一次）
   function ensureSearchBindings(){
@@ -156,21 +149,6 @@ const w = window;
   }
   
 
-  // 计算新内容高度（用于高度过渡）
-  function measureNewHeight(container, fragment, fallbackH){
-    try {
-      const probe = document.createElement('div');
-      Object.assign(probe.style, { position:'absolute', left:'-10000px', top:'0', visibility:'hidden', pointerEvents:'none', width:container.clientWidth + 'px' });
-      probe.className = container.className || '';
-      const parent = container.parentNode || document.body;
-      parent.appendChild(probe);
-      probe.appendChild(fragment.cloneNode(true));
-      const h = probe.scrollHeight;
-      parent.removeChild(probe);
-      return h;
-    } catch { return fallbackH; }
-  }
-
   function isVisible(el, fallbackVisible){
     try{
       if (!el) return fallbackVisible !== false;
@@ -181,74 +159,10 @@ const w = window;
     }catch(_){ return fallbackVisible !== false ? true : !!(el && el.offsetParent); }
   }
 
-  // 旧行淡出
-  function animateExitRows(rows){
-    return new Promise(resolve => {
-      if (!rows.length) return resolve();
-      if (CAN_WAAPI && !PREFERS_REDUCED) {
-        const animations = [];
-        rows.forEach((el, idx)=>{
-          try {
-            el.style.willChange = 'opacity, transform';
-            el.style.pointerEvents = 'none';
-            const anim = el.animate([
-              { opacity: 1, transform: 'translateY(0px)' },
-              { opacity: 0, transform: 'translateY(-4px)' }
-            ], { duration: 220, easing: 'cubic-bezier(0.39, 0.575, 0.565, 1)', delay: idx * STAGGER_EXIT, fill: 'forwards' });
-            animations.push(anim.finished.catch(()=>{}).then(()=>{ try { el.style.willChange = ''; } catch{} }));
-          } catch {}
-        });
-        const fallback = staggerFallback(220, rows, STAGGER_EXIT, 80);
-        const timer = new Promise(r => setTimeout(r, fallback));
-        Promise.race([Promise.all(animations), timer]).then(resolve);
-      } else {
-        let pending = rows.length;
-        const done = ()=>{ if (!--pending) resolve(); };
-        rows.forEach((el, idx)=>{
-          try {
-            el.style.transitionDelay = (idx * STAGGER_EXIT) + 'ms';
-            el.classList.add('perm-row-exit');
-            window.CollapsibleAnim.onTransitionEnd(el, ()=>{ try { el.style.transitionDelay=''; } catch{} done(); }, 0, e => e.target === el);
-          } catch { done(); }
-        });
-        const fallback = staggerFallback(220, rows, STAGGER_EXIT, 80);
-        setTimeout(resolve, fallback);
-      }
-    });
-  }
-
-  // 新行淡入
-  function animateEnterRows(rows){
-    if (CAN_WAAPI && !PREFERS_REDUCED) {
-      rows.forEach((el, idx)=>{
-        try {
-          el.style.willChange = 'opacity, transform';
-          const anim = el.animate([
-            { opacity: 0, transform: 'translateY(6px)' },
-            { opacity: 1, transform: 'translateY(0px)' }
-          ], { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', delay: idx * STAGGER_ENTER, fill: 'both' });
-          anim.finished.catch(()=>{}).then(()=>{ try { el.style.willChange=''; } catch{} });
-        } catch {}
-      });
-    } else {
-      rows.forEach((el, idx)=>{ try { el.classList.add('perm-row-enter'); el.style.transitionDelay = (idx * STAGGER_ENTER) + 'ms'; } catch{} });
-      requestAnimationFrame(()=>{
-        rows.forEach(el => { try { el.classList.add('perm-row-enter-active'); } catch{} });
-        const maxDelay = staggerFallback(0, rows, STAGGER_ENTER, 0);
-        const tidy = ()=> rows.forEach(el => { try { el.classList.remove('perm-row-enter'); el.classList.remove('perm-row-enter-active'); el.style.transitionDelay=''; } catch{} });
-        setTimeout(tidy, 260 + maxDelay);
-      });
-    }
-  }
-
-
   // ── 暴露内部 API 供 render_content.js 使用 ──
   ns._RenderUI = {
     ensureSearchBindings,
-    measureNewHeight,
     isVisible,
-    animateExitRows,
-    animateEnterRows,
     t, setI18nAttr, setText, toast,
     getUsersData, getMasterData,
     searchKeyFromInput, DEFAULT_SEARCH_KEY,

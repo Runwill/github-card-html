@@ -64,16 +64,19 @@ export { formatAbsOrRaw, getLocaleFromI18n, parseTimeValue };
     let panel = document.getElementById(opts.panelId);
     if (!panel) {
       panel = elem('div', { id: opts.panelId, className: (opts.panelClass || 'tokens-log') + ' panel-enter-target' });
-      const header = elem('div', { className: 'tokens-log__header' });
-      header.innerHTML = `<div class="tokens-log__title" data-i18n="${esc(opts.titleKey)}"></div><div class="tokens-log__ctrls"><button class="btn btn--secondary btn--sm expand-btn js-log-collapse is-expanded" data-i18n="common.collapse"></button></div>`;
-      window.i18n?.applySafe?.(header);
+      const header = opts.showHeader === false ? null : elem('div', { className: 'tokens-log__header' });
+      if (header) {
+        header.innerHTML = `<div class="tokens-log__title" data-i18n="${esc(opts.titleKey)}"></div><div class="tokens-log__ctrls"><button class="btn btn--secondary btn--sm expand-btn js-log-collapse is-expanded" data-i18n="common.collapse"></button></div>`;
+        window.i18n?.applySafe?.(header);
+      }
 
       const wrap = elem('div', { className: 'tokens-log__wrap collapsible is-open' });
       if (opts.beforeBody) wrap.appendChild(opts.beforeBody);
 
       body = elem('div', { id: opts.bodyId, className: opts.bodyClass || 'tokens-log__body' });
       wrap.appendChild(body);
-      panel.append(header, wrap);
+      if (header) panel.append(header, wrap);
+      else panel.append(wrap);
 
       const mount = typeof opts.mount === 'function' ? opts.mount() : opts.mount;
       if (!mount) return null;

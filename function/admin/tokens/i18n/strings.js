@@ -1,10 +1,15 @@
 const zh = {
         // Tokens panel
         'tokens.title': '词元',
-        'tokens.search.placeholder': '搜索...',
+        'tokens.search.placeholder': '搜索…',
         'tokens.refresh': '刷新',
         'tokens.mode.compact': '缩略',
         'tokens.mode.detail': '详细',
+        'tokens.workspace.label': '词元工作区',
+        'tokens.workspace.manage': '管理',
+        'tokens.workspace.logs': '日志',
+        'tokens.summary.label': '词元类型',
+        'tokens.summary.all': '全部',
         // Tokens KV and common action texts
         // Tokens modal texts
         'tokens.create.title': '新增对象',
@@ -93,7 +98,7 @@ const zh = {
         'tokens.toolbar.detail': '查看词元详情',
         'tokens.toolbar.editDoc': '编辑对象',
         'tokens.toolbar.deleteDoc': '删除对象',
-        // Tokens summary tiles
+        // Tokens type navigation
         'tokens.summary.termFixed': '静态术语',
         'tokens.summary.termDynamic': '动态术语',
         'tokens.summary.card': '牌',
@@ -114,10 +119,15 @@ const zh = {
 const en = {
         // Tokens panel
         'tokens.title': 'Tokens',
-        'tokens.search.placeholder': 'Search...',
+        'tokens.search.placeholder': 'Search…',
         'tokens.refresh': 'Refresh',
         'tokens.mode.compact': 'Compact',
         'tokens.mode.detail': 'Detailed',
+        'tokens.workspace.label': 'Token workspace',
+        'tokens.workspace.manage': 'Manage',
+        'tokens.workspace.logs': 'History',
+        'tokens.summary.label': 'Token types',
+        'tokens.summary.all': 'All',
         // Tokens KV and common action texts
         // Tokens modal texts
         'tokens.create.title': 'Create object',
@@ -206,7 +216,7 @@ const en = {
         'tokens.toolbar.detail': 'Open token details',
         'tokens.toolbar.editDoc': 'Edit object',
         'tokens.toolbar.deleteDoc': 'Delete object',
-        // Tokens summary tiles
+        // Tokens type navigation
         'tokens.summary.termFixed': 'Fixed terms',
         'tokens.summary.termDynamic': 'Dynamic terms',
         'tokens.summary.card': 'Cards',

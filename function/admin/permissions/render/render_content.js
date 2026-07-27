@@ -1,13 +1,13 @@
 const w = window;
   // permissions/render/render_content — 内容渲染: 用户权限块 + 主渲染入口
-  // 动效与绑定在 render.js 中，通过 TokensPerm._RenderUI 共享
+  // 搜索绑定与数据缓存由 render.js 提供，通过 TokensPerm._RenderUI 共享
 import { formatAbsOrRaw } from '../../time_fmt.js?v=202607261908';
 
   const ns = w.TokensPerm;
   const S = ns.state;
   const API = ns.API || {};
   const { makeEl, tag, spinnerBtn, toggleSection } = ns.UI || {};
-  const { t, setI18nAttr, setText, toast, ensureSearchBindings, measureNewHeight, isVisible, animateExitRows, animateEnterRows, getUsersData, getMasterData, searchKeyFromInput } = ns._RenderUI;
+  const { t, setI18nAttr, setText, toast, ensureSearchBindings, getUsersData, getMasterData, searchKeyFromInput } = ns._RenderUI;
 
   // 单个用户块（行 + 三个编辑器）
   function createUserBlocks(u, allPerms){
@@ -15,6 +15,20 @@ import { formatAbsOrRaw } from '../../time_fmt.js?v=202607261908';
     const userId = u._id || u.id;
     const current = Array.isArray(u.permissions) ? [...u.permissions] : [];
     const refreshLogs = ()=>{ if (ns.refreshLogs) ns.refreshLogs(); };
+    const updateDirectorySummary = roleCode => {
+      const item = Array.from(document.querySelectorAll('#perm-list .perm-directory__item'))
+        .find(node => node.getAttribute('data-user-id') === String(userId || ''));
+      if (!item) return;
+      const count = item.querySelector('.perm-directory__count');
+      if (count) {
+        count.setAttribute('data-i18n-params', JSON.stringify({ count: current.length }));
+        count.textContent = (t('permissions.user.permissionCount', '{count} 项权限') || '').replace('{count}', String(current.length));
+      }
+      if (roleCode) {
+        const role = item.querySelector('.perm-directory__role');
+        if (role) setI18nAttr(role, `role.${roleCode}`, roleCode);
+      }
+    };
 
     // 行
     const row = makeEl('div', 'approval-row');
@@ -250,6 +264,7 @@ import { formatAbsOrRaw } from '../../time_fmt.js?v=202607261908';
         for (const p of toGrant) { await API.grant(userId, p); if (!curSet.has(p)) { curSet.add(p); current.push(p); } }
         for (const p of toRevoke) { await API.revoke(userId, p); if (curSet.has(p)) { curSet.delete(p); const idx = current.indexOf(p); if (idx>-1) current.splice(idx,1); } }
         renderPermissionTags();
+        updateDirectorySummary();
         refreshLogs();
       }, true);
     });
@@ -285,10 +300,99 @@ import { formatAbsOrRaw } from '../../time_fmt.js?v=202607261908';
         await API.setRole(userId, newRole); toast('status.updated');
         refreshLogs();
         try { roleValue.textContent = select.options[select.selectedIndex]?.textContent || newRole; } catch { roleValue.textContent = newRole; }
+        updateDirectorySummary(newRole);
       }, true);
     });
 
   return block;
+  }
+
+  function userIdOf(user){ return String((user && (user._id || user.id)) || ''); }
+
+  function syncSelectedUserUrl(userId){
+    try{
+      const url = new URL(window.location.href);
+      if(userId) url.searchParams.set('permissionUser', userId);
+      else url.searchParams.delete('permissionUser');
+      window.history.replaceState(window.history.state, '', url);
+    }catch(_){ }
+  }
+
+  function createDirectoryItem(user, selected, onSelect){
+    const userId = userIdOf(user);
+    const item = makeEl('button', 'perm-directory__item' + (selected ? ' is-active' : ''));
+    item.type = 'button';
+    item.setAttribute('data-user-id', userId);
+    item.setAttribute('aria-pressed', selected ? 'true' : 'false');
+
+    const name = makeEl('span', 'perm-directory__name', user.username || userId || '-');
+    const meta = makeEl('span', 'perm-directory__meta');
+    const role = makeEl('span', 'perm-directory__role');
+    const roleCode = String(user.role || '');
+    if(roleCode) setI18nAttr(role, `role.${roleCode}`, roleCode);
+    else role.textContent = '-';
+    const count = makeEl('span', 'perm-directory__count');
+    const permissionCount = Array.isArray(user.permissions) ? user.permissions.length : 0;
+    count.setAttribute('data-i18n', 'permissions.user.permissionCount');
+    count.setAttribute('data-i18n-params', JSON.stringify({ count: permissionCount }));
+    count.textContent = (t('permissions.user.permissionCount', '{count} 项权限') || '').replace('{count}', String(permissionCount));
+    meta.append(role, count);
+    item.append(name, meta);
+    item.addEventListener('click', () => onSelect(user));
+    return item;
+  }
+
+  function renderPermissionsWorkspace(box, users, allPerms){
+    if(!users.length){
+      S.selectedUserId = '';
+      syncSelectedUserUrl('');
+      const empty = makeEl('p', 'empty-hint');
+      setI18nAttr(empty, 'common.empty', t('common.empty', '暂无数据'));
+      box.replaceChildren(empty);
+      return;
+    }
+
+    if(!S.__selectedUserUrlReady){
+      S.__selectedUserUrlReady = true;
+      try { S.selectedUserId = new URL(window.location.href).searchParams.get('permissionUser') || ''; } catch(_){ }
+    }
+    if(!users.some(user => userIdOf(user) === S.selectedUserId)) S.selectedUserId = userIdOf(users[0]);
+
+    const workspace = makeEl('div', 'perm-master-detail');
+    const directory = makeEl('nav', 'perm-directory');
+    directory.setAttribute('data-i18n-attr', 'aria-label');
+    directory.setAttribute('data-i18n-aria-label', 'permissions.title');
+    directory.setAttribute('aria-label', t('permissions.title', '权限'));
+    const detail = makeEl('section', 'perm-detail');
+    detail.setAttribute('aria-live', 'polite');
+
+    const renderDetail = (user, animate) => {
+      S.selectedUserId = userIdOf(user);
+      syncSelectedUserUrl(S.selectedUserId);
+      directory.querySelectorAll('.perm-directory__item').forEach(item => {
+        const active = item.getAttribute('data-user-id') === S.selectedUserId;
+        item.classList.toggle('is-active', active);
+        item.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      detail.replaceChildren(createUserBlocks(user, allPerms));
+      w.i18n?.applySafe?.(detail);
+      if(animate && !w.matchMedia?.('(prefers-reduced-motion: reduce)').matches && detail.animate){
+        detail.animate([
+          { opacity: 0.45, transform: 'translateX(0.35em)' },
+          { opacity: 1, transform: 'translateX(0)' }
+        ], { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+      }
+    };
+
+    users.forEach(user => directory.append(createDirectoryItem(
+      user,
+      userIdOf(user) === S.selectedUserId,
+      selected => renderDetail(selected, true)
+    )));
+    workspace.append(directory, detail);
+    box.replaceChildren(workspace);
+    renderDetail(users.find(user => userIdOf(user) === S.selectedUserId) || users[0], false);
+    w.i18n?.applySafe?.(box);
   }
 
   // 主渲染入口
@@ -319,49 +423,5 @@ import { formatAbsOrRaw } from '../../time_fmt.js?v=202607261908';
     users.forEach(u => (Array.isArray(u.permissions) ? u.permissions : []).forEach(p => { if (p) allPermsSet.add(String(p)); }));
     const allPerms = Array.from(allPermsSet).sort();
 
-    // 构建新内容
-    const frag = document.createDocumentFragment();
-    if (!users.length){
-      const p = makeEl('p', 'empty-hint'); setI18nAttr(p, 'common.empty', t('common.empty','暂无数据'));
-      frag.appendChild(p);
-    } else {
-      users.forEach(u => frag.appendChild(createUserBlocks(u, allPerms)));
-    }
-
-    // 若面板当前不可见（如首次后台预渲染）或无旧内容，跳过进出场动画以提升首屏响应
-    const panelEl = document.getElementById('panel_permissions');
-    const noOldContent = !box.hasChildNodes();
-    const skipAnim = !isVisible(panelEl, true) || noOldContent;
-    if (skipAnim){
-      box.replaceChildren(frag);
-      w.i18n?.applySafe?.(box);
-      return;
-    }
-
-    // 过渡：旧行淡出 + 容器高度过渡
-    const oldH = box.offsetHeight;
-    if (thisSeq !== S.renderSeq) return;
-    const measuredNewH = measureNewHeight(box, frag, oldH);
-    const oldRows = Array.from(box.children || []).filter(el => el?.classList?.contains('approval-row'));
-
-    try {
-      box.style.height = oldH + 'px';
-      box.style.transition = 'height 300ms cubic-bezier(0.22, 1, 0.36, 1)';
-      box.style.overflow = 'hidden';
-      // 强制回流
-      void box.offsetHeight;
-      if (measuredNewH !== oldH) box.style.height = measuredNewH + 'px';
-    } catch {}
-
-    await animateExitRows(oldRows);
-    if (thisSeq !== S.renderSeq) return;
-
-    // 替换内容并淡入新行
-    box.replaceChildren(frag);
-    w.i18n?.applySafe?.(box);
-    const newRows = Array.from(box.children || []).filter(el => el?.classList?.contains('approval-row'));
-    animateEnterRows(newRows);
-
-    // 清理容器内联样式
-    try { box.style.transition=''; box.style.height=''; box.style.overflow=''; } catch {}
+    renderPermissionsWorkspace(box, users, allPerms);
   };

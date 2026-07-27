@@ -1,12 +1,16 @@
 const zh = {
         // Permissions panel
         'permissions.title': '权限',
-        'permissions.search.placeholder': '按用户名/ID搜索',
+        'permissions.search.placeholder': '按用户名/ID搜索…',
         // 权限页：分离“角色”标签，便于点击角色值进行编辑
         'permissions.user.roleLabel': '角色：',
         'permissions.search': '搜索',
         'permissions.mode.partial': '部分',
         'permissions.mode.all': '全部',
+        'permissions.workspace.label': '权限工作区',
+        'permissions.workspace.manage': '管理',
+        'permissions.workspace.logs': '日志',
+        'permissions.user.permissionCount': '{count} 项权限',
         'permissions.fetchUsersFailedPrefix': '获取用户失败：',
         'permissions.user.role': '角色: {role}',
         'permissions.edit': '编辑权限',
@@ -63,7 +67,7 @@ const zh = {
         'permissions.msg.replaced': '目标：{username}，已替换权限集',
 
         // Permissions log filters
-        'permissions.log.filter.keyword': '按申请人/审核人/内容搜索',
+        'permissions.log.filter.keyword': '按申请人/审核人/内容搜索…',
         'permissions.log.filter.typeLabel': '类型',
         'permissions.log.filter.outcomeLabel': '结果',
         'permissions.log.filter.scopeLabel': '范围',
@@ -92,12 +96,16 @@ const zh = {
 const en = {
         // Permissions panel
         'permissions.title': 'Permissions',
-        'permissions.search.placeholder': 'Search by username/ID',
+        'permissions.search.placeholder': 'Search by username/ID…',
         // Permissions: split role label for clickable value editing
         'permissions.user.roleLabel': 'Role:',
         'permissions.search': 'Search',
         'permissions.mode.partial': 'Partial',
         'permissions.mode.all': 'All',
+        'permissions.workspace.label': 'Permission workspace',
+        'permissions.workspace.manage': 'Manage',
+        'permissions.workspace.logs': 'History',
+        'permissions.user.permissionCount': '{count} permissions',
         'permissions.fetchUsersFailedPrefix': 'Fetch users failed:',
         'permissions.user.role': 'Role: {role}',
         'permissions.edit': 'Edit permissions',
@@ -154,7 +162,7 @@ const en = {
         'permissions.msg.replaced': 'Target: {username}, Permissions set replaced',
 
         // Permissions log filters
-        'permissions.log.filter.keyword': 'Search by applicant/reviewer/content',
+        'permissions.log.filter.keyword': 'Search by applicant/reviewer/content…',
         'permissions.log.filter.typeLabel': 'Type',
         'permissions.log.filter.outcomeLabel': 'Result',
         'permissions.log.filter.scopeLabel': 'Scope',

@@ -1,10 +1,28 @@
 // tokens/ui/render
-// 渲染统计瓦片、各集合区块与卡片；绑定操作；对接搜索/收起/展开状态
+// 渲染类型导航、各集合区块与卡片；绑定操作；对接搜索/收起/展开状态
   const T = window.tokensAdmin;
   const { state } = T;
   const { esc, getAccent } = T;
   const { apiJson, COLLECTIONS, COLLECTION_TYPES, getAuth } = T;
   const { filterByQuery, HIDE_KEYS } = T;
+
+  function syncActiveTypeFromUrl(){
+    if(state.__activeTypeUrlInitialized) return;
+    state.__activeTypeUrlInitialized = true;
+    try{
+      const requested = new URL(window.location.href).searchParams.get('tokenType');
+      state.activeType = requested && COLLECTIONS[requested] ? requested : null;
+    }catch(_){ }
+  }
+
+  function syncActiveTypeUrl(){
+    try{
+      const url = new URL(window.location.href);
+      if(state.activeType) url.searchParams.set('tokenType', state.activeType);
+      else url.searchParams.delete('tokenType');
+      window.history.replaceState(window.history.state, '', url);
+    }catch(_){ }
+  }
 
   // 以键值对树形形式渲染对象；支持缩略模式
   function renderKV(obj, accent=null, basePath='', hiddenRootKeys=null){
@@ -143,6 +161,7 @@
     const summaryEl=document.getElementById('tokens-summary');
     const contentEl=document.getElementById('tokens-content');
   if(!summaryEl||!contentEl) return;
+  syncActiveTypeFromUrl();
   if(!summaryEl.__initialized||forceReload){ summaryEl.innerHTML='<div class="tokens-status tokens-status--loading" data-i18n="tokens.status.loading"></div>'; window.i18n?.applySafe?.(summaryEl); }
     contentEl.innerHTML='';
     const { canEdit }=getAuth();
@@ -176,18 +195,23 @@
     character: characters,
     skill: skills
   };
-  const tiles = COLLECTION_TYPES.map(type => ({
+  const collectionTiles = COLLECTION_TYPES.map(type => ({
     type,
     i18nKey: COLLECTIONS[type].summaryKey,
     value: Array.isArray(dataByType[type]) ? dataByType[type].length : 0
   }));
+  const tiles = [{
+    type: 'all',
+    i18nKey: 'tokens.summary.all',
+    value: collectionTiles.reduce((sum, tile) => sum + tile.value, 0)
+  }, ...collectionTiles];
+  const isTileActive = type => type === 'all' ? !state.activeType : state.activeType === type;
   if (!summaryEl.__initialized || forceReload) {
     summaryEl.innerHTML = tiles.map(tile => {
-      const active = state.activeType === tile.type ? ' is-active' : '';
-      const dim = state.activeType && state.activeType !== tile.type ? ' is-dim' : '';
-      return `<div class="type-tile${active}${dim}" data-type="${tile.type}" tabindex="0" role="tab" aria-selected="${state.activeType === tile.type}"><div class="type-tile__label" data-i18n="${tile.i18nKey}"></div><div class="type-tile__value">${tile.value}</div></div>`;
+      const active = isTileActive(tile.type) ? ' is-active' : '';
+      const dim = state.activeType && !isTileActive(tile.type) ? ' is-dim' : '';
+      return `<button type="button" class="type-tile${active}${dim}" data-type="${tile.type}" aria-pressed="${isTileActive(tile.type)}"><span class="type-tile__label" data-i18n="${tile.i18nKey}"></span><span class="type-tile__value">${tile.value}</span></button>`;
     }).join('');
-    summaryEl.setAttribute('role', 'tablist');
     window.i18n?.applySafe?.(summaryEl);
     summaryEl.__initialized = true;
   } else {
@@ -196,10 +220,10 @@
       const type = node.getAttribute('data-type');
       const conf = tileMap.get(type);
       if (!conf) return;
-      const active = state.activeType === type;
+      const active = isTileActive(type);
       node.classList.toggle('is-active', active);
       node.classList.toggle('is-dim', Boolean(state.activeType && !active));
-      node.setAttribute('aria-selected', active ? 'true' : 'false');
+      node.setAttribute('aria-pressed', active ? 'true' : 'false');
       const value = node.querySelector('.type-tile__value');
       if (value) value.textContent = String(conf.value);
     });
@@ -241,7 +265,18 @@
       }
   // 搜索区初始化（刷新按钮和“详细/缩略”开关）
   window.tokensAdmin.setupSearch && window.tokensAdmin.setupSearch();
-  if(!summaryEl.__bindTypeFilter){ summaryEl.__bindTypeFilter=true; const handler=(ev)=>{ const t= ev.target && ev.target.closest? ev.target.closest('.type-tile'): null; if(!t) return; const tp=t.getAttribute('data-type'); if(!tp) return; state.activeType = state.activeType===tp ? null : tp; renderTokensDashboard(false); }; summaryEl.addEventListener('click', handler); summaryEl.addEventListener('keydown', (e)=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); handler(e); } }); }
+  if(!summaryEl.__bindTypeFilter){
+    summaryEl.__bindTypeFilter=true;
+    summaryEl.addEventListener('click', ev=>{
+      const tile=ev.target && ev.target.closest ? ev.target.closest('.type-tile') : null;
+      if(!tile) return;
+      const type=tile.getAttribute('data-type');
+      if(!type) return;
+      state.activeType = type === 'all' || state.activeType === type ? null : type;
+      syncActiveTypeUrl();
+      renderTokensDashboard(false);
+    });
+  }
   // 行内删除、整卡删除（仅管理员）
   if(canEdit){
         window.tokensAdmin.bindInlineDelete?.(contentEl);

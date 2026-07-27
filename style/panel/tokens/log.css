@@ -32,6 +32,19 @@
   background: var(--log-bg);
 }
 
+/* 日志作为一级工作区时，复用页面滚动，不再嵌套在正文底部的折叠卡片中。 */
+.admin-workspace__view[data-admin-workspace-view="logs"] > .tokens-log {
+  margin-top: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+}
+
+.admin-workspace__view[data-admin-workspace-view="logs"] .tokens-log__body {
+  max-height: none;
+  overflow: visible;
+}
+
 .tokens-log__header {
   display: flex;
   align-items: center;

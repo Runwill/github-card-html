@@ -14,7 +14,7 @@
  *     → .perm-editor     → 继承 18px → editor.css
  *
  * 合并自：
- *   · permissions.css  行过渡动画 / fmt-param / #perm-list
+ *   · permissions.css  fmt-param / #perm-list
  *   · theme.css        perm-tags / perm-tag / btn.is-loading
  * ─────────────────────────────────────────────────────── */
 
@@ -86,36 +86,6 @@
   border-color: color-mix(in srgb, var(--primary-2) 35%, var(--border));
 }
 
-/* ── 行进出场过渡 ──────────────────────────────────────── */
-#panel_permissions .approval-row.perm-row-exit {
-  opacity: 0;
-  transform: translateY(-0.167em);   /* 3/18 */
-  transition: opacity var(--dur-normal) var(--ease-smooth),
-              transform var(--dur-normal) var(--ease-smooth);
-  pointer-events: none;
-}
-#panel_permissions .approval-row.perm-row-enter {
-  opacity: 0;
-  transform: translateY(0.222em);    /* 4/18 */
-}
-#panel_permissions .approval-row.perm-row-enter.perm-row-enter-active {
-  opacity: 1;
-  transform: none;
-  transition: opacity var(--dur-normal) var(--ease-smooth),
-              transform var(--dur-normal) var(--ease-smooth);
-}
-
-/* 减少动态效果 */
-@media (prefers-reduced-motion: reduce) {
-  #panel_permissions .approval-row,
-  #panel_permissions .approval-row.perm-row-exit,
-  #panel_permissions .approval-row.perm-row-enter.perm-row-enter-active {
-    transition: none;
-    transform: none;
-    opacity: 1;
-  }
-}
-
 /* ── 日志参数高亮 ──────────────────────────────────────── */
 #panel_permissions #perms-log .fmt-param {
   color: #1E3A8A;
@@ -133,15 +103,130 @@
 /* ── 容器外边距 ────────────────────────────────────────── */
 #panel_permissions .permissions-workspace {
   display: block;
-  width: min(100%, 78rem);
+  width: 100%;
   margin-inline: auto;
 }
 
 #perm-list {
-  margin-top: 0.778em;
-  border-top: 1px solid var(--border);
+  margin-top: 0;
 }
 #perm-message { margin-top: 0.556em; /* 10/18 */ }
+
+/* 用户目录与当前用户详情是主从关系，不再为每个用户纵向展开一套编辑器。
+ * 尺寸链：面板 --tp-fs-2xl → em 列宽/内距；目录上限由 --admin-directory-max-h 跟随视觉高度。
+ */
+#panel_permissions .perm-master-detail {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(12em, 18em) minmax(0, 1fr);
+  align-items: start;
+  border-top: 1px solid var(--border);
+}
+
+#panel_permissions .perm-directory {
+  min-width: 0;
+  max-height: var(--admin-directory-max-h, 72vh);
+  overflow: auto;
+  border-right: 1px solid var(--border);
+  scrollbar-width: thin;
+  scrollbar-color: var(--text-subtle) transparent;
+}
+
+#panel_permissions .perm-directory::-webkit-scrollbar { width: 0.333em; height: 0.333em; }
+#panel_permissions .perm-directory::-webkit-scrollbar-track { background: transparent; }
+#panel_permissions .perm-directory::-webkit-scrollbar-thumb { background: var(--text-subtle); border-radius: var(--radius-pill); }
+
+#panel_permissions .perm-directory__item {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.333em;
+  padding: 0.722em 0.778em;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-none);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  content-visibility: auto;
+  contain-intrinsic-size: 0 3.5em;
+  transition: background-color var(--dur-fast) var(--ease-default),
+              color var(--dur-fast) var(--ease-default);
+}
+
+#panel_permissions .perm-directory__item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: var(--primary-2);
+  opacity: 0;
+  transform: scaleY(0.45);
+  transform-origin: center;
+  transition: opacity var(--dur-fast) var(--ease-default),
+              transform var(--dur-normal) var(--ease-standard);
+}
+
+#panel_permissions .perm-directory__item:hover,
+#panel_permissions .perm-directory__item:focus-visible {
+  background: color-mix(in srgb, var(--primary-2) 6%, transparent);
+}
+
+#panel_permissions .perm-directory__item:focus-visible {
+  outline: 1px solid color-mix(in srgb, var(--primary-2) 68%, var(--border));
+  outline-offset: -2px;
+}
+
+#panel_permissions .perm-directory__item.is-active {
+  background: color-mix(in srgb, var(--primary-2) 10%, var(--surface));
+}
+
+#panel_permissions .perm-directory__item.is-active::before {
+  opacity: 1;
+  transform: scaleY(1);
+}
+
+#panel_permissions .perm-directory__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+#panel_permissions .perm-directory__meta {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.667em;
+  color: var(--text-subtle);
+  font-size: var(--tp-fs-sm, 12px);
+}
+
+#panel_permissions .perm-directory__role,
+#panel_permissions .perm-directory__count {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#panel_permissions .perm-detail {
+  min-width: 0;
+  padding-left: 0.778em;
+}
+
+#panel_permissions .perm-detail > .approval-row {
+  border-bottom: 1px solid var(--border);
+}
 
 /* ── 加载态按钮 ────────────────────────────────────────── */
 #panel_permissions .btn.is-loading {
@@ -149,22 +234,38 @@
   pointer-events: none;
 }
 
-/* 窄而高的视口才纵向堆叠；短横屏优先保留首屏信息密度。 */
-@media (orientation: portrait), (min-height: 36rem) {
-  @container (max-width: 47.5rem) {
-    html:not(.force-landscape) #panel_permissions .approval-row {
-      align-items: flex-start;
-      flex-direction: column;
-    }
+@container (max-width: 47.5rem) {
+  #panel_permissions .perm-master-detail { grid-template-columns: minmax(0, 1fr); }
 
-    html:not(.force-landscape) #panel_permissions .approval-left {
-      width: 100%;
-      grid-template-columns: 1fr;
-      gap: 0.444em;
-    }
+  #panel_permissions .perm-directory {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(10em, 1fr);
+    max-height: none;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
 
-    html:not(.force-landscape) #panel_permissions .approval-right {
-      align-self: flex-end;
-    }
+  #panel_permissions .perm-directory__item {
+    border-right: 1px solid var(--border);
+    border-bottom: 0;
+  }
+
+  #panel_permissions .perm-detail { padding-left: 0; }
+
+  #panel_permissions .approval-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  #panel_permissions .approval-left {
+    width: 100%;
+    grid-template-columns: 1fr;
+    gap: 0.444em;
+  }
+
+  #panel_permissions .approval-right {
+    align-self: flex-end;
   }
 }

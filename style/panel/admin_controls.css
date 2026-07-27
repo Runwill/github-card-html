@@ -37,6 +37,102 @@
 
 .admin-panel .admin-toolbar-action { white-space: nowrap; flex: 0 0 auto; }
 
+/* 管理 / 日志共享工作区：一级任务互斥，工具随当前任务切换。
+ * 尺寸链：toolbar --tp-fs-2xl → tab --tp-fs-base → em 内距与间距；高度由内容撑开。
+ */
+.admin-panel .admin-workspace__heading {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 1em;
+}
+
+.admin-panel .admin-workspace__tabs {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 0.167em;
+}
+
+.admin-panel .admin-workspace__tab {
+  position: relative;
+  min-height: 2.25em;
+  padding: 0.35em 0.75em;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--tp-fs-base, 13px);
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-default),
+              background-color var(--dur-fast) var(--ease-default);
+}
+
+.admin-panel .admin-workspace__tab::after {
+  content: '';
+  position: absolute;
+  right: 0.75em;
+  bottom: 0;
+  left: 0.75em;
+  height: 2px;
+  background: var(--primary-2);
+  opacity: 0;
+  transform: scaleX(0.45);
+  transform-origin: center;
+  transition: opacity var(--dur-fast) var(--ease-default),
+              transform var(--dur-normal) var(--ease-standard);
+}
+
+.admin-panel .admin-workspace__tab:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--primary-2) 6%, transparent);
+}
+
+.admin-panel .admin-workspace__tab:focus-visible {
+  outline: 1px solid color-mix(in srgb, var(--primary-2) 68%, var(--border));
+  outline-offset: 2px;
+}
+
+.admin-panel .admin-workspace__tab.is-active {
+  color: var(--primary-2);
+}
+
+.admin-panel .admin-workspace__tab.is-active::after {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.admin-panel .admin-workspace__view:not([hidden]) {
+  animation: admin-workspace-enter var(--dur-normal) var(--ease-decel) both;
+}
+
+.admin-panel [data-admin-workspace-tools][hidden],
+.admin-panel .admin-workspace__view[hidden] {
+  display: none;
+}
+
+@keyframes admin-workspace-enter {
+  from { opacity: 0; transform: translateY(0.25em); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-panel .admin-workspace__view:not([hidden]) { animation: none; }
+}
+
+@container (max-width: 47.5rem) {
+  .admin-panel .tokens-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .admin-panel .toolbar-actions,
+  .admin-panel .admin-input-group {
+    width: 100%;
+    max-width: none;
+  }
+}
+
 /* 连续分段选择轨（多行筛选、单选标签等） */
 .admin-panel .admin-segmented {
   --admin-segmented-border-width: 1px;

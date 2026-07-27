@@ -2,18 +2,29 @@
   <div class="main">
     <main>
       <padding class="permissions-workspace">
-        <div class="tokens-toolbar panel-enter-target">
-          <h2 data-i18n="permissions.title">权限</h2>
-          <div class="toolbar-actions">
-            <div class="ui-input-group admin-input-group">
-                <input id="perm-search-input" name="perm-search" class="ui-field ui-input-field admin-input" type="text" data-i18n-attr="placeholder" data-i18n-placeholder="permissions.search.placeholder" placeholder="按用户名/ID搜索" autocomplete="section-perm-search search" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="search" data-lpignore="true" data-1p-ignore="true" />
-                  <button class="btn btn--secondary ui-input-action admin-input-btn admin-toolbar-action" id="perm-search-btn" data-i18n="permissions.search">搜索</button>
-                  <button class="btn btn--secondary ui-input-action admin-input-btn admin-toolbar-action mode-toggle" id="perm-mode-toggle" data-i18n="permissions.mode.partial">部分</button>
+        <div class="admin-workspace" data-admin-workspace data-query-key="permissionsView" data-default-view="manage">
+          <div class="tokens-toolbar panel-enter-target">
+            <div class="admin-workspace__heading">
+              <h2 data-i18n="permissions.title">权限</h2>
+              <div class="admin-workspace__tabs" role="tablist" data-i18n-attr="aria-label" data-i18n-aria-label="permissions.workspace.label" aria-label="权限工作区">
+                <button type="button" class="admin-workspace__tab is-active" id="permissions-tab-manage" role="tab" aria-selected="true" aria-controls="permissions-manage-view" data-admin-workspace-tab="manage" data-i18n="permissions.workspace.manage">管理</button>
+                <button type="button" class="admin-workspace__tab" id="permissions-tab-logs" role="tab" aria-selected="false" aria-controls="permissions-log-view" data-admin-workspace-tab="logs" data-i18n="permissions.workspace.logs">日志</button>
+              </div>
+            </div>
+            <div class="toolbar-actions" data-admin-workspace-tools="manage">
+              <div class="ui-input-group admin-input-group">
+                  <input id="perm-search-input" name="perm-search" class="ui-field ui-input-field admin-input" type="search" data-i18n-attr="placeholder,aria-label" data-i18n-placeholder="permissions.search.placeholder" data-i18n-aria-label="permissions.search.placeholder" placeholder="按用户名/ID搜索…" aria-label="搜索用户" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="search" data-lpignore="true" data-1p-ignore="true" />
+                  <button type="button" class="btn btn--secondary ui-input-action admin-input-btn admin-toolbar-action" id="perm-search-btn" data-i18n="permissions.search">搜索</button>
+                  <button type="button" class="btn btn--secondary ui-input-action admin-input-btn admin-toolbar-action mode-toggle" id="perm-mode-toggle" data-i18n="permissions.mode.partial">部分</button>
+              </div>
             </div>
           </div>
+          <section class="admin-workspace__view" id="permissions-manage-view" role="tabpanel" aria-labelledby="permissions-tab-manage" data-admin-workspace-view="manage">
+            <div id="perm-list" class="panel-enter-target"></div>
+            <div id="perm-message" class="modal-message" aria-live="polite"></div>
+          </section>
+          <section class="admin-workspace__view" id="permissions-log-view" role="tabpanel" aria-labelledby="permissions-tab-logs" data-admin-workspace-view="logs" hidden></section>
         </div>
-        <div id="perm-list" class="panel-enter-target"></div>
-        <div id="perm-message" class="modal-message"></div>
       </padding>
     </main>
   </div>

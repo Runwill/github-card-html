@@ -655,6 +655,7 @@ html[data-theme="elegant"]    → 典雅（theme_elegant.css 覆盖）
 |---|---|---|
 | `approvals.js` | 审核模块：注册审核 + 头像审核（admin/moderator） | `window.fetchPendingUsers()`, `window.fetchPendingAvatars()` |
 | `collapsible_anim.js` | 通用折叠/展开动画工具 | `window.CollapsibleAnim`（`openCollapsible`, `closeCollapsible`） |
+| `workspace_tabs.js` | 管理面板“管理/日志”互斥工作区与 URL 状态 | 页面级共享控制器 |
 | `time_fmt.js` | 时间格式化：绝对/相对、locale 推断 | `window.TimeFmt`（`parseTimeValue`, `formatRel`, `formatAbsForLang`） |
 | `log_utils.js` | 日志面板共享工具：复制、删除、悬浮时间切换 | `window.LogUtils` |
 
@@ -685,7 +686,7 @@ html[data-theme="elegant"]    → 典雅（theme_elegant.css 覆盖）
 | `ui.js` | UI 工具：Toast、标签、按钮、DOM 工厂 | `window.TokensPerm.UI` |
 | `constants.js` | 常量配置（如标签展示上限） | `window.TokensPerm.constants` |
 | `api.js` | 权限 API 封装（GET/POST/DELETE） | `window.TokensPerm.API` |
-| `render/render.js` | 权限列表渲染主逻辑（搜索、预取缓存、进出场动画） | `window.TokensPerm._RenderUI`、`window.TokensPerm.renderPermissionsPanel` |
+| `render/render.js` | 权限列表渲染主逻辑（搜索、预取缓存、目录与详情状态） | `window.TokensPerm._RenderUI`、`window.TokensPerm.renderPermissionsPanel` |
 | `render/render_content.js` | 单个用户权限块渲染（行 + 编辑器） | 通过 `TokensPerm._RenderUI` 共享 |
 | `init.js` | 入口：暴露全局函数、管理员预渲染 | `window.renderPermissionsPanel()` |
 | `logs/logs.js` | 权限变更日志 UI（类型过滤、格式预览） | `window.TokensPerm._LogsUI` |
@@ -1393,10 +1394,10 @@ app_bootstrap.js
 | 点击值 | 点击词元的属性值可行内编辑；颜色字段会出现取色器 |
 | 身份行 / 详情图标 | 身份名称只显示一次且可直接编辑；点击右侧详情图标打开词元详情，详情页按关联内容、改动记录、同内容词元切换查看 |
 | 跳转按钮 | 点击跳转按钮可跳转到对应面板的术语/牌/武将/技能位置 |
-| 日志面板 | 展开底部日志面板查看词元变更历史 |
+| 日志 | 从管理切换到独立日志工作区查看词元变更历史 |
 | 日志操作 | 复制、删除或清空词元日志记录 |
 
-**实现**: `function/admin/tokens/`（完整子模块：state/api/data/diff/schema/ui/actions）。`#tokens-summary` 是带单一圆角外框的集合导航 owner，不是彩色统计看板；内部分类用直线分隔。`#tokens-content` 只渲染 `state.activeType` 对应的工作区；每条记录的首个身份字段提升为唯一可编辑身份行，其余属性不再重复该字段，数据 schema 与 API 不随界面变化。
+**实现**: `function/admin/tokens/`（完整子模块：state/api/data/diff/schema/ui/actions）。管理与日志由共享工作区切换 owner 互斥显示；`#tokens-summary` 是带单一圆角外框的集合导航 owner，不是彩色统计看板，宽屏位于内容左侧，窄屏降级为顶部横向选择轨，内部分类用直线分隔。`#tokens-content` 只渲染 `state.activeType` 对应的工作区；每条记录的首个身份字段提升为唯一可编辑身份行，其余属性不再重复该字段，数据 schema 与 API 不随界面变化。
 
 #### 权限面板 (`panel_permissions`，仅 admin)
 
@@ -1404,11 +1405,12 @@ app_bootstrap.js
 |---|---|
 | 搜索框 | 搜索框按用户名或 ID 过滤用户列表 |
 | 部分/完全 | 切换部分/完全模式，控制权限编辑界面的显示范围 |
-| 用户条目 | 用户名和角色为主信息，权限为次信息；点击角色、编辑权限或修改密码进入对应行内编辑器 |
-| 日志 | 展开日志面板查看权限变更记录 |
+| 用户详情 | 用户名和角色为主信息，权限为次信息；点击角色、编辑权限或修改密码进入对应行内编辑器 |
+| 用户目录 | 宽屏在左侧选择用户并在右侧查看和编辑当前用户；窄屏目录变为顶部横向选择轨 |
+| 日志 | 从管理切换到独立日志工作区查看权限变更记录 |
 | 日志筛选 | 按类型、结果和日期筛选权限变更记录 |
 
-**实现**: `function/admin/permissions/`（完整子模块：ui/constants/api/render/logs）
+**实现**: `function/admin/permissions/`（完整子模块：ui/constants/api/render/logs）。管理与日志互斥显示；管理模式只保留一个当前用户详情 owner，切换目录项时替换右侧详情，不再为全部用户同时生成可见编辑区。
 
 #### 对局面板 (`panel_game`)
 

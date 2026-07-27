@@ -146,7 +146,7 @@ style/
 | `--hdr-*` | 头栏专属 | `--hdr-pad`, `--hdr-search-gap`（无 `--hdr-h`，高度用 rem） |
 | `--tp-fs-*` | 词元面板共享字号 | `--tp-fs-md`, `--tp-fs-sm` |
 | `--tokens-toolbar-*` | toolbar 组件专属 | `--tokens-toolbar-fs` |
-| `--tokens-summary-*` | summary grid 专属 | `--tokens-summary-val-fs` |
+| `--tokens-summary-*` | 类型导航专属 | 当前复用共享字号，无独立字号 token |
 | `--tokens-card-*` | token-card 专属 | `--tokens-card-fs` |
 | `--tokens-kv-*` | kv-row 专属 | `--tokens-kv-key-w` |
 | `--tokens-log-*` | log 面板专属 | `--tokens-log-max-h`, `--tokens-log-fs` |
@@ -203,7 +203,6 @@ style/
 | `--tp-fs-base` | 13px | `clamp(8px, 1.371vh, 15px)` | log body, code, btn--sm 集成 |
 | `--tp-fs-md` | 14px | `clamp(9px, 1.477vh, 16px)` | 显式 var(--fs-md) 元素（input、btn、toast） |
 | `--tp-fs-2xl` | 18px | `clamp(10px, 1.899vh, 20px)` | body 继承容器（toolbar、section、summary、card） |
-| `--tp-fs-4xl` | 22px | `clamp(12px, 2.321vh, 26px)` | tile value 大号数字 |
 | **容器级** | | | |
 | `--tokens-input-h` | 36px | `clamp(20px, 3.797vh, 40px)` | .tokens-input / .tokens-btn 高度 |
 | `--tokens-kv-key-w` | 160px | `clamp(60px, 8.368vw, 180px)` | kv-row 键名列宽（横向 → vw） |
@@ -278,7 +277,6 @@ style/
   --tp-fs-base:  clamp(8px, 1.371vh, 15px);    /* 基准 13px <- 日志正文 */
   --tp-fs-md:    clamp(9px, 1.477vh, 16px);    /* 基准 14px <- 主要文本 */
   --tp-fs-2xl:   clamp(10px, 1.899vh, 20px);   /* 基准 18px <- body 继承容器 */
-  --tp-fs-4xl:   clamp(12px, 2.321vh, 26px);   /* 基准 22px <- 统计数字 */
 
   /* -- 需要独立于字号的尺寸 -------------------------- */
   --tokens-input-h:     clamp(20px, 3.797vh, 40px);    /* 输入框/按钮固定高度 */
@@ -298,7 +296,6 @@ html.force-landscape {
   --tp-fs-base:      clamp(8px, 1.371vw, 15px);
   --tp-fs-md:        clamp(9px, 1.477vw, 16px);
   --tp-fs-2xl:       clamp(10px, 1.899vw, 20px);
-  --tp-fs-4xl:       clamp(12px, 2.321vw, 26px);
   --tokens-input-h:  clamp(20px, 3.797vw, 40px);
   --tokens-log-max-h:clamp(100px, 27.426vw, 300px);
 
@@ -326,7 +323,7 @@ html.force-landscape {
 | 新文件 | 来源 | 内容 | 继承说明 |
 |---|---|---|---|
 | `panel/tokens/toolbar.css` | tokens.css L24-L100 | toolbar 布局、input-group、按钮 | 字号 <- `--tp-fs-md`；内距 <- em |
-| `panel/tokens/summary.css` | tokens.css L101-L200 | summary grid、type-tile、交互 | value 字号 <- `--tp-fs-4xl`；label <- `--tp-fs-sm` |
+| `panel/tokens/summary.css` | tokens.css L101-L200 | 类型导航、主从布局、交互 | 数量 <- `--tp-fs-base`；label <- `--tp-fs-sm` |
 | `panel/tokens/section.css` | tokens.css L200-L260 | section 容器、header、body | 字号 <- `--tp-fs-md`；内距 <- em |
 | `panel/tokens/card.css` | tokens.css L260-L307 | token-card、hover、列表条纹 | 字号继承 section；内距 <- em |
 | `panel/tokens/kv.css` | tokens_log.css L98-L280 | kv-row、kv-key/val、编辑器 | key 列宽 <- `--tokens-kv-key-w`(vw) |
@@ -457,7 +454,6 @@ html.force-landscape {
 | `--tp-fs-base` | 10px | 8px | 日志正文 / btn--sm 需跟随缩放 |
 | `--tp-fs-md` | 11px | 9px | 输入框文字最低可读尺寸 |
 | `--tp-fs-2xl` | 13px | 10px | 容器字号驱动全局 em，必须保持动态 |
-| `--tp-fs-4xl` | 16px | 12px | 统计数字仍需缩小 |
 | `--tokens-input-h` | 24px | 20px | 触控最小可点击高度 |
 | `--tokens-kv-key-w` | 80px | 60px | 键名列在窄屏下可压缩 |
 | `--tokens-log-max-h` | 140px | 100px | 日志面板在小视口下占比需更小 |

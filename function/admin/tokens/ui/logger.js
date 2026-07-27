@@ -1,4 +1,4 @@
-import { LogUtils, esc, parseTimeValue } from '../../log_utils.js?v=202607261908';
+import { LogUtils, esc, parseTimeValue } from '../../log_utils.js?v=202607270310';
 
   const MAX_LOGS = 200;
 
@@ -17,15 +17,15 @@ import { LogUtils, esc, parseTimeValue } from '../../log_utils.js?v=202607261908
       let body = document.getElementById('tokens-log');
       if (body && body.__ready) return body;
 
-      const content = document.getElementById('tokens-content');
-      if (!content) return null;
+      const mount = document.getElementById('tokens-log-view');
+      if (!mount) return null;
 
       body = LogUtils.ensureLogPanel({
         panelId: 'tokens-log-panel',
         bodyId: 'tokens-log',
         titleKey: 'tokens.log.title',
-        mount: content.parentElement || content,
-        insertAfter: content
+        mount,
+        showHeader: false
       });
 
       try {

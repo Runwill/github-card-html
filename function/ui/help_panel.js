@@ -1,5 +1,5 @@
 // 上下文帮助面板：按 ? 或从设置菜单打开，显示当前面板相关提示
-import { elem as node } from '../admin/log_utils.js?v=202607261908';
+import { elem as node } from '../admin/log_utils.js?v=202607270310';
 
   let data = null;
   let popoverEl = null;

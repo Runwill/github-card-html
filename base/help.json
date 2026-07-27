@@ -139,6 +139,7 @@
       ]
     },
     "panel_tokens": [
+      { "keys": ["管理 / 日志"], "desc": "help.tokens.workspace" },
       { "keys": ["集合导航"], "desc": "help.tokens.category" },
       { "keys": ["搜索框"], "desc": "help.tokens.search" },
       { "keys": ["刷新"], "desc": "help.tokens.refresh" },
@@ -146,7 +147,7 @@
       { "keys": ["点击值"], "desc": "help.tokens.inlineEdit" },
       { "keys": ["↗ 详情"], "desc": "help.tokens.detail" },
       { "keys": ["跳转按钮"], "desc": "help.tokens.go" },
-      { "keys": ["日志面板"], "desc": "help.tokens.logs" },
+      { "keys": ["日志"], "desc": "help.tokens.logs" },
       { "keys": ["日志操作"], "desc": "help.tokens.logOps" }
     ],
     "token_detail": {
@@ -166,9 +167,10 @@
       ]
     },
     "panel_permissions": [
+      { "keys": ["管理 / 日志"], "desc": "help.perm.workspace" },
       { "keys": ["搜索框"], "desc": "help.perm.search" },
       { "keys": ["部分/完全"], "desc": "help.perm.mode" },
-      { "keys": ["用户条目"], "desc": "help.perm.userRow" },
+      { "keys": ["用户目录"], "desc": "help.perm.userRow" },
       { "keys": ["日志"], "desc": "help.perm.logs" },
       { "keys": ["日志筛选"], "desc": "help.perm.logFilter" }
     ],

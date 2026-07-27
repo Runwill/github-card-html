@@ -1,38 +1,34 @@
-/* style/panel/tokens/summary.css -- 词元面板摘要统计卡片
- * 尺寸链：视口 → --tp-fs-2xl / --tp-fs-4xl → em 内距与间距。
+/* style/panel/tokens/summary.css -- 词元类型导航与主从工作区
+ * 尺寸链：视口 → --tp-fs-2xl / --tp-fs-base → em 内距与间距。
  */
 
-#panel_tokens {
-  --shadow-tile-hover: var(--shadow-card-1);
-  --shadow-tile-active: var(--shadow-elev-1), 0 0 0 2px var(--tile-accent-ring);
-  --shadow-tile-ring: 0 0 0 3px var(--tile-accent-ring);
-  --tokens-tile-fixed-bg: #EDF2F7;
-  --tokens-tile-dynamic-bg: #E6FFFA;
-  --tokens-tile-card-bg: #FEF3C7;
-  --tokens-tile-character-bg: #E9D8FD;
-  --tokens-tile-skill-bg: #C6F6D5;
-}
-
-html[data-theme="dark"] #panel_tokens,
-html[data-theme="elegant"] #panel_tokens {
-  --tokens-tile-fixed-bg: rgb(8, 13, 18);
-  --tokens-tile-dynamic-bg: rgb(0, 25, 20);
-  --tokens-tile-card-bg: rgb(56, 45, 1);
-  --tokens-tile-character-bg: rgb(19, 2, 39);
-  --tokens-tile-skill-bg: rgb(9, 57, 24);
-}
-
-#tokens-summary {
+.tokens-management-layout {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10px, 1fr));
-  gap: 0.556em;
-  margin-top: 0.667em;
+  grid-template-columns: minmax(9.5em, 13em) minmax(0, 1fr);
+  align-items: start;
+  gap: 0.889em;
   font-size: var(--tp-fs-2xl, 18px);
 }
 
 #tokens-content {
-  margin-top: 0.778em;
+  min-width: 0;
+  margin-top: 0;
 }
+
+#tokens-summary {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  scrollbar-width: thin;
+  scrollbar-color: var(--text-subtle) transparent;
+}
+
+#tokens-summary::-webkit-scrollbar { height: 0.333em; }
+#tokens-summary::-webkit-scrollbar-track { background: transparent; }
+#tokens-summary::-webkit-scrollbar-thumb { background: var(--text-subtle); border-radius: var(--radius-pill); }
 
 #tokens-content .count-badge {
   position: static;
@@ -51,22 +47,30 @@ html[data-theme="elegant"] #panel_tokens {
   --tile-accent-soft: color-mix(in srgb, var(--tile-accent) 38%, white);
   --tile-accent-ring: color-mix(in srgb, var(--tile-accent) 20%, transparent);
   position: relative;
+  width: 100%;
   min-width: 0;
-  padding: 0.556em;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.667em;
+  padding: 0.667em 0.778em;
   overflow: hidden;
   color: var(--text);
-  background: var(--tile-bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-none);
+  font: inherit;
+  text-align: left;
   cursor: pointer;
   outline: none;
-  transition: transform var(--dur-normal) var(--ease-standard),
-              box-shadow var(--dur-normal) var(--ease-standard),
-              border-color var(--dur-normal) var(--ease-standard),
-              background-color var(--dur-normal) var(--ease-standard),
+  transition: background-color var(--dur-normal) var(--ease-standard),
+              color var(--dur-normal) var(--ease-standard),
               filter var(--dur-normal) var(--ease-standard),
               opacity var(--dur-normal) var(--ease-standard);
 }
+
+#tokens-summary .type-tile:last-child { border-bottom: 0; }
 
 #tokens-summary .type-tile__label {
   overflow: hidden;
@@ -77,24 +81,22 @@ html[data-theme="elegant"] #panel_tokens {
 }
 
 #tokens-summary .type-tile__value {
-  color: var(--text);
-  font-size: var(--tp-fs-4xl, 22px);
-  font-weight: 700;
+  color: var(--text-muted);
+  font-size: var(--tp-fs-base, 13px);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 #tokens-summary .type-tile:hover {
-  box-shadow: var(--shadow-tile-hover);
-  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--tile-accent) 8%, var(--surface));
 }
 
 #tokens-summary .type-tile:focus-visible {
-  box-shadow: var(--shadow-tile-ring);
+  box-shadow: inset 0 0 0 2px var(--tile-accent-ring);
 }
 
 #tokens-summary .type-tile.is-active {
-  border-color: var(--tile-accent-soft);
-  box-shadow: var(--shadow-tile-active);
+  background: color-mix(in srgb, var(--tile-accent) 13%, var(--surface));
 }
 
 #tokens-summary .type-tile::after {
@@ -105,7 +107,6 @@ html[data-theme="elegant"] #panel_tokens {
   left: 0;
   width: 0;
   background: var(--tile-accent-soft);
-  border-radius: var(--radius-md) 0 0 var(--radius-md);
   opacity: 0;
   transition: width var(--dur-normal) var(--ease-standard),
               opacity var(--dur-normal) var(--ease-standard);
@@ -117,39 +118,36 @@ html[data-theme="elegant"] #panel_tokens {
 }
 
 #tokens-summary .type-tile.is-dim {
-  filter: grayscale(0.6) saturate(0.6);
-  opacity: 0.45;
+  filter: saturate(0.78);
+  opacity: 0.68;
 }
 
 #tokens-summary .type-tile.is-dim:hover,
 #tokens-summary .type-tile.is-dim:focus-visible {
-  filter: grayscale(0.4) saturate(0.75);
-  opacity: 0.65;
+  filter: saturate(0.92);
+  opacity: 0.88;
 }
+
+#tokens-summary .type-tile[data-type="all"] { --tile-accent: var(--primary-2); }
 
 #tokens-summary .type-tile[data-type="term-fixed"] {
   --tile-accent: #A0AEC0;
-  --tile-bg: var(--tokens-tile-fixed-bg);
 }
 
 #tokens-summary .type-tile[data-type="term-dynamic"] {
   --tile-accent: #81E6D9;
-  --tile-bg: var(--tokens-tile-dynamic-bg);
 }
 
 #tokens-summary .type-tile[data-type="card"] {
   --tile-accent: #F6E05E;
-  --tile-bg: var(--tokens-tile-card-bg);
 }
 
 #tokens-summary .type-tile[data-type="character"] {
   --tile-accent: #B794F4;
-  --tile-bg: var(--tokens-tile-character-bg);
 }
 
 #tokens-summary .type-tile[data-type="skill"] {
   --tile-accent: #9AE6B4;
-  --tile-bg: var(--tokens-tile-skill-bg);
 }
 
 .tokens-status {
@@ -158,3 +156,22 @@ html[data-theme="elegant"] #panel_tokens {
 
 .tokens-status--loading { color: var(--text-muted); }
 .tokens-status--error { color: var(--danger); }
+
+@container (max-width: 52rem) {
+  .tokens-management-layout { grid-template-columns: minmax(0, 1fr); }
+
+  #tokens-summary {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(7.5em, 1fr);
+    overflow-x: auto;
+    border-radius: var(--radius-sm);
+  }
+
+  #tokens-summary .type-tile {
+    border-right: 1px solid var(--border);
+    border-bottom: 0;
+  }
+
+  #tokens-summary .type-tile:last-child { border-right: 0; }
+}
