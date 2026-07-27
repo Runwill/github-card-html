@@ -26,14 +26,6 @@
   --btn-xs-padding: 0.167em 0.667em;
   --btn-xs-line-height: var(--lh-tight);
   --btn-xs-radius: var(--radius-xs);
-  padding-block: 0.222em 0.444em;
-}
-
-#tokens-content .token-card__identity-value {
-  color: var(--token-accent, var(--primary-2));
-  font-size: var(--tp-fs-md, 14px);
-  font-weight: 600;
-  line-height: var(--lh-tight);
 }
 
 #tokens-content .token-card__identity-actions {
