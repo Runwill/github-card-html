@@ -1,9 +1,9 @@
 <div class="tabs-panel admin-panel" id="panel_tokens">
   <div class="main">
     <main>
-      <padding>
+      <padding class="panel-enter-skip">
         <div class="admin-workspace" data-admin-workspace data-query-key="tokensView" data-default-view="manage">
-          <div class="tokens-toolbar panel-enter-target">
+          <div class="tokens-toolbar panel-enter-target panel-enter-structure">
             <div class="admin-workspace__heading">
               <h2 data-i18n="tokens.title">词元</h2>
               <div class="admin-workspace__tabs" role="tablist" data-i18n-attr="aria-label" data-i18n-aria-label="tokens.workspace.label" aria-label="词元工作区">
@@ -19,9 +19,9 @@
             </div>
           </div>
           <section class="admin-workspace__view" id="tokens-manage-view" role="tabpanel" aria-labelledby="tokens-tab-manage" data-admin-workspace-view="manage">
-            <div class="tokens-management-layout">
-              <nav id="tokens-summary" class="panel-enter-target" data-i18n-attr="aria-label" data-i18n-aria-label="tokens.summary.label" aria-label="词元类型"></nav>
-              <div id="tokens-content" class="panel-enter-target"></div>
+            <div class="tokens-management-layout panel-enter-target panel-enter-structure">
+              <nav id="tokens-summary" data-i18n-attr="aria-label" data-i18n-aria-label="tokens.summary.label" aria-label="词元类型"></nav>
+              <div id="tokens-content"></div>
             </div>
           </section>
           <section class="admin-workspace__view" id="tokens-log-view" role="tabpanel" aria-labelledby="tokens-tab-logs" data-admin-workspace-view="logs" hidden></section>

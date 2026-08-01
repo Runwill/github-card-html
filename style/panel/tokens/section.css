@@ -7,6 +7,7 @@
   font-size: var(--tp-fs-2xl, 18px);
   border: 1px solid var(--border);
   border-radius: var(--radius-none);
+  background: var(--surface);
 }
 
 .tokens-section + .tokens-section { margin-top: 0.667em; }

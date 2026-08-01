@@ -131,7 +131,7 @@
 .tokens-log .log-pill.is-blue   { background: #EFF6FF; color: #1E3A8A; border-color: #BFDBFE; }
 .tokens-log .log-pill.is-indigo { background: #EEF2FF; color: #3730A3; border-color: #C7D2FE; }
 
-.tokens-log .log-ctx { color: var(--text-muted); }
+.tokens-log .log-ctx { color: var(--text-subtle); }
 .tokens-log .log-path { color: #2B6CB0; }
 
 .tokens-log code.log-code {

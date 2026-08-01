@@ -61,7 +61,7 @@
           if(isObj(it) || Array.isArray(it)){
             const style = accent? ` style=\"--token-accent:${esc(accent)}\"`: '';
             const idxHtml = state.compactMode ? '' : `<div class="arr-index">#${idx}</div>`;
-            return `<div class="arr-item">${idxHtml}<div class="token-card"${style}>${renderKV(it, accent, `${curPath}.${idx}`)}</div></div>`;
+            return `<div class="arr-item">${idxHtml}<div class="token-card-enter"><div class="token-card"${style}>${renderKV(it, accent, `${curPath}.${idx}`)}</div></div></div>`;
           }
           const keyHtml = state.compactMode ? '' : `<div class="kv-key">[${idx}]</div>`;
           return `<div class="kv-row" data-path="${esc(curPath)}.${idx}">${keyHtml}<div class="kv-val" data-path="${esc(curPath)}.${idx}" data-type="${typeof it}">${esc(it)}</div><div class="kv-actions"><button class="btn-inline-action btn-del">删除</button></div></div>`;
@@ -106,17 +106,27 @@
       </div>
     </div>`;
   }
+  function cardLayout(obj){
+    if(!obj || typeof obj !== 'object') return 'compact';
+    const visibleKeys = Object.keys(obj).filter(key => !HIDE_KEYS.has(key));
+    const hasStructuredValue = visibleKeys.some(key => {
+      const value = obj[key];
+      return value && typeof value === 'object';
+    });
+    return hasStructuredValue || visibleKeys.length > 6 ? 'wide' : 'compact';
+  }
   // 词元身份只在首行表达一次，其余区域继续渲染可编辑属性树。
   function cardShell(coll, obj, innerHtml){
     const col=getAccent(obj);
     const style= col? ` style="--token-accent:${esc(col)}"`: '';
     const { canEdit }=getAuth();
     const key = identityKey(obj);
-    return `<div class="token-card"${style}${tagAttrs(coll,obj)}>${renderIdentityRow(coll,obj,key,canEdit)}${innerHtml}</div>`;
+    return `<div class="token-card" data-layout="${cardLayout(obj)}"${style}${tagAttrs(coll,obj)}>${renderIdentityRow(coll,obj,key,canEdit)}${innerHtml}</div>`;
   }
   const renderCollectionItem = (coll, doc)=> {
     const key = identityKey(doc);
-    return cardShell(coll, doc, renderKV(doc, getAccent(doc), '', key ? new Set([key]) : null));
+    const layout = cardLayout(doc);
+    return `<div class="token-card-enter" data-layout="${layout}">${cardShell(coll, doc, renderKV(doc, getAccent(doc), '', key ? new Set([key]) : null))}</div>`;
   };
   function hasLoadedDashboardData(){
     const data = state.data;
@@ -155,9 +165,19 @@
     const shouldPreOpen= ((state.activeType===type) || markedOpen) && total>1;
     const allItemsHtml=(items||[]).map(renderItem).join('');
     const collapsedAreaHtml = (total>1)? '': (allItemsHtml || '<div class="tokens-empty" data-i18n="common.empty"></div>');
-  return `<div class="tokens-section" data-type="${type}"><div class="tokens-section__header"><div class=\"tokens-section__title\"><span data-i18n="${titleKey}"></span> <span class=\"count-badge\">(${total})</span></div><div class=\"tokens-section__ops\"><button class=\"btn btn--secondary btn--sm\" onclick=\"window.tokensAdmin.tokensOpenCreate('${type}')\" data-i18n="tokens.section.new"></button>${total>1? `<button id=\"btn-${id}\" class=\"btn btn--secondary btn--sm expand-btn${shouldPreOpen? ' is-expanded':''}\" onclick=\"window.tokensAdmin.toggleTokensSection('${id}')\" data-i18n="${shouldPreOpen? 'common.collapse':'common.expand'}"></button>`: ''}</div></div><div id="${id}" data-type="${type}" data-expanded="${shouldPreOpen? '1':'0'}" class="tokens-section__body"><div class="token-list">${collapsedAreaHtml}</div>${total>1? `<div id=\"more-${id}\" class=\"js-more token-list collapsible tokens-section__more${shouldPreOpen? ' is-open':''}\">${allItemsHtml}</div>`: ''}</div></div>`;
+  return `<div class="tokens-section" data-type="${type}"><div class="tokens-section__header"><div class=\"tokens-section__title\"><span data-i18n="${titleKey}"></span> <span class=\"count-badge\">(${total})</span></div><div class=\"tokens-section__ops\"><button class=\"btn btn--secondary btn--sm\" onclick=\"window.tokensAdmin.tokensOpenCreate('${type}')\" data-i18n="tokens.section.new"></button>${total>1? `<button id=\"btn-${id}\" class=\"btn btn--secondary btn--sm expand-btn${shouldPreOpen? ' is-expanded':''}\" onclick=\"window.tokensAdmin.toggleTokensSection('${id}')\" data-i18n="${shouldPreOpen? 'common.collapse':'common.expand'}"></button>`: ''}</div></div><div id="${id}" data-type="${type}" data-expanded="${shouldPreOpen? '1':'0'}" class="tokens-section__body"><div class="token-list">${collapsedAreaHtml}</div>${total>1? `<div id=\"more-${id}\" class=\"js-more collapsible tokens-section__more${shouldPreOpen? ' is-open':''}\"><div class=\"token-list\">${allItemsHtml}</div></div>`: ''}</div></div>`;
   }
+  let renderInFlight = null;
+
   async function renderTokensDashboard(forceReload=false){
+    if(renderInFlight) return renderInFlight;
+    const request = renderTokensDashboardPass(forceReload);
+    renderInFlight = request;
+    try{ return await request; }
+    finally{ if(renderInFlight === request) renderInFlight = null; }
+  }
+
+  async function renderTokensDashboardPass(forceReload=false){
     const summaryEl=document.getElementById('tokens-summary');
     const contentEl=document.getElementById('tokens-content');
   if(!summaryEl||!contentEl) return;
@@ -239,7 +259,7 @@
   }).join('') || '<div class="tokens-empty" data-i18n="common.empty"></div>';
   window.i18n?.applySafe?.(contentEl);
   try{
-    contentEl.querySelectorAll('.token-card').forEach((el, i) => {
+    contentEl.querySelectorAll('.token-card-enter').forEach((el, i) => {
       el.style.setProperty('--enter-delay', Math.min(i, 12) * 40 + 'ms');
     });
   }catch(_){ }

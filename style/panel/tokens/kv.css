@@ -3,7 +3,7 @@
  * ── .kv-row ──────────────────────────────────────────────
  * 尺寸继承链：
  *   字号     ← 继承 .token-card (--tp-fs-2xl, 18px)
- *   列宽     ← --tokens-kv-key-w (vw)，clamp(60px, 8.368vw, 180px)
+ *   列宽     ← --tokens-kv-key-w (vw)，clamp(80px, 6.276vw, 120px)
  *   gap      ← em（字号），0.444em = 8/18
  *   padding  ← em（字号），0.333em = 6/18
  *   高度     ← auto（由内容撑开）
@@ -35,19 +35,20 @@
 
 #tokens-content .kv-row {
   display: grid;
-  grid-template-columns: var(--tokens-kv-key-w, 160px) minmax(0, 1fr) auto;
+  grid-template-columns: var(--tokens-kv-key-w, 120px) minmax(0, 1fr) auto;
   gap: 0.444em;                /* 8/18 */
   padding: 0.333em 0;         /* 6/18 0 */
-  border-bottom: 1px dashed var(--border);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 58%, transparent);
 }
 
 /* 断点删除：原 @media(max-width:1024/768/480px) 对 kv-row 列宽的覆盖
- * 由 --tokens-kv-key-w 的 clamp(80px, 8.368vw, 180px) 连续适配 */
+ * 由 --tokens-kv-key-w 的 clamp(80px, 6.276vw, 120px) 连续适配 */
 
 #tokens-content .kv-row:last-child { border-bottom: none; }
 
 #tokens-content .kv-key {
   color: var(--text-muted);
+  font-size: 0.889em;
   font-weight: 600;
   word-break: break-all;
 }
@@ -79,15 +80,15 @@
 #tokens-content .kv-row:hover .kv-actions { opacity: 1; }
 
 #tokens-content .kv-val:not(.is-editing):hover {
-  background: color-mix(in srgb, var(--border) 20%, transparent);
+  background: color-mix(in srgb, var(--border) 30%, transparent) !important;
 }
 /* Ctrl 态下禁用字段编辑交互 */
 .ctrl-down #tokens-content .kv-val { pointer-events: none; }
 
 /* 编辑态 */
 #tokens-content .kv-val.is-editing {
-  background-color: var(--panel-header-bg);
-  box-shadow: var(--shadow-kv-editing);
+  background: color-mix(in srgb, var(--surface) 92%, transparent) !important;
+  box-shadow: var(--shadow-inset-border) !important;
   border-radius: var(--radius-xs);
 }
 #tokens-content .kv-val.is-editing:focus-within {

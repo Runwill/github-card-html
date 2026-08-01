@@ -1,7 +1,7 @@
 /* style/panel/permissions/rows.css -- 权限页用户行 & 辅助
  *
  * ── #panel_permissions .approval-row ─────────────────────
- * 基础 .approval-row 定义在 theme.css（审批/权限共用）。
+ * 基础 .approval-row 定义在 modals/base.css（审批/权限共用）。
  * 此文件为 #panel_permissions 提供动态字号 + em 间距，
  * 使权限面板内的行条目跟随 vh 缩放。
  *
@@ -21,6 +21,7 @@
 /* ── 用户行（动态间距覆盖） ─────────────────────────────── */
 #panel_permissions .approval-row {
   font-size: var(--tp-fs-2xl, 18px);
+  justify-content: flex-start;
   gap: 0.889em;
   padding: 0.722em 0.333em;
   margin-bottom: 0;
@@ -28,19 +29,14 @@
   border-bottom: 1px solid var(--border);
   border-radius: var(--radius-none);
   background: transparent;
-  transition: background-color var(--dur-fast) var(--ease-default);
-}
-#panel_permissions .approval-row:hover,
-#panel_permissions .approval-row:focus-within {
-  background: color-mix(in srgb, var(--primary-2) 5%, transparent);
 }
 #panel_permissions .approval-left {
   min-width: 0;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   display: grid;
-  grid-template-columns: minmax(9em, 0.7fr) minmax(0, 1.3fr);
+  grid-template-columns: max-content minmax(0, max-content);
   align-items: center;
-  gap: 0.778em;
+  gap: 1em;
 }
 #panel_permissions .approval-img {
   width: 2.667em;                   /* 48/18 */
@@ -54,18 +50,31 @@
   gap: 0.333em;
 }
 
-/* 注册时间（替代 JS 内联样式）
- * 旧 JS 硬编码 #a0aec0；亮色主题恰等于 --text-subtle，暗色主题不同。
- * 保留原值以保持两端一致视觉。 */
+/* 注册时间使用主题次文本，避免深色与典雅主题沿用浅色硬编码。 */
 #panel_permissions .approval-sub__date {
   margin-left: 0.833em;             /* 10/12 */
-  color: #a0aec0;
+  color: var(--text-muted);
+}
+
+#panel_permissions .approval-left > .is-editable .approval-title {
+  transition: color var(--dur-fast) var(--ease-default);
+}
+
+#panel_permissions .approval-left > .is-editable:hover,
+#panel_permissions .approval-left > .is-editable:focus-visible {
+  --approval-title-color: var(--primary-2);
+}
+
+#panel_permissions .approval-left > .is-editable:focus-visible {
+  outline: 1px solid color-mix(in srgb, var(--primary-2) 68%, var(--border));
+  outline-offset: 2px;
 }
 
 /* ── 权限标签 ──────────────────────────────────────────── */
 #panel_permissions .perm-tags {
   display: flex;
   flex-wrap: wrap;
+  max-width: 32em;
   gap: 0.333em;                     /* 6/18 */
   margin-top: 0;
 }
@@ -118,7 +127,9 @@
 #panel_permissions .perm-master-detail {
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(12em, 18em) minmax(0, 1fr);
+  grid-template-columns:
+    var(--permissions-directory-w, clamp(190px, 11.715vw, 232px))
+    minmax(0, 1fr);
   align-items: start;
   border-top: 1px solid var(--border);
 }
@@ -143,14 +154,16 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 0.333em;
-  padding: 0.722em 0.778em;
+  gap: 0.267em;
+  padding: 0.6em 0.8em;
   border: 0;
   border-bottom: 1px solid var(--border);
   border-radius: var(--radius-none);
   background: transparent;
   color: var(--text);
   font: inherit;
+  font-size: var(--permissions-directory-fs, 15px);
+  line-height: var(--lh-tight);
   text-align: left;
   cursor: pointer;
   content-visibility: auto;
@@ -207,8 +220,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.667em;
-  color: var(--text-subtle);
-  font-size: var(--tp-fs-sm, 12px);
+  color: var(--text-muted);
+  font-size: 0.8em;
 }
 
 #panel_permissions .perm-directory__role,
@@ -225,6 +238,8 @@
 }
 
 #panel_permissions .perm-detail > .approval-row {
+  width: 100%;
+  gap: 1em;
   border-bottom: 1px solid var(--border);
 }
 

@@ -27,7 +27,7 @@ window.CharacterReplace = function CharacterReplace(character, skill) {
         if (!c) continue
         const iconPath = 'source/' + c.position + (c.dominator ? '_君主' : '') + '.png'
         out += `<characterParagraph class='characterParagraph'><div class='container'><div class='role_title'>${c.title || ''}</div>`
-        out += `<div class='role_icon${c.dominator ? ' dominator' : ' not_dominator'} role_icon--mask' style="-webkit-mask-image:url('${iconPath}');mask-image:url('${iconPath}');-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;"></div><padding><h3>${id} <characterName class="characterID${id} scroll"></characterName> `
+        out += `<div class='role_icon${c.dominator ? ' dominator' : ' not_dominator'} role_icon--mask' style="-webkit-mask-image:url('${iconPath}');mask-image:url('${iconPath}');-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;"></div><padding class="panel-enter-composited"><h3 class="panel-enter-composited">${id} <characterName class="characterID${id} scroll"></characterName> `
         out += "<health epithet='2' style='font-size: 1.3em;letter-spacing: -2px;'></health>".repeat(c.health || 0)
         out += '</h3>'
 
@@ -38,7 +38,7 @@ window.CharacterReplace = function CharacterReplace(character, skill) {
                 const c2 = byId.get(r2.id)
                 return c2 ? '<' + `<characterName class="characterID${c2.id}"></characterName>${r2.skill_order}${r2.dominator ? '<dominatorSkill epithet="1"></dominatorSkill>' : ''}` + '>' : ''
             }).join('')
-            out += `<div class="indent"><pronounScope><skillQuote class="bold"><skillQuoteLeft></skillQuoteLeft><characterSkillElement class="${s.name} ${s.name}LoreCharacterID${id}"></characterSkillElement><skillQuoteRight></skillQuoteRight></skillQuote>${entry.dominator ? '<dominatorSkill></dominatorSkill>，' : ''}${s.content || ''}${rolesTail}</pronounScope></div>`
+            out += `<div class="indent panel-enter-composited"><pronounScope><skillQuote class="bold"><skillQuoteLeft></skillQuoteLeft><characterSkillElement class="${s.name} ${s.name}LoreCharacterID${id}"></characterSkillElement><skillQuoteRight></skillQuoteRight></skillQuote>${entry.dominator ? '<dominatorSkill></dominatorSkill>，' : ''}${s.content || ''}${rolesTail}</pronounScope></div>`
         }
 
         out += '</padding></div><br><br><br><br></characterParagraph>'

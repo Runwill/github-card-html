@@ -21,7 +21,11 @@
   --admin-panel-min-h:  calc(100vh - var(--header-height));
   --admin-input-group-max-w: 60vw;
   --admin-directory-max-h: 72vh;
-  --tokens-kv-key-w:    clamp(60px, 8.368vw, 180px);   /* 键值对键名列宽（横向 → vw） */
+  --permissions-directory-w: clamp(190px, 11.715vw, 232px);
+  --permissions-directory-fs: clamp(13px, 1.582vh, 15px);
+  --tokens-summary-w:   clamp(112px, 7.322vw, 148px); /* 类型导航宽度（140px@1912） */
+  --tokens-summary-fs:  clamp(11px, 1.371vh, 13px);   /* 类型导航文字（13px@948） */
+  --tokens-kv-key-w:    clamp(80px, 6.276vw, 120px);   /* 键值对键名列宽（横向 → vw） */
   --tokens-log-max-h:   clamp(100px, 27.426vh, 300px); /* 日志面板最大高度 */
   --tokens-toolbar-mt:  clamp(4px, 0.844vh, 8px);      /* 工具栏上间距 */
   --tokens-toolbar-mb:  clamp(11px, 2.321vh, 22px);    /* 工具栏下间距 */
@@ -57,7 +61,11 @@ html.force-landscape {
   /* 横向尺寸：视觉宽度 = 物理高 → vh */
   --admin-input-group-max-w: 60vh;
   --admin-directory-max-h: 72vw;
-  --tokens-kv-key-w:  clamp(60px, 8.368vh, 180px);
+  --permissions-directory-w: clamp(190px, 11.715vh, 232px);
+  --permissions-directory-fs: clamp(13px, 1.582vw, 15px);
+  --tokens-summary-w:   clamp(112px, 7.322vh, 148px);
+  --tokens-summary-fs:  clamp(11px, 1.371vw, 13px);
+  --tokens-kv-key-w:  clamp(80px, 6.276vh, 120px);
   --tokens-toolbar-mt:  clamp(4px, 0.844vw, 8px);
   --tokens-toolbar-mb:  clamp(11px, 2.321vw, 22px);
 }
@@ -68,6 +76,8 @@ html.force-landscape {
 #panel_tokens,
 #panel_permissions {
   container-type: inline-size;
+  min-height: var(--admin-panel-min-h, calc(100vh - var(--header-height)));
+  background: var(--surface);
   --btn-sm-font-size: var(--tp-fs-base, 13px);
   --btn-sm-padding: 0.462em 0.923em;   /* 6/13, 12/13 */
 }

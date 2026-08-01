@@ -172,28 +172,18 @@ html[data-theme="elegant"] #login-container {
   backdrop-filter: blur(3px);
 }
 html[data-theme="elegant"] .modal:not(.card-viewer-modal) {
-  background: rgba(15, 21, 26, 0.95) !important;
-  border: 1px solid rgba(211, 173, 107, 0.25) !important;
-}
-html[data-theme="elegant"] .modal-header {
-  border-bottom-color: rgba(211, 173, 107, 0.18) !important;
+  background: rgba(15, 21, 26, 0.95);
+  border: 1px solid rgba(211, 173, 107, 0.25);
 }
 html[data-theme="elegant"] .modal-header h2 {
-  color: var(--primary-1) !important;
+  color: var(--primary-1);
   letter-spacing: 3px;
 }
 
 /* 典雅主题：深色时武将图标可见度 */
 html[data-theme="elegant"] .container:hover .role_icon.dominator,
 html[data-theme="elegant"] .container:hover .role_icon.not_dominator {
-  opacity: 0.06 !important;
-}
-
-/* 典雅主题：权限徽标 */
-html[data-theme="elegant"] .badge.badge-permission {
-  color: var(--primary-1) !important;
-  background: rgba(211, 173, 107, 0.08) !important;
-  border-color: rgba(211, 173, 107, 0.30) !important;
+  opacity: 0.06;
 }
 
 /* 典雅主题：滚动条 */
@@ -293,17 +283,12 @@ html[data-theme="elegant"] .ann-label-优化 { background-color: rgba(211, 173, 
 html[data-theme="elegant"] .ann-label-修复 { background-color: rgba(200, 160, 80, 0.15); color: #d4b87a; }
 html[data-theme="elegant"] .ann-label-其他 { background-color: rgba(224, 224, 224, 0.10); color: #b0b0b0; }
 
-/* ── base.css：角色徽标（5种，color+bg+border 通过 --_bd-* 派生） ── */
-html[data-theme="elegant"] .badge.badge-admin    { --_bd-rgb: 211,173,107; --_bd-color: #d3ad6b; --_bd-alpha: 0.12; }
-html[data-theme="elegant"] .badge.badge-moderator{ --_bd-rgb: 201,168,156; --_bd-color: #c9a89c; --_bd-alpha: 0.12; }
-html[data-theme="elegant"] .badge.badge-user     { --_bd-rgb: 168,191,160; --_bd-color: #a8bfa0; --_bd-alpha: 0.12; }
-html[data-theme="elegant"] .badge.badge-guest    { --_bd-rgb: 211,173,107; --_bd-color: var(--text-subtle); --_bd-alpha: 0.06; }
-html[data-theme="elegant"] .badge.badge-permission{ --_bd-rgb: 211,173,107; --_bd-color: #d3ad6b; --_bd-alpha: 0.08; }
-html[data-theme="elegant"] .badge[class*="badge-"] {
-  color: var(--_bd-color);
-  background: rgba(var(--_bd-rgb), var(--_bd-alpha));
-  border-color: rgba(var(--_bd-rgb), calc(var(--_bd-alpha) * 2.5));
-}
+/* ── base.css：角色徽标（沿用单一 renderer，仅替换主题值） ── */
+html[data-theme="elegant"] .badge.badge-admin      { --_badge-color: #d3ad6b; --_badge-bg: rgba(211,173,107,0.12); --_badge-border: rgba(211,173,107,0.30); }
+html[data-theme="elegant"] .badge.badge-moderator  { --_badge-color: #c9a89c; --_badge-bg: rgba(201,168,156,0.12); --_badge-border: rgba(201,168,156,0.30); }
+html[data-theme="elegant"] .badge.badge-user       { --_badge-color: #a8bfa0; --_badge-bg: rgba(168,191,160,0.12); --_badge-border: rgba(168,191,160,0.30); }
+html[data-theme="elegant"] .badge.badge-guest      { --_badge-color: var(--text-subtle); --_badge-bg: rgba(211,173,107,0.06); --_badge-border: rgba(211,173,107,0.15); }
+html[data-theme="elegant"] .badge.badge-permission { --_badge-color: var(--primary-1); --_badge-bg: rgba(211,173,107,0.08); --_badge-border: rgba(211,173,107,0.30); }
 
 /* ── permissions.css：日志参数高亮 ── */
 html[data-theme="elegant"] #panel_permissions #perms-log .fmt-param {

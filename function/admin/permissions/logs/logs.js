@@ -152,6 +152,7 @@ import { LogUtils, esc, getLocaleFromI18n } from '../../log_utils.js?v=202607270
           titleKey: 'permissions.log.title',
           mount: container,
           beforeBody: filters,
+          panelClass: 'tokens-log panel-enter-composited',
           showHeader: false
         });
         panel = document.getElementById('perms-log-panel');

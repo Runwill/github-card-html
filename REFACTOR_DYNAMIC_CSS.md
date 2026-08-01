@@ -146,7 +146,7 @@ style/
 | `--hdr-*` | 头栏专属 | `--hdr-pad`, `--hdr-search-gap`（无 `--hdr-h`，高度用 rem） |
 | `--tp-fs-*` | 词元面板共享字号 | `--tp-fs-md`, `--tp-fs-sm` |
 | `--tokens-toolbar-*` | toolbar 组件专属 | `--tokens-toolbar-fs` |
-| `--tokens-summary-*` | 类型导航专属 | 当前复用共享字号，无独立字号 token |
+| `--tokens-summary-*` | 类型导航专属 | `--tokens-summary-w`、`--tokens-summary-fs` |
 | `--tokens-card-*` | token-card 专属 | `--tokens-card-fs` |
 | `--tokens-kv-*` | kv-row 专属 | `--tokens-kv-key-w` |
 | `--tokens-log-*` | log 面板专属 | `--tokens-log-max-h`, `--tokens-log-fs` |
@@ -205,7 +205,7 @@ style/
 | `--tp-fs-2xl` | 18px | `clamp(10px, 1.899vh, 20px)` | body 继承容器（toolbar、section、summary、card） |
 | **容器级** | | | |
 | `--tokens-input-h` | 36px | `clamp(20px, 3.797vh, 40px)` | .tokens-input / .tokens-btn 高度 |
-| `--tokens-kv-key-w` | 160px | `clamp(60px, 8.368vw, 180px)` | kv-row 键名列宽（横向 → vw） |
+| `--tokens-kv-key-w` | 120px | `clamp(80px, 6.276vw, 120px)` | kv-row 键名列宽（横向 → vw） |
 | `--tokens-log-max-h` | 260px | `clamp(100px, 27.426vh, 300px)` | log body 最大高度 |
 
 > **注意**：padding、gap、margin 等不再定义为独立 token，而是在消费者中直接用 `em`。em 的分母是元素**自身**的 computed font-size，不是父元素的。
@@ -280,7 +280,7 @@ style/
 
   /* -- 需要独立于字号的尺寸 -------------------------- */
   --tokens-input-h:     clamp(20px, 3.797vh, 40px);    /* 输入框/按钮固定高度 */
-  --tokens-kv-key-w:    clamp(60px, 8.368vw, 180px);   /* 键值对键名列宽 */
+  --tokens-kv-key-w:    clamp(80px, 6.276vw, 120px);   /* 键值对键名列宽 */
   --tokens-log-max-h:   clamp(100px, 27.426vh, 300px); /* 日志面板最大高度 */
 }
 
@@ -300,7 +300,7 @@ html.force-landscape {
   --tokens-log-max-h:clamp(100px, 27.426vw, 300px);
 
   /* 横向尺寸：视觉宽度 = 物理高 → vh */
-  --tokens-kv-key-w: clamp(60px, 8.368vh, 180px);
+  --tokens-kv-key-w: clamp(80px, 6.276vh, 120px);
 }
 
 /* -- 全局 .btn--sm 集成 ------------------------------

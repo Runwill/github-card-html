@@ -255,30 +255,11 @@ html.theme-switching *::after {
   transition: none !important;
 }
 
-/* 面板/模态通用覆盖（登录也使用 .panel） */
+/* 面板通用覆盖（登录也使用 .panel） */
 .panel, #login-container {
   background: var(--surface-soft);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-soft);
-}
-.modal {
-  background: var(--surface-soft);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-elev-3);
-  color: var(--text);
-}
-.modal-header { border-bottom-color: var(--border); }
-.modal-header h2 { color: var(--text); }
-.modal-message { color: var(--text-muted); }
-.modal-message.success {
-  color: var(--success);
-  background: color-mix(in srgb, var(--success) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--success) 40%, transparent);
-}
-.modal-message.error {
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
 }
 
 /* ═══ 按钮系统 ═══════════════════════════════════════════════════════════
@@ -375,8 +356,6 @@ html[data-theme="dark"] .btn--accent {
 /* 避免短页面时 tabs 区域底部出现一条边框线 */
 .tabs-content { border-bottom: none !important; }
 
-.tokens-section { border-color: var(--border) !important; background: var(--surface) !important; }
-
 #termContainer {
   background: var(--surface);
   color: var(--text);
@@ -401,34 +380,6 @@ html.force-landscape {
 /* 面板内临时白底块统一随主题 */
 #panel_character #character-placeholder { min-height: var(--character-placeholder-min-h, 500px); background-color: var(--surface); }
 
-#tokens-content .kv-val:not(.is-editing):hover { background: color-mix(in srgb, var(--border) 30%, transparent) !important; }
-#tokens-content .kv-val.is-editing { background: color-mix(in srgb, var(--surface) 92%, transparent) !important; box-shadow: var(--shadow-inset-border) !important; }
-
-.tokens-log .log-time, .tokens-log .log-ctx { color: var(--text-subtle) !important; }
-
-/* Tokens / Permissions 主面板占满可视高度，避免底部露出背景色差 */
-#panel_tokens, #panel_permissions { min-height: var(--admin-panel-min-h, calc(100vh - var(--header-height))); background: var(--surface); }
-
-/* 审核窗口列表项（暗色/浅色自适应） */
-.approval-row {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--space-lg);
-  padding: var(--space-lg); margin-bottom: var(--space-md);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm); background: color-mix(in srgb, var(--surface) 92%, transparent);
-}
-.approval-left { display: flex; align-items: center; gap: var(--space-md); }
-.approval-img { width: var(--approval-img-size, 48px); height: var(--approval-img-size, 48px); border-radius: var(--radius-full); object-fit: cover; border: 1px solid var(--border) !important; background: var(--surface) !important; }
-.approval-title { font-weight: 600; color: var(--text) !important; }
-.approval-sub { font-size: var(--fs-sm); color: var(--text-subtle) !important; font-weight: 600; }
-.approval-right { display: flex; gap: var(--space-sm); }
-
-/* 空列表提示（遵循主题色） */
-.empty-hint { text-align: center; color: var(--text-subtle) !important; padding: var(--space-3xl); }
-.empty-hint.error { color: var(--danger) !important; }
-
-/* 计数徽标：背景继承父元素 */
-.count-badge { background: inherit !important; }
-
 /* 将池：深色模式下提高武将图标水印可见度 */
 html[data-theme="dark"] .container:hover .role_icon.dominator,
 html[data-theme="dark"] .container:hover .role_icon.not_dominator {
@@ -437,13 +388,6 @@ html[data-theme="dark"] .container:hover .role_icon.not_dominator {
 
 /* 使用 mask 渲染的武将图标：颜色随主题文字色变化 */
 .role_icon--mask { background-color: var(--text) !important; }
-
-/* 名片页权限徽标暗色适配（深红系） */
-html[data-theme="dark"] .badge.badge-permission {
-  color: #ffe5e5 !important; /* 更亮的浅红文字以提升对比 */
-  background: #450a0a !important; /* 更深的红底 */
-  border-color: #7f1d1d !important; /* 与浅色系一致的深红边框 */
-}
 
 /* 权限面板样式已迁至 style/panel/permissions/ */
 

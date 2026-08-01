@@ -10,14 +10,19 @@
   border-left-color: var(--token-accent, var(--border));
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-none);
-  opacity: 0;
-  transform: translateY(6px);
-  animation: token-card-in .36s ease both;
-  animation-delay: var(--enter-delay, 0ms);
   transition: box-shadow var(--dur-normal) var(--ease-default),
               transform var(--dur-normal) var(--ease-default);
   content-visibility: auto;
   contain-intrinsic-size: 0 160px;
+}
+
+/* 入场包装只承担时间线；边框、背景和交互始终由内部卡片绘制。 */
+#tokens-content .token-card-enter {
+  min-width: 0;
+  opacity: 0;
+  transform: translateY(6px);
+  animation: token-card-in .36s ease both;
+  animation-delay: var(--enter-delay, 0ms);
 }
 
 /* 身份首行保留新版去重结构，视觉沿用旧版卡片层级。 */
@@ -66,18 +71,26 @@
 }
 
 #tokens-content .token-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26em), 1fr));
+  align-items: start;
+  gap: 0.556em;
   margin: 0;
   padding: 0;
 }
 
-#tokens-content .token-list .token-card {
-  margin-bottom: 0.444em;
+#tokens-content .token-list > .token-card-enter {
+  margin: 0;
 }
 
-#tokens-content .token-list > .token-card:nth-child(odd) {
+#tokens-content .token-list > .token-card-enter[data-layout="wide"] {
+  grid-column: 1 / -1;
+}
+
+#tokens-content .token-list > .token-card-enter:nth-child(odd) {
   --token-accent: var(--token-accent-blue);
 }
 
-#tokens-content .token-list > .token-card:nth-child(even) {
+#tokens-content .token-list > .token-card-enter:nth-child(even) {
   --token-accent: var(--token-accent-green);
 }

@@ -44,6 +44,11 @@ window.Game = window.Game || {};
      * @param {'setup'|'online'|'play'|'none'} viewName
      */
     function switchGameView(viewName) {
+        const previousView = document.getElementById(VIEW_IDS[currentView]);
+        if (previousView && currentView !== viewName) {
+            window.textAnimationController?.finishAnimations?.(previousView);
+        }
+
         // 隐藏所有 view 容器
         Object.values(VIEW_IDS).forEach(id => setHidden(id, true));
 

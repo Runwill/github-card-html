@@ -5,11 +5,25 @@
  *   - 自动标记元素（h1/h2/h3/.indent/padding）：CSS 按类型设 --index
  *   - 手动标记容器（div/section/header 等）：JS 按顺序设 --index
  *   - 嵌套元素：CSS 按深度覆盖 --index
+ *
+ * 绘制路径：
+ *   阅读型标题和正文保留既有 transform 方向动画；高密度工作区的结构容器使用
+ *   .panel-enter-structure 在最终文档布局上执行合成位移；透明布局父层不绘制实体
+ *   薄幕，改由它的直接内容层淡入，避免填满卡片之间原本透明的留白。
  */
-@keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes fadeInScale { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
-@keyframes fadeInLeft { from { opacity: 0; transform: translateX(-30px); } to { opacity: 1; transform: translateX(0); } }
-@keyframes slideInFromRight { from { opacity: 0; transform: translateX(50px); } to { opacity: 1; transform: translateX(0); } }
+@property --_enter-tick {
+    syntax: '<number>';
+    inherits: false;
+    initial-value: 0;
+}
+
+@keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); --_enter-tick: 0; } to { opacity: 1; transform: translateY(0); --_enter-tick: 1; } }
+@keyframes fadeInUpComposited { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes moveInUpStructure { from { transform: translateY(20px); } to { transform: translateY(0); } }
+@keyframes fadeInStructureContent { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fadeInScale { from { opacity: 0; transform: scale(0.8); --_enter-tick: 0; } to { opacity: 1; transform: scale(1); --_enter-tick: 1; } }
+@keyframes fadeInLeft { from { opacity: 0; transform: translateX(-30px); --_enter-tick: 0; } to { opacity: 1; transform: translateX(0); --_enter-tick: 1; } }
+@keyframes slideInFromRight { from { opacity: 0; transform: translateX(50px); --_enter-tick: 0; } to { opacity: 1; transform: translateX(0); --_enter-tick: 1; } }
 @keyframes highlight { 0% { background-size: 0% 100%; } 100% { background-size: 100% 100%; } }
 
 .panel-enter-target {
@@ -21,11 +35,32 @@
     animation-play-state: paused;
 }
 
+/* 高密度结构容器：内容始终按最终不透明度绘制，只移动自身绘制位置。 */
+.panel-enter-target.panel-enter-structure {
+    position: relative;
+    inset-block-start: 0;
+    opacity: 1;
+    transform: translateY(20px);
+    animation-name: moveInUpStructure;
+}
+
+/* 淡入只作用于真实内容层；透明布局区域始终保持透明。 */
+.panel-enter-target.panel-enter-structure > * {
+    animation: fadeInStructureContent var(--animation-duration) var(--animation-easing) both;
+    animation-delay: min(calc(var(--index) * 50ms), 1.5s);
+    animation-play-state: paused;
+}
+
+/* 草稿等已验证适合合成移动的复杂工作区：恢复旧版连续运动，且不影响管理页结构动画。 */
+.panel-enter-target.panel-enter-composited {
+    animation-name: var(--panel-enter-animation, fadeInUpComposited);
+}
+
 /* 自动标记元素：按类型设 --index 和动画方向 */
-h1.panel-enter-target { --index: 0; animation-name: fadeInScale; }
+h1.panel-enter-target { --index: 0; --panel-enter-animation: fadeInScale; animation-name: fadeInScale; }
 h2.panel-enter-target { --index: 2; }
-h3.panel-enter-target { --index: 3; animation-name: fadeInLeft; }
-.indent.panel-enter-target { --index: 4; animation-name: slideInFromRight; transform: translateX(50px); }
+h3.panel-enter-target { --index: 3; --panel-enter-animation: fadeInLeft; animation-name: fadeInLeft; }
+.indent.panel-enter-target { --index: 4; --panel-enter-animation: slideInFromRight; animation-name: slideInFromRight; transform: translateX(50px); }
 padding.panel-enter-target { --index: 1; }
 
 /* 嵌套深度覆盖 --index */
@@ -35,14 +70,18 @@ padding padding.panel-enter-target { --index: 3; }
 padding padding padding.panel-enter-target { --index: 5; }
 
 .panel-enter-target.animate-in { animation-play-state: running; }
-
-/* 合成提示只属于实际播放期；结束后保留终帧，但不再保留合成提示。 */
-.panel-enter-target.animate-in:not(.animate-done) { will-change: transform, opacity; }
+.panel-enter-target.panel-enter-structure.animate-in > * { animation-play-state: running; }
 
 .panel-enter-target.animate-done:not(.animate-in) {
     opacity: 1 !important;
     transform: none !important;
+    inset-block-start: 0;
     animation: none !important;
+}
+
+.panel-enter-target.panel-enter-structure.animate-done:not(.animate-in) > * {
+    opacity: 1;
+    animation: none;
 }
 
 html { scroll-behavior: smooth; }

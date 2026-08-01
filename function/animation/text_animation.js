@@ -3,7 +3,7 @@
     // JS 自动发现标准内容标签（h1/h2/h3/.indent/padding）并标记，也支持手动加 class
 
     const TARGET = '.panel-enter-target';
-    const AUTO_TAGS = 'h1, h2, h3, .indent, padding';
+    const AUTO_TAGS = 'h1, h2, h3, .indent, padding:not(.panel-enter-skip)';
     const activeAnimationHandlers = new WeakMap();
     const hasStartupTokenLocator = (() => {
         try {
@@ -78,7 +78,10 @@
             unbindAnimationLifecycle(el);
             const handler = e => {
                 if (e.target !== el) return;
-                markAnimationDone(el, e.type === 'animationend');
+                // 正常结束后继续由 fill-mode 提供同一终帧，不改写可见节点状态；
+                // 浏览器会随活动动画结束自动释放合成层，避免完成 class 触发重绘。
+                if (e.type === 'animationend') unbindAnimationLifecycle(el);
+                else markAnimationDone(el);
             };
             activeAnimationHandlers.set(el, handler);
             el.addEventListener('animationend', handler);

@@ -50,7 +50,7 @@ html { scrollbar-gutter: stable both-edges; }
 
 /* ---------- 减少动画 ---------- */
 @media (prefers-reduced-motion: reduce) {
-  #tokens-content .token-card { animation: none !important; transform: none !important; }
+  #tokens-content .token-card-enter { animation: none !important; opacity: 1 !important; transform: none !important; }
   .tokens-toast { animation: none !important; opacity: 1 !important; transform: none !important; }
 }
 

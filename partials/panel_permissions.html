@@ -1,9 +1,9 @@
 <div class="tabs-panel admin-panel" id="panel_permissions">
   <div class="main">
     <main>
-      <padding class="permissions-workspace">
+      <padding class="permissions-workspace panel-enter-skip">
         <div class="admin-workspace" data-admin-workspace data-query-key="permissionsView" data-default-view="manage">
-          <div class="tokens-toolbar panel-enter-target">
+          <div class="tokens-toolbar panel-enter-target panel-enter-structure">
             <div class="admin-workspace__heading">
               <h2 data-i18n="permissions.title">权限</h2>
               <div class="admin-workspace__tabs" role="tablist" data-i18n-attr="aria-label" data-i18n-aria-label="permissions.workspace.label" aria-label="权限工作区">
@@ -20,7 +20,7 @@
             </div>
           </div>
           <section class="admin-workspace__view" id="permissions-manage-view" role="tabpanel" aria-labelledby="permissions-tab-manage" data-admin-workspace-view="manage">
-            <div id="perm-list" class="panel-enter-target"></div>
+            <div id="perm-list" class="panel-enter-target panel-enter-structure"></div>
             <div id="perm-message" class="modal-message" aria-live="polite"></div>
           </section>
           <section class="admin-workspace__view" id="permissions-log-view" role="tabpanel" aria-labelledby="permissions-tab-logs" data-admin-workspace-view="logs" hidden></section>

@@ -22,8 +22,12 @@ function initWorkspace(root) {
       tab.setAttribute('aria-selected', active ? 'true' : 'false');
       tab.tabIndex = active ? 0 : -1;
     });
+    let activeView = null;
     views.forEach(view => {
-      view.hidden = view.getAttribute('data-admin-workspace-view') !== viewName;
+      const shouldShow = view.getAttribute('data-admin-workspace-view') === viewName;
+      if (!shouldShow && !view.hidden) window.textAnimationController?.finishAnimations?.(view);
+      view.hidden = !shouldShow;
+      if (shouldShow) activeView = view;
     });
     root.querySelectorAll('[data-admin-workspace-tools]').forEach(tools => {
       tools.hidden = tools.getAttribute('data-admin-workspace-tools') !== viewName;
@@ -34,6 +38,10 @@ function initWorkspace(root) {
       if (viewName === fallback) url.searchParams.delete(queryKey);
       else url.searchParams.set(queryKey, viewName);
       window.history.replaceState(window.history.state, '', url);
+    }
+
+    if (options.animate !== false && activeView) {
+      window.textAnimationController?.replayAnimations?.(activeView);
     }
 
   };
@@ -58,7 +66,7 @@ function initWorkspace(root) {
   if (queryKey) {
     try { initial = new URL(window.location.href).searchParams.get(queryKey) || fallback; } catch (_) { }
   }
-  activate(initial, { syncUrl: false });
+  activate(initial, { syncUrl: false, animate: false });
 }
 
 whenDOMReady().then(() => whenPartialsReady()).then(() => {

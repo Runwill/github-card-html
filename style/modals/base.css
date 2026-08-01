@@ -22,13 +22,12 @@
   /* Reduced scale slightly, but keeping transform logic simple for overrides */
   transform: translate(-50%, -48%) scale(0.96); /* Removed !important to allow drag override */
   font-size: var(--modal-fs-2xl, 18px);
-  background: var(--surface, #fff);
+  background: var(--surface-soft, #fff);
+  color: var(--text, #2d3748);
   padding: var(--modal-pad-y, 1.333em) var(--modal-pad-x, 1.333em);
   border: 1px solid var(--border, #e2e8f0);
   border-radius: var(--radius-xl); /* More rounded corners */
-  box-shadow:
-    var(--shadow-elev-2),
-    0 0 0 1px rgba(0, 0, 0, 0.05); /* Subtle border ring */
+  box-shadow: var(--shadow-elev-3);
   z-index: var(--z-modal);
   max-width: var(--modal-max-w, 90%); max-height: var(--modal-max-h, 85%);
   overflow-y: auto;
@@ -99,6 +98,7 @@
   margin-top: 0;
   padding: 0 1.143em;
   border-radius: var(--radius-md);
+  color: var(--text-muted, #4a5568);
   text-align: center;
   font-size: var(--modal-fs-md);
   font-weight: 500;
@@ -137,14 +137,14 @@
 }
 
 .modal-message.success {
-  background: var(--toast-ok-bg, #f0fff4);
-  color: var(--toast-ok-text, #22543d);
-  border: 1px solid var(--toast-ok-border, #9ae6b4);
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+  color: var(--success);
+  border: 1px solid color-mix(in srgb, var(--success) 40%, transparent);
 }
 .modal-message.error {
-  background: var(--toast-err-bg, #fff5f5);
-  color: var(--toast-err-text, #c53030);
-  border: 1px solid var(--toast-err-border, #feb2b2);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  color: var(--danger);
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
 }
 
 /* Screen-reader only (accessibility) */
@@ -266,65 +266,39 @@
   letter-spacing: 0;
 }
 
-/* admin -> 黄系 */
-.badge.badge-admin {
-  color: #92400e;
-  background: #fef3c7;
-  border-color: #fcd34d;
-}
-html[data-theme="dark"] .badge.badge-admin {
-  color: #fcd34d;
-  background: rgba(180, 83, 9, 0.2);
-  border-color: rgba(245, 158, 11, 0.3);
+.badge[class*="badge-"] {
+  color: var(--_badge-color, var(--text));
+  background: var(--_badge-bg, var(--bg-start));
+  border-color: var(--_badge-border, var(--border));
 }
 
-/* moderator -> 紫系 */
-.badge.badge-moderator {
-  color: #5b21b6;
-  background: #ede9fe;
-  border-color: #c4b5fd;
-}
-html[data-theme="dark"] .badge.badge-moderator {
-  color: #c4b5fd;
-  background: rgba(109, 40, 217, 0.2);
-  border-color: rgba(139, 92, 246, 0.3);
-}
+/* Role colors: one renderer, theme-scoped values. */
+.badge.badge-admin      { --_badge-color: #92400e; --_badge-bg: #fef3c7; --_badge-border: #fcd34d; }
+.badge.badge-moderator  { --_badge-color: #5b21b6; --_badge-bg: #ede9fe; --_badge-border: #c4b5fd; }
+.badge.badge-user       { --_badge-color: #0f766e; --_badge-bg: #ccfbf1; --_badge-border: #99f6e4; }
+.badge.badge-guest      { --_badge-color: var(--text-muted); --_badge-bg: var(--bg-end); --_badge-border: var(--border); }
+.badge.badge-permission { --_badge-color: #991b1b; --_badge-bg: #fee2e2; --_badge-border: #fecaca; }
 
-/* user -> 蓝绿色系（teal） */
-.badge.badge-user {
-  color: #0f766e;
-  background: #ccfbf1;
-  border-color: #99f6e4;
-}
-html[data-theme="dark"] .badge.badge-user {
-  color: #5eead4;
-  background: rgba(15, 118, 110, 0.2);
-  border-color: rgba(20, 184, 166, 0.3);
-}
+html[data-theme="dark"] .badge.badge-admin      { --_badge-color: #fcd34d; --_badge-bg: rgba(180, 83, 9, 0.2); --_badge-border: rgba(245, 158, 11, 0.3); }
+html[data-theme="dark"] .badge.badge-moderator  { --_badge-color: #c4b5fd; --_badge-bg: rgba(109, 40, 217, 0.2); --_badge-border: rgba(139, 92, 246, 0.3); }
+html[data-theme="dark"] .badge.badge-user       { --_badge-color: #5eead4; --_badge-bg: rgba(15, 118, 110, 0.2); --_badge-border: rgba(20, 184, 166, 0.3); }
+html[data-theme="dark"] .badge.badge-guest      { --_badge-color: #94a3b8; --_badge-bg: rgba(71, 85, 105, 0.2); --_badge-border: rgba(148, 163, 184, 0.2); }
+html[data-theme="dark"] .badge.badge-permission { --_badge-color: #ffe5e5; --_badge-bg: #450a0a; --_badge-border: #7f1d1d; }
 
-/* guest -> 灰白系 */
-.badge.badge-guest {
-  color: var(--text-muted);
-  background: var(--bg-end);
-  border-color: var(--border);
+/* Approval rows shared by the approval modal and permissions panel. */
+.approval-row {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-lg);
+  padding: var(--space-lg); margin-bottom: var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm); background: color-mix(in srgb, var(--surface) 92%, transparent);
 }
-html[data-theme="dark"] .badge.badge-guest {
-  color: #94a3b8;
-  background: rgba(71, 85, 105, 0.2);
-  border-color: rgba(148, 163, 184, 0.2);
-}
-
-/* Permission badge (deep red series) */
-.badge.badge-permission {
-  color: #991b1b;
-  background: #fee2e2;
-  border-color: #fecaca;
-}
-html[data-theme="dark"] .badge.badge-permission {
-  color: #fca5a5;
-  background: rgba(153, 27, 27, 0.2);
-  border-color: rgba(248, 113, 113, 0.3);
-}
+.approval-left { display: flex; align-items: center; gap: var(--space-md); }
+.approval-img { width: var(--approval-img-size, 48px); height: var(--approval-img-size, 48px); border-radius: var(--radius-full); object-fit: cover; border: 1px solid var(--border); background: var(--surface); }
+.approval-title { font-weight: 600; color: var(--approval-title-color, var(--text)); }
+.approval-sub { font-size: var(--fs-sm); color: var(--text-subtle); font-weight: 600; }
+.approval-right { display: flex; gap: var(--space-sm); }
+.empty-hint { text-align: center; color: var(--text-subtle); padding: var(--space-3xl); }
+.empty-hint.error { color: var(--danger); }
 
 /* =========================================
    Tokens Modal Shared (create & edit)

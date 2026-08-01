@@ -1,10 +1,11 @@
 /* style/panel/tokens/summary.css -- 词元类型导航与主从工作区
- * 尺寸链：视口 → --tp-fs-2xl / --tp-fs-base → em 内距与间距。
+ * 尺寸链：栏宽 ← --tokens-summary-w（视口宽度）；布局间距 ← --tp-fs-2xl；
+ *          分类行字号 ← --tokens-summary-fs，行内距与标签字号继承分类行。
  */
 
 .tokens-management-layout {
   display: grid;
-  grid-template-columns: minmax(9.5em, 13em) minmax(0, 1fr);
+  grid-template-columns: var(--tokens-summary-w, clamp(112px, 7.322vw, 148px)) minmax(0, 1fr);
   align-items: start;
   gap: 0.889em;
   font-size: var(--tp-fs-2xl, 18px);
@@ -16,10 +17,14 @@
 }
 
 #tokens-summary {
+  position: sticky;
+  top: calc(var(--header-height) + 0.556em);
+  z-index: var(--z-highlight);
   min-width: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   scrollbar-width: thin;
@@ -40,6 +45,7 @@
   animation: none;
   transition: none;
   transform: none;
+  background: inherit;
 }
 
 #tokens-summary .type-tile {
@@ -52,8 +58,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.667em;
-  padding: 0.667em 0.778em;
+  gap: 0.727em;
+  padding: 0.615em 0.727em;
   overflow: hidden;
   color: var(--text);
   background: var(--surface);
@@ -61,6 +67,8 @@
   border-bottom: 1px solid var(--border);
   border-radius: var(--radius-none);
   font: inherit;
+  font-size: var(--tokens-summary-fs, 13px);
+  line-height: var(--lh-tight);
   text-align: left;
   cursor: pointer;
   outline: none;
@@ -75,14 +83,14 @@
 #tokens-summary .type-tile__label {
   overflow: hidden;
   color: var(--text-muted);
-  font-size: var(--tp-fs-sm, 12px);
+  font-size: inherit;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 #tokens-summary .type-tile__value {
   color: var(--text-muted);
-  font-size: var(--tp-fs-base, 13px);
+  font-size: 0.923em;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -165,6 +173,7 @@
     grid-auto-flow: column;
     grid-auto-columns: minmax(7.5em, 1fr);
     overflow-x: auto;
+    overflow-y: hidden;
     border-radius: var(--radius-sm);
   }
 

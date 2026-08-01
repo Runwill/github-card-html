@@ -257,7 +257,7 @@ Foundation Sites CSS（`Foundation-Sites-CSS/css/foundation.css`）对部分元�
 :root {
   --tp-fs-md:         clamp(11px, 1.477vh, 16px);     /* 字号 → vh */
   --tokens-input-h:   clamp(24px, 3.797vh, 40px);     /* 输入框高度 → vh */
-  --tokens-kv-key-w:  clamp(80px, 8.368vw, 180px);    /* 键名列宽 → vw */
+  --tokens-kv-key-w:  clamp(80px, 6.276vw, 120px);    /* 键名列宽 → vw */
   --radius-md:        clamp(4px, 0.843882vh, 10px);   /* 圆角 → vh，基准 8px */
 }
 ```
@@ -289,7 +289,7 @@ html.force-landscape {
   --tokens-log-max-h:clamp(140px, 27.426vw, 300px);
 
   /* 横向尺寸：正常模式跟随窗口宽度(vw)，横屏后视觉宽度=物理高度→换 vh */
-  --tokens-kv-key-w: clamp(80px, 8.368vh, 180px);
+  --tokens-kv-key-w: clamp(80px, 6.276vh, 120px);
 }
 ```
 

@@ -102,22 +102,9 @@
   transform: scaleX(1);
 }
 
-.admin-panel .admin-workspace__view:not([hidden]) {
-  animation: admin-workspace-enter var(--dur-normal) var(--ease-decel) both;
-}
-
 .admin-panel [data-admin-workspace-tools][hidden],
 .admin-panel .admin-workspace__view[hidden] {
   display: none;
-}
-
-@keyframes admin-workspace-enter {
-  from { opacity: 0; transform: translateY(0.25em); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .admin-panel .admin-workspace__view:not([hidden]) { animation: none; }
 }
 
 @container (max-width: 47.5rem) {

@@ -25,6 +25,7 @@ import { LogUtils, esc, parseTimeValue } from '../../log_utils.js?v=202607270310
         bodyId: 'tokens-log',
         titleKey: 'tokens.log.title',
         mount,
+        panelClass: 'tokens-log panel-enter-composited',
         showHeader: false
       });
 
