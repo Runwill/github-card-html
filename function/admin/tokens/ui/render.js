@@ -6,6 +6,20 @@
   const { apiJson, COLLECTIONS, COLLECTION_TYPES, getAuth } = T;
   const { filterByQuery, HIDE_KEYS } = T;
 
+  const isPlainObject = (value) => value && typeof value === 'object' && !Array.isArray(value);
+  function isShallowObjectArray(value){
+    return Array.isArray(value) && value.length > 0 && value.every(item =>
+      isPlainObject(item) &&
+      Object.values(item).every(field => field == null || typeof field !== 'object')
+    );
+  }
+  function isShallowSegmentArray(key, value){
+    return (key === 'part' || key === 'parts') && isShallowObjectArray(value);
+  }
+  function isShallowAliasArray(key, value){
+    return key === 'epithet' && isShallowObjectArray(value);
+  }
+
   function syncActiveTypeFromUrl(){
     if(state.__activeTypeUrlInitialized) return;
     state.__activeTypeUrlInitialized = true;
@@ -26,7 +40,7 @@
 
   // 以键值对树形形式渲染对象；支持缩略模式
   function renderKV(obj, accent=null, basePath='', hiddenRootKeys=null){
-    const isObj=(v)=> v && typeof v==='object' && !Array.isArray(v);
+    const isObj=isPlainObject;
     if(!obj || typeof obj!=='object'){
       const bp=esc(basePath);
       return `<div class="kv-row" data-path="${bp}"><div class="kv-key">value</div><div class="kv-val" data-path="${bp}" data-type="${typeof obj}">${esc(obj)}</div><div class="kv-actions"><button class="btn-inline-action btn-del">删除</button></div></div>`;
@@ -56,6 +70,25 @@
       const hideLabel = state.compactMode && (k === 'epithet' || k === 'part' || k === 'parts');
 
       if(Array.isArray(v)){
+        if(!basePath && isShallowSegmentArray(k, v)){
+          const items = v.map((item, idx) => {
+            const idxHtml = state.compactMode ? '' : `<div class="arr-index token-sequence__index">#${idx}</div>`;
+            return `<div class="arr-item token-sequence__item">${idxHtml}<div class="token-card-enter token-sequence__enter"><div class="token-sequence__segment">${renderKV(item, accent, `${curPath}.${idx}`)}</div></div></div>`;
+          }).join('');
+          const style = accent? ` style="--token-accent:${esc(accent)}"`: '';
+          const titleHtml = hideLabel ? '' : `<div class="nest-title token-sequence__title">${esc(k)} [${v.length}]</div>`;
+          parts.push(`<div class="nest-block token-sequence"${style}>${titleHtml}<div class="nest-body token-sequence__track">${items}</div></div>`);
+          continue;
+        }
+        if(!basePath && isShallowAliasArray(k, v)){
+          const items = v.map((item, idx) =>
+            `<div class="token-card-enter token-aliases__enter"><div class="token-aliases__item">${renderKV(item, accent, `${curPath}.${idx}`)}</div></div>`
+          ).join('');
+          const style = accent? ` style="--token-accent:${esc(accent)}"`: '';
+          const titleHtml = hideLabel ? '' : `<div class="nest-title token-aliases__title">${esc(k)}</div>`;
+          parts.push(`<div class="nest-block token-aliases"${style}>${titleHtml}<div class="nest-body token-aliases__track">${items}</div></div>`);
+          continue;
+        }
         // 缩略模式下也展开
         const items = v.map((it, idx)=>{
           if(isObj(it) || Array.isArray(it)){
@@ -109,11 +142,19 @@
   function cardLayout(obj){
     if(!obj || typeof obj !== 'object') return 'compact';
     const visibleKeys = Object.keys(obj).filter(key => !HIDE_KEYS.has(key));
+    const segmentKey = visibleKeys.find(key => isShallowSegmentArray(key, obj[key]));
+    const aliasKey = visibleKeys.find(key => isShallowAliasArray(key, obj[key]));
     const hasStructuredValue = visibleKeys.some(key => {
       const value = obj[key];
-      return value && typeof value === 'object';
+      return value && typeof value === 'object' && key !== segmentKey && key !== aliasKey;
     });
-    return hasStructuredValue || visibleKeys.length > 6 ? 'wide' : 'compact';
+    if(hasStructuredValue || visibleKeys.length > 6) return 'wide';
+    if(segmentKey){
+      const segmentCount = obj[segmentKey].length;
+      if(segmentCount >= 3) return 'wide';
+      if(segmentCount === 2) return 'medium';
+    }
+    return 'compact';
   }
   // 词元身份只在首行表达一次，其余区域继续渲染可编辑属性树。
   function cardShell(coll, obj, innerHtml){

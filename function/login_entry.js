@@ -6,5 +6,5 @@ import './i18n/i18n.js?v=202607261908';
 import './api/endpoints.js?v=202607261908';
 import './ui/theme_toggle_button.js?v=202607261908';
 import './ui/lang_toggle_button.js?v=202607261908';
-import './auth/login.js?v=202607261908';
+import './auth/login.js?v=202608230003';
 import './auth/backend_toggle.js?v=202607261908';

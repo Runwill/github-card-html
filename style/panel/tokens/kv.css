@@ -50,13 +50,15 @@
   color: var(--text-muted);
   font-size: 0.889em;
   font-weight: 600;
-  word-break: break-all;
+  overflow-wrap: anywhere;
+  word-break: normal;
 }
 
 #tokens-content .kv-val {
   color: var(--text);
   white-space: pre-wrap;
-  word-break: break-all;
+  overflow-wrap: anywhere;
+  word-break: normal;
   line-height: var(--lh-tight);
   padding-right: 0;
   box-sizing: border-box;
@@ -116,7 +118,8 @@
   resize: none;
   overflow: hidden;
   white-space: pre-wrap;
-  word-break: break-word;
+  overflow-wrap: anywhere;
+  word-break: normal;
   line-height: var(--lh-tight);
   min-height: 0;
   display: block;

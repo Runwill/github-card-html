@@ -42,6 +42,88 @@
   margin-bottom: 0.333em;     /* 4/12 — 基于 --tp-fs-sm */
 }
 
+/* 浅层 part/parts 是有序语义段，不再按通用嵌套卡片纵向堆叠。 */
+#tokens-content .token-sequence {
+  padding-left: 0;
+  border-left: none;
+}
+
+#tokens-content .token-sequence__title {
+  margin-bottom: 0.462em;
+}
+
+#tokens-content .token-sequence__track {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18em), 1fr));
+  align-items: stretch;
+  gap: 0.444em;
+}
+
+#tokens-content .token-sequence__item {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  margin: 0;
+}
+
+#tokens-content .token-sequence__index {
+  margin: 0 0 0.333em;
+  color: color-mix(in srgb, var(--token-accent) 72%, var(--text-muted));
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+#tokens-content .token-sequence__enter {
+  min-height: 0;
+}
+
+#tokens-content .token-sequence__segment {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 0.333em 0.556em 0.222em;
+  border-top: 2px solid var(--token-accent);
+  background: color-mix(in srgb, var(--token-accent) 3%, transparent);
+}
+
+#tokens-content .token-sequence__segment .kv-row {
+  grid-template-columns: 5.125em minmax(0, 1fr) auto;
+  gap: 0.25em;
+  padding-block: 0.278em;
+}
+
+/* 浅层 epithet 是同一词元的并列别称，不使用有序片段的编号和序列线。 */
+#tokens-content .token-aliases {
+  padding-left: 0;
+  border-left: none;
+}
+
+#tokens-content .token-aliases__title {
+  margin-bottom: 0.462em;
+}
+
+#tokens-content .token-aliases__track {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10em), 1fr));
+  gap: 0.333em;
+}
+
+#tokens-content .token-aliases__enter {
+  min-width: 0;
+}
+
+#tokens-content .token-aliases__item {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 0.222em 0.444em;
+  border-left: 2px solid color-mix(in srgb, var(--token-accent) 72%, var(--border));
+  background: color-mix(in srgb, var(--token-accent) 3%, transparent);
+}
+
+#tokens-content .token-aliases__item .kv-row {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding-block: 0.222em;
+}
+
 /* 确保容器不重置变量，不阻断继承 */
 #tokens-content .arr-item,
 #tokens-content .nest-body {

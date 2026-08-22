@@ -1,5 +1,17 @@
 // 登录与注册页逻辑（独立于首页）
 
+function revealLoginPanel() {
+  const panel = document.getElementById('login-container');
+  if (!panel || panel.classList.contains('show')) return;
+  requestAnimationFrame(() => panel.classList.add('show'));
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', revealLoginPanel, { once: true });
+} else {
+  revealLoginPanel();
+}
+
 function applyMessageType(el, type) {
   el.className = type ? 'modal-message ' + type : 'modal-message';
 }
