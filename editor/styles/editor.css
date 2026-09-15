@@ -13,14 +13,14 @@
   --draft-fs-page: clamp(10px, 1.899vh, 20px);        /* 基准 18px */
   --draft-fs-control: clamp(9px, 1.477vh, 16px);      /* 基准 14px */
   --draft-live-min-h: clamp(150px, 23.207vh, 220px);  /* 基准 220px */
-  --draft-page-h: clamp(560px, 88.500vh, 840px);      /* 基准接近当前页签可用高度 */
+  --draft-page-h: clamp(560px, calc(100dvh - var(--header-height) - var(--footer-safe-bottom) - 2rem), 840px);
 }
 
 html.force-landscape {
   --draft-fs-page: clamp(10px, 1.899vw, 20px);
   --draft-fs-control: clamp(9px, 1.477vw, 16px);
   --draft-live-min-h: clamp(150px, 23.207vw, 220px);
-  --draft-page-h: clamp(560px, 88.500vw, 840px);
+  --draft-page-h: clamp(280px, calc(100vw - var(--header-height) - var(--footer-safe-bottom) - 2rem), 840px);
 }
 
 .editor-context {

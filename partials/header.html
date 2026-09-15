@@ -1,8 +1,8 @@
 <header id="header">
   <div class="workspace-shell">
     <div id="header_title">
-      <button id="menu-toggle" type="button" data-i18n-attr="aria-label" data-i18n-aria-label="workspace.openMenu">
-        <span class="workspace-brand__mark" aria-hidden="true">CH</span>
+      <button id="menu-toggle" type="button" aria-controls="sidebar-menu" aria-expanded="false" data-i18n-attr="aria-label" data-i18n-aria-label="workspace.openMenu">
+        <span class="workspace-menu__icon" aria-hidden="true"></span>
         <span class="workspace-brand__copy">
           <strong data-i18n="workspace.brandLabel">规则工作台</strong>
           <small>CARD HTML</small>
@@ -20,6 +20,10 @@
         <li class="tabs-title"><a class="title-a" data-tabs-target="panel_tokens" data-i18n="nav.tokens">词元</a></li>
         <li class="tabs-title"><a class="title-a" data-tabs-target="panel_permissions" data-i18n="nav.permissions">权限</a></li>
         <li class="tabs-title"><a class="title-a" data-tabs-target="panel_game" data-i18n="nav.game">对局</a></li>
+        <li class="workspace-nav-indicator" aria-hidden="true">
+          <span class="workspace-nav-indicator__line"></span>
+          <span class="workspace-nav-indicator__diamond"></span>
+        </li>
       </ul>
     </nav>
 

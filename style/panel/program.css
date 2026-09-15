@@ -187,7 +187,6 @@ html.force-landscape {
   max-width: 100%;
   margin: 0;
   padding: 2.25em 0 calc(var(--footer-safe-bottom, 2rem) + 1.4em);
-  font-family: var(--font-ui);
   font-size: var(--program-ui-fs);
 }
 

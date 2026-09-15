@@ -3,6 +3,7 @@
   var activeContext = null;
   var readyPromise = null;
   var resourceCache = new Set();
+  var fontPromises = new Map();
 
   function detectContext(){
     return /(?:^|\/)login\.html(?:$|[?#])/.test(location.pathname) ? 'login' : 'app';
@@ -81,7 +82,14 @@
 
   function loadFont(family, text){
     if (!family || !document.fonts || typeof document.fonts.load !== 'function') return Promise.resolve();
-    return document.fonts.load("1em '" + family + "'", text || family).catch(function(){});
+    var query = "1em '" + family + "'";
+    var sample = text || family;
+    var key = query + '\n' + sample;
+    if (document.fonts.check(query, sample)) return Promise.resolve();
+    if (!fontPromises.has(key)) {
+      fontPromises.set(key, document.fonts.load(query, sample).catch(function(){}));
+    }
+    return fontPromises.get(key);
   }
 
   function decodeImage(url){

@@ -60,6 +60,8 @@ window.addEventListener('resize', applyLoadingTitleSpacing)
 // 加载状态跟踪
 // domReady/resourcesReady/fontsReady/replacementsReady：四条件满足且 canComplete=true 时触发完成
 let domReady=false, resourcesReady=false, fontsReady=false, replacementsReady=false, canComplete=false, completionStarted=false
+let resolvePageRevealReady
+window.pageRevealReady = new Promise(resolve => { resolvePageRevealReady = resolve })
 
 function finishReplacements(){ replacementsReady=true; attemptCompletion() }
 function finishFonts(){ fontsReady=true; attemptCompletion() }
@@ -91,6 +93,8 @@ function completeProgressBar(){
         setTimeout(()=>{
             overlay.classList.add('fade-out')
             window.textAnimationController?.startAnimations?.()
+            resolvePageRevealReady?.()
+            resolvePageRevealReady=null
             setTimeout(()=>{ overlay.style.display='none' },3000)
         },400)
     },0)
@@ -145,9 +149,11 @@ watchReplacementsReady()
 function watchFontsReady(){
     try{
         if(document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function'){
-            // 严格等待：全局字体就绪 + 关键字体（康熙）加载完毕
+            // 严格等待：全局字体就绪 + 加载页子集字体加载完毕
             const allFontsReady = document.fonts.ready
-            const keyFontPromise = document.fonts.load("1em '康熙'").catch(()=>{})
+            const keyFontPromise = document.fonts.check("1em '康熙加载'", loadingTitleText)
+                ? Promise.resolve()
+                : document.fonts.load("1em '康熙加载'", loadingTitleText).catch(()=>{})
             Promise.all([allFontsReady, keyFontPromise]).then(()=>{ applyLoadingTitleSpacing(); finishFonts() })
         } else {
             // 不支持 FontFaceSet：不阻塞完成

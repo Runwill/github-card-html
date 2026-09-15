@@ -5,10 +5,20 @@
   // 记录当前进行中的滚动+高亮操作，便于在切换 panel 时取消
   let __currentOp = null;
   let __opSeq = 0;
+  let __cancelShortScroll = null;
+  let __panelSelectGuardSeq = 0;
+
+  function cancelShortScroll(){
+    if (!__cancelShortScroll) return
+    const cancel = __cancelShortScroll
+    __cancelShortScroll = null
+    try { cancel() } catch(_) {}
+  }
 
   function cancelCurrentOp(){
     const op = __currentOp;
     __currentOp = null;
+    cancelShortScroll()
     if (!op) return;
     try { op.settle && op.settle.cancel(); } catch(_) {}
     try { op.removeOverlay && op.removeOverlay(); } catch(_) {}
@@ -51,6 +61,92 @@
   }
 
   function viewportHeight(){ return window.innerHeight || document.documentElement.clientHeight }
+
+  function completedScrollController(status = 'complete'){
+    return { completion: Promise.resolve(status) }
+  }
+
+  // 原生 smooth 在短距离时会把加速与减速压进很短的时间；仅为短距补足节奏，
+  // 中长距离继续交给浏览器，保留现有长距离滚动手感。
+  function scrollToWithShortDistanceTuning(targetY, behavior){
+    targetY = Math.max(0, targetY)
+    cancelShortScroll()
+    const startY = window.scrollY || window.pageYOffset || 0
+    const delta = targetY - startY
+    const distance = Math.abs(delta)
+    let reduceMotion = false
+    try { reduceMotion = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches } catch(_) {}
+    const shortLimit = Math.min(720, viewportHeight() * 0.85)
+    // 已经接近理想阅读位置时不移动整个视口；目标高亮足以完成定位反馈。
+    const settleDeadZone = Math.max(16, Math.min(32, viewportHeight() * 0.045))
+    if (distance <= settleDeadZone) return completedScrollController()
+    if (reduceMotion) {
+      window.scrollTo({ top: targetY, behavior: 'instant' })
+      return completedScrollController()
+    }
+    if (behavior !== 'smooth' || distance >= shortLimit) {
+      window.scrollTo({ top: targetY, behavior: behavior })
+      return behavior === 'smooth' ? null : completedScrollController()
+    }
+
+    const duration = 360 + 140 * Math.sqrt(distance / Math.max(1, shortLimit))
+    const startedAt = performance.now()
+    let frameId = 0
+    let completed = false
+    let resolveCompletion
+    const completion = new Promise(resolve => { resolveCompletion = resolve })
+    const finalY = Math.round(targetY)
+    let lastY = Math.round(startY)
+    const scrollKeys = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '])
+    const cleanup = () => {
+      if (frameId) cancelAnimationFrame(frameId)
+      window.removeEventListener('wheel', cancelFromInput, true)
+      window.removeEventListener('touchstart', cancelFromInput, true)
+      window.removeEventListener('keydown', cancelOnKey, true)
+      if (__cancelShortScroll === cancel) __cancelShortScroll = null
+    }
+    const complete = status => {
+      if (completed) return
+      completed = true
+      cleanup()
+      resolveCompletion(status)
+    }
+    const cancel = () => {
+      complete('cancelled')
+    }
+    const cancelFromInput = () => {
+      cancel()
+      const op = __currentOp
+      __currentOp = null
+      try { op?.settle?.cancel?.() } catch(_) {}
+      try { op?.removeOverlay?.() } catch(_) {}
+    }
+    const cancelOnKey = event => { if (scrollKeys.has(event.key)) cancelFromInput() }
+    const step = now => {
+      if (completed) return
+      const progress = Math.min(1, (now - startedAt) / duration)
+      // 时间轴轻微前置，再用五次 smootherstep 保证首尾速度与加速度都归零。
+      const skewed = progress + 0.35 * progress * (1 - progress)
+      const eased = skewed * skewed * skewed * (10 + skewed * (-15 + 6 * skewed))
+      const nextY = progress >= 1 ? finalY : Math.round(startY + delta * eased)
+      if (nextY !== lastY) {
+        lastY = nextY
+        window.scrollTo({ top: nextY, left: 0, behavior: 'instant' })
+      }
+      // 最后一个可见像素到达时即视为完成，不保留无视觉位移的空尾帧。
+      if (nextY === finalY) {
+        complete('complete')
+        return
+      }
+      frameId = requestAnimationFrame(step)
+    }
+    __cancelShortScroll = cancel
+    window.addEventListener('wheel', cancelFromInput, { capture: true, passive: true })
+    window.addEventListener('touchstart', cancelFromInput, { capture: true, passive: true })
+    window.addEventListener('keydown', cancelOnKey, true)
+    frameId = requestAnimationFrame(step)
+    return { completion }
+  }
 
   function parseScrollLength(raw, allowPercent){
     if (!raw) return null
@@ -145,11 +241,11 @@
     } catch(e) { return true }
   }
 
-  function finishPanelEnterAnimation(panelId){
+  function replayPanelEnterAnimation(panelId, focusTarget){
     try {
       const id = String(panelId || '').replace(/^#/, '')
       const panel = id ? document.getElementById(id) : null
-      if (panel) window.textAnimationController?.finishAnimations?.(panel)
+      if (panel && focusTarget) window.textAnimationController?.replayForNavigation?.(panel, focusTarget)
     } catch(_) {}
   }
 
@@ -165,26 +261,29 @@
   // 执行滚动：默认改为居中；若需顶部对齐，可传 opts.center === false
   // switching 为 true 时（跨面板跳转），应用滚动距离上限
   function performScroll(targetElem, opts, switching){
-    if (!targetElem) return
+    if (!targetElem) return null
     const behavior = (opts && opts.behavior) || 'smooth'
     const center = (opts && Object.prototype.hasOwnProperty.call(opts, 'center')) ? !!opts.center : true
     if (center) {
       const top = centerOffsetFor(targetElem, resolveCenterBias(opts))
-      if (switching) cappedScrollTo(top, behavior)
-      else window.scrollTo({ top, behavior })
-      return
+      if (switching) {
+        cappedScrollTo(top, behavior)
+        return null
+      }
+      return scrollToWithShortDistanceTuning(top, behavior)
     }
     if (switching) {
       const rect = targetElem.getBoundingClientRect()
       const scrollTop = window.pageYOffset || document.documentElement.scrollTop || 0
       cappedScrollTo(rect.top + scrollTop, behavior)
-      return
+      return null
     }
     try { targetElem.scrollIntoView({ behavior }) } catch(e) { targetElem.scrollIntoView() }
+    return null
   }
 
   // 内部抽象：调度高亮条显示（管理延迟与生命周期）
-  function scheduleRowHighlight(scrollTarget, panelId, switching, opts) {
+  function scheduleRowHighlight(scrollTarget, panelId, switching, opts, scrollController) {
     const enableRowHighlight = !(opts && opts.highlightRow === false)
     if (!scrollTarget || !enableRowHighlight) return
       const behavior = (opts && opts.behavior) || 'smooth'
@@ -201,6 +300,15 @@
         }
       }
       if (behavior === 'smooth') {
+        if (scrollController?.completion) {
+          let cancelled = false
+          const settleCtrl = { cancel: function(){ cancelled = true } }
+          __currentOp = { id: myOpId, panelId, settle: settleCtrl, removeOverlay: null }
+          scrollController.completion.then(status => {
+            if (!cancelled && status === 'complete') fire()
+          })
+          return
+        }
         const sd = (opts && typeof opts.rowSettleDelay === 'number') ? opts.rowSettleDelay : (switching ? textEnterDurationMs() : undefined)
         const settleCtrl = onScrollSettled(fire, sd)
         __currentOp = { id: myOpId, panelId, settle: settleCtrl, removeOverlay: null }
@@ -220,22 +328,22 @@
 
     // 2. 切换 Tab (并判断是否跨面板)
     const switching = panelId ? !isPanelActive(panelId) : false
-    // 跨面板时设置标记，告知 panel_scroll_memory 跳过恢复（后续由 performScroll 接管滚动）
-    if (switching) window.__scrollActionActive = true
-    selectTab(panelId)
-    if (switching) finishPanelEnterAnimation(panelId)
-    if (switching) window.__scrollActionActive = false
+    // 当前面板不再重复点击活动页签，否则 panel_scroll_memory 会启动一次回到旧位置的滚动。
+    // 真正跨面板时将 guard 保留到延迟恢复任务执行完，由本模块继续作为唯一滚动 owner。
+    if (switching) selectTabForScrollAction(panelId)
 
     // 3. 展开路径上的折叠区域
     try { expandCollapsibleAncestorsIfNeeded(scrollTarget) } catch(_) {}
 
     // 强制浏览器重排布局，确保新面板已完成渲染，后续滚动能正确生效
     void document.documentElement.scrollHeight
-    // 4. 执行滚动（跨面板时启用距离上限）
-    performScroll(scrollTarget, opts, switching)
+    // 4. 只有真正进入另一个面板或冷启动深链揭幕时才重播目标阅读组；
+    // 普通同面板定位只承担滚动与高亮，不能把已在阅读的正文重新解释为“入场”。
+    if (switching || opts?.replayEnter === true) replayPanelEnterAnimation(panelId, scrollTarget)
+    const scrollController = performScroll(scrollTarget, opts, switching)
 
     // 5. 调度高亮
-    scheduleRowHighlight(scrollTarget, panelId, switching, opts)
+    scheduleRowHighlight(scrollTarget, panelId, switching, opts, scrollController)
   }
 
   function findFirstTarget($matches, closestSelector){
@@ -335,6 +443,17 @@
     }
   }
 
+  // 程序化定位切换面板时，滚动由本模块接管。guard 必须保留到当前任务末尾，
+  // 才能覆盖 panel_scroll_memory 点击监听器安排的 setTimeout(0) 恢复。
+  function selectTabForScrollAction(panelId){
+    const guardId = ++__panelSelectGuardSeq
+    window.__scrollActionActive = true
+    selectTab(panelId)
+    setTimeout(() => {
+      if (__panelSelectGuardSeq === guardId) window.__scrollActionActive = false
+    }, 0)
+  }
+
   function clearStartupTokenLocator(){
     try {
       const url = new URL(window.location.href)
@@ -368,9 +487,12 @@
     const locator = readStartupTokenLocator()
     if (!locator) return
     const run = () => {
-      waitForReplacementsReady().then(() => {
+      Promise.all([
+        waitForReplacementsReady(),
+        Promise.resolve(window.pageRevealReady).catch(()=>{})
+      ]).then(() => {
         requestAnimationFrame(() => {
-          applyTokenLocator(locator, { behavior: 'smooth', stop: true })
+          applyTokenLocator(locator, { behavior: 'smooth', stop: true, replayEnter: true })
           clearStartupTokenLocator()
         })
       })
@@ -400,13 +522,14 @@
     })
   }
 
-  function primeReturnPanel(panelId){
+  function primeReturnPanel(panelId, replay){
     if (!panelId) return
     const switching = !isPanelActive(panelId)
-    if (switching) window.__scrollActionActive = true
-    selectTab(panelId)
-    if (switching) finishPanelEnterAnimation(panelId)
-    if (switching) window.__scrollActionActive = false
+    if (switching) selectTabForScrollAction(panelId)
+    if (replay) {
+      const panel = document.getElementById(String(panelId).replace(/^#/, ''))
+      requestAnimationFrame(() => window.textAnimationController?.replayAnimations?.(panel))
+    }
   }
 
   function sendTokenDetailReturnAck(data, reply){
@@ -424,7 +547,7 @@
     if (!data || data.source !== TOKEN_DETAIL_CHANNEL) return false
     if (data.type === 'return-ack') return false
     if (data.type === 'back') {
-      primeReturnPanel(data.panelId || 'panel_tokens')
+      primeReturnPanel(data.panelId || 'panel_tokens', true)
       focusAfterReturnTargetReady()
       sendTokenDetailReturnAck(data, reply)
       return true
@@ -435,7 +558,7 @@
       return true
     }
     if (data.type === 'locator') {
-      primeReturnPanel(data.locator && data.locator.panelId)
+      primeReturnPanel(data.locator && data.locator.panelId, false)
       focusAfterReturnTargetReady()
       sendTokenDetailReturnAck(data, reply)
       runTokenLocator(data.locator)

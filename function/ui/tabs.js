@@ -15,6 +15,31 @@
   const startupPanel=()=>{
     try { return new URL(window.location.href).searchParams.get('openPanel') || ''; } catch(_) { return ''; }
   };
+  const syncNavIndicator=()=>{
+    const tabs = document.getElementById('main-tabs');
+    const indicator = tabs?.querySelector('.workspace-nav-indicator');
+    const link = tabs?.querySelector('.tabs-title.is-active > .title-a');
+    if(!tabs || !indicator || !link || getComputedStyle(link).display === 'none'){
+      indicator?.classList.remove('is-ready');
+      return;
+    }
+    const width = indicator.offsetWidth;
+    const x = link.offsetLeft + (link.offsetWidth - width) / 2;
+    tabs.style.setProperty('--nav-indicator-x', x.toFixed(2) + 'px');
+    indicator.classList.add('is-ready');
+  };
+  const revealActiveTab=()=>{
+    const tabs = document.getElementById('main-tabs');
+    const sidebar = document.getElementById('sidebar');
+    const link = tabs?.querySelector('.tabs-title.is-active > .title-a');
+    if(!tabs || !sidebar || !link || sidebar.scrollWidth <= sidebar.clientWidth) return;
+    const target = link.offsetLeft + link.offsetWidth / 2 - sidebar.clientWidth / 2;
+    sidebar.scrollLeft = Math.max(0, Math.min(target, sidebar.scrollWidth - sidebar.clientWidth));
+  };
+  const scheduleNavIndicator=(reveal=false)=> requestAnimationFrame(()=> requestAnimationFrame(()=>{
+    if(reveal) revealActiveTab();
+    syncNavIndicator();
+  }));
 
   whenReady(()=>{
     document.querySelectorAll('#main-tabs a.title-a').forEach((a,idx)=>{
@@ -40,9 +65,11 @@
           });
         }
         changeTitle(idx);
+        scheduleNavIndicator(true);
       });
     });
     const header = document.getElementById('header');
+    const mainTabs = document.getElementById('main-tabs');
     if(header){
       let lastSwitch = 0;
       header.addEventListener('wheel', e => {
@@ -87,13 +114,19 @@
             if(link) {
                 lastSwitch = now;
                 link.click();
-            }
+          }
         }
       }, { passive: false });
+
     }
+    if(mainTabs && typeof jQuery !== 'undefined') jQuery(mainTabs).on('change.zf.tabs', scheduleNavIndicator);
+    if(mainTabs && typeof ResizeObserver !== 'undefined') new ResizeObserver(scheduleNavIndicator).observe(mainTabs);
+    window.addEventListener('resize', scheduleNavIndicator);
+    window.addEventListener('i18n:changed', scheduleNavIndicator);
+    scheduleNavIndicator();
     requestAnimationFrame(()=>{
       const panelId = startupPanel();
       if(panelId) selectPanel(panelId);
     });
   });
-  window.TabsUI = Object.assign(window.TabsUI || {}, { changeTitle, getTabPanelId, getActivePanelId, isPanelActive, selectPanel });
+  window.TabsUI = Object.assign(window.TabsUI || {}, { changeTitle, getTabPanelId, getActivePanelId, isPanelActive, selectPanel, syncNavIndicator });

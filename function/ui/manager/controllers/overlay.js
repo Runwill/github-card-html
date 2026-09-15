@@ -36,6 +36,10 @@ import { renderApprovals } from '../../../admin/approvals.js?v=202607261908';
   function getBackdrop() { return $(BACKDROP_ID); }
   function panelType(panelId) { return (PANELS[panelId] || {}).type || ''; }
   function isModal(panelId) { return panelType(panelId) === 'modal'; }
+  function syncMenuLauncher() {
+    var trigger = $('menu-toggle');
+    if (trigger) trigger.setAttribute('aria-expanded', stack.indexOf('sidebar-menu') >= 0 ? 'true' : 'false');
+  }
 
   /** 显示 backdrop */
   function showBackdrop() {
@@ -135,6 +139,7 @@ import { renderApprovals } from '../../../admin/approvals.js?v=202607261908';
 
     // 推入新面板
     stack.push(panelId);
+    syncMenuLauncher();
 
     // 确保 backdrop 显示
     showBackdrop();
@@ -150,6 +155,7 @@ import { renderApprovals } from '../../../admin/approvals.js?v=202607261908';
     if (stack.length === 0) return;
 
     var closing = stack.pop();
+    syncMenuLauncher();
     
     if (stack.length > 0) {
       // 还有上一级：关闭当前，显示上一级
@@ -170,6 +176,7 @@ import { renderApprovals } from '../../../admin/approvals.js?v=202607261908';
     // 隐藏所有栈中元素
     var all = stack.slice(); // 拷贝
     stack = [];
+    syncMenuLauncher();
     
     all.forEach(function(panelId){
       hideElement(panelId);

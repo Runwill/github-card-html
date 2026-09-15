@@ -339,6 +339,16 @@ html.force-landscape {
 7. ✅ 继承链注释是否完整（来源、向下传递、特殊尺寸）？
 8. ✅ 是否清理了冗余的 min/max、!important、重复 font-size？
 
+### 0.14 动效遥测审查模式
+
+主站通过 `function/performance/motion_audit.js` 提供只读动效遥测；普通 URL 下模块立即退出，不建立逐帧循环或观察器。
+
+- `?motionAudit=1`：记录页面进入及点击、聚焦、输入、hover、滚轮等场景。
+- `?motionAudit=auto`：等待页面和局部模板稳定后，自动遍历当前账号可访问的页签及代表性交互。
+- 结构化报告写入 `#motion-audit-report` JSON 节点，并暴露只读 `window.MotionAudit.report()`；报告包含真实刷新周期推断、P50/P95/P99、慢帧、长任务、Long Animation Frame、布局偏移及实际动画/过渡事件。
+- 若浏览器后台节流导致采样周期异常，结果必须标为 `sampleQuality: throttled` 与 `rating: invalid`，不得把环境限帧归因于网站。
+- 该模式不截图、不录屏，也不读取登录凭据；受权限隐藏的管理页必须使用有权账号另行测量。
+
 ---
 
 ## 1. 项目概览
@@ -1183,7 +1193,7 @@ app_bootstrap.js
 | 操作 | 用户行为 | 实现文件 |
 |---|---|---|
 | `?` 键 | 打开/关闭当前上下文的功能速查帮助 | `function/ui/help_panel.js` + `base/help.json` |
-| 切换主题快捷键 | 快速切换主题（浅色 → 深色 → 典雅），按键可在按键设置中修改 | `function/ui/key_bindings.js` + `function/ui/theme_toggle_button.js` |
+| 切换主题快捷键 | 快速切换主题（浅色 → 深色 → 素雅 → 典雅），按键可在按键设置中修改 | `function/ui/key_bindings.js` + `function/ui/theme_toggle_button.js` |
 | 导航栏滚轮 | 滚动鼠标滚轮快速切换 Tab 面板 | `function/ui/tabs.js` |
 | ☰ / 头像按钮 | 打开侧边栏菜单 | `function/ui/manager/controllers/bindings.js` |
 | 动态标签（全局） | 术语/卡牌名/角色名/技能名标签悬停高亮，单击打开词元详情，双击跳转定义处 | `function/replace/*.js`（MutationObserver 全局生效） |

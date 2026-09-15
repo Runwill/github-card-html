@@ -22,8 +22,12 @@
   --hdr-pad: clamp(0.8em, 3.136vw, 3em);
   /* 基准 54px（3em × body 18px）@ 1912vw；em 跟随消费元素字号 */
 
-  /* 单层工作区头栏：基准 54px，接近旧版 48px 的紧凑扫描高度。 */
-  --header-height: 2.7rem;
+  /* 单层工作区头栏：高度只跟随根字号，不随宽屏继续放大。 */
+  --header-height: 3rem;
+  --header-inline-pad: clamp(0.5rem, 0.75vw, 0.7rem);
+  --header-nav-gap: clamp(1.5rem, 3.4vw, 3rem);
+  --header-nav-edge: clamp(0.7rem, 1.25vw, 1.15rem);
+  --header-indicator-width: clamp(3.45rem, 4vw, 4.2rem);
 }
 
 /* ── force-landscape：vw↔vh 互换 ──────────────
@@ -32,7 +36,11 @@
  * 仅 --hdr-pad 需要 vw→vh 互换。
  */
 html.force-landscape {
-  --hdr-pad:           clamp(0.8em, 3.136vh, 3em);     /* vw→vh */
+  --hdr-pad:             clamp(0.8em, 3.136vh, 3em);     /* vw→vh */
+  --header-inline-pad:   clamp(0.5rem, 0.75vh, 0.7rem);
+  --header-nav-gap:      clamp(1.5rem, 3.4vh, 3rem);
+  --header-nav-edge:     clamp(0.7rem, 1.25vh, 1.15rem);
+  --header-indicator-width: clamp(3.45rem, 4vh, 4.2rem);
 }
 
 /* ── 选择器 ──────────────────────────────────
@@ -60,38 +68,60 @@ padding {
   padding-right: var(--hdr-pad);
 }
 
-/* ── 搜索容器 ────────────────────────────────── */
-#search-input {
-  background-color: var(--surface) !important;
-  color: var(--text) !important;
-  border-color: var(--border) !important;
-  border-radius: var(--radius-sm) !important;
-  position: relative;
-  right: -95%;
-  transition: right var(--dur-slowest) var(--ease-default),
-              transform var(--dur-normal) var(--ease-default),
-              box-shadow var(--dur-normal) var(--ease-default);
-  transform: translateY(0) scale(1);
-  box-shadow: 0 1px 4px rgba(0,0,0,0.08);
-}
-#search-input::placeholder { color: var(--text-subtle) !important; }
-#search-input:focus {
-  background-color: var(--surface) !important;
-  border-color: color-mix(in srgb, var(--text-subtle) 60%, transparent) !important;
-}
-#search-input.is-lifted {
-  transform: translateY(-3px) scale(1.01);
-  box-shadow: 0 5px 10px rgba(0,0,0,0.15);
-}
-#search-input.is-shown { right: 0; }
-
+/* 检索框属于技能/将池正文：跨出版心形成 sticky 操作带，不占用头栏导航空间。 */
 .search-container {
   --search-shell-gutter: clamp(96px, 22vw, 200px);
-  z-index: var(--z-sticky);
-  top: 10%;
-  margin-left:  calc(var(--search-shell-gutter) * -1);
-  margin-right: calc(var(--search-shell-gutter) * -1);
-  padding-left:  var(--search-shell-gutter);
-  padding-right: var(--search-shell-gutter);
   position: sticky;
+  top: 10%;
+  z-index: var(--z-sticky);
+  margin-inline: calc(var(--search-shell-gutter) * -1);
+  padding-inline: var(--search-shell-gutter);
+}
+
+#search-input {
+  position: relative;
+  right: -95%;
+  color: var(--text);
+  font-family: "Songti SC", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", serif;
+  background-color: var(--surface);
+  border-color: var(--border);
+  border-radius: var(--radius-sm);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  transform: translateY(0) scale(1);
+  transition: right var(--dur-slowest) var(--ease-default),
+              transform var(--dur-normal) var(--ease-default),
+              box-shadow 260ms var(--ease-standard),
+              border-color 260ms var(--ease-standard),
+              outline-color 260ms var(--ease-standard);
+}
+
+#search-input::placeholder {
+  color: var(--text-subtle);
+}
+
+#search-input:hover,
+#search-input:focus {
+  background-color: var(--surface);
+  border-color: color-mix(in srgb, var(--text-subtle) 60%, transparent);
+}
+
+#search-input.is-lifted {
+  box-shadow: 0 5px 10px rgba(0, 0, 0, 0.15);
+  transform: translateY(-3px) scale(1.01);
+}
+
+#search-input:focus-visible {
+  outline-color: color-mix(in srgb, var(--primary-2) 62%, transparent);
+}
+
+#search-input.is-shown {
+  right: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #search-input {
+    transition-duration: 0ms;
+  }
 }

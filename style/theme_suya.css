@@ -1,0 +1,222 @@
+/* 素雅主题：矿物纸面、中性墨色与清透青玉点缀 */
+html[data-theme="suya"] {
+  --bg-start: #dde2df;
+  --bg-end: #eceeea;
+  --surface: #f6f6f1;
+  --surface-soft: rgba(246, 246, 241, 0.95);
+  --border: #d1d5d0;
+  --shadow-1: rgba(34, 39, 37, 0.08);
+  --shadow-2: rgba(34, 39, 37, 0.13);
+  --shadow-3: rgba(34, 39, 37, 0.22);
+  --shadow-subtle: 0 1px 2px rgba(34, 39, 37, 0.05);
+  --shadow-subtle-2: 0 2px 6px rgba(34, 39, 37, 0.06);
+  --text: #2f3331;
+  --text-muted: #606561;
+  --text-subtle: #8b908c;
+  --primary-1: #92b9aa;
+  --primary-2: #4f8873;
+  --primary-3: #2f6553;
+  --primary-rgb: 79, 136, 115;
+  --primary-ring: rgba(79, 136, 115, 0.22);
+  --primary-shadow: rgba(79, 136, 115, 0.18);
+  --shadow-ring: 0 0 0 2px var(--primary-ring);
+  --shadow-ring-lg: 0 0 0 3px var(--primary-ring);
+  --success: #607b50;
+  --success-hover: #506942;
+  --danger: #9b514b;
+  --danger-hover: #82423d;
+  --danger-soft-bg: rgba(155, 81, 75, 0.09);
+  --danger-soft-text: #713b37;
+  --danger-soft-border: rgba(155, 81, 75, 0.28);
+  --token-accent-blue: rgba(79, 136, 115, 0.11);
+  --token-accent-green: rgba(96, 123, 80, 0.12);
+  --panel-header-bg: rgba(47, 51, 49, 0.035);
+  --log-bg: #f2f3ef;
+  --log-header-bg: rgba(47, 51, 49, 0.045);
+  --log-border: rgba(47, 51, 49, 0.16);
+  --toast-ok-bg: rgba(96, 123, 80, 0.1);
+  --toast-ok-border: rgba(96, 123, 80, 0.3);
+  --toast-ok-text: #42593a;
+  --toast-err-bg: rgba(155, 81, 75, 0.09);
+  --toast-err-border: rgba(155, 81, 75, 0.28);
+  --toast-err-text: #713b37;
+  --toast-err-icon: #914b46;
+  --pronoun-color: #8b423e;
+  --font-kbd: "PingFang SC", "Songti SC", "Noto Serif SC", "Source Han Serif SC", "STSong", serif;
+  --ui-field-hover-bg: rgba(79, 136, 115, 0.045);
+  --ui-field-hover-border: rgba(79, 136, 115, 0.4);
+  --ui-field-focus-bg: rgba(249, 249, 245, 0.98);
+  --ui-field-focus-border: var(--primary-2);
+  --ui-field-focus-ring: rgba(79, 136, 115, 0.24);
+  --ui-field-autofill-bg: #e9f0ec;
+  --ui-choice-hover-bg: rgba(79, 136, 115, 0.06);
+  --ui-choice-hover-border: rgba(79, 136, 115, 0.36);
+  --ui-choice-active-bg: rgba(79, 136, 115, 0.12);
+  --ui-choice-active-color: var(--primary-3);
+  --ui-choice-active-border: var(--primary-2);
+  --ui-choice-active-border-width: 1.5px;
+  --ui-choice-active-hover-bg: rgba(79, 136, 115, 0.15);
+  --ui-choice-disabled-bg: rgba(47, 51, 49, 0.035);
+  --ui-choice-disabled-color: rgba(47, 51, 49, 0.45);
+  --ui-choice-disabled-border: rgba(47, 51, 49, 0.14);
+  color-scheme: light;
+  background: var(--surface) linear-gradient(135deg, var(--bg-start), var(--bg-end)) !important;
+}
+
+html[data-theme="suya"] body {
+  font-family: "PingFang SC", "Songti SC", "Noto Serif SC", "Source Han Serif SC", "STSong", serif;
+}
+
+html[data-theme="suya"]::before,
+html[data-theme="suya"]::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+html[data-theme="suya"]::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.72' numOctaves='3' seed='19' stitchTiles='stitch'/%3E%3CfeGaussianBlur stdDeviation='.9'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.11'/%3E%3C/svg%3E");
+  background-size: 13rem 13rem;
+  opacity: 0.1;
+}
+
+html[data-theme="suya"]::after {
+  background: radial-gradient(circle at 50% 38%, transparent 54%, rgba(34, 39, 37, 0.055) 100%);
+}
+
+html[data-theme="suya"] .btn--primary,
+html[data-theme="suya"] .btn--accent {
+  background: transparent;
+  color: var(--primary-3);
+  border-color: color-mix(in srgb, var(--primary-2) 52%, transparent);
+  box-shadow: none;
+}
+
+html[data-theme="suya"] .btn--primary:hover,
+html[data-theme="suya"] .btn--accent:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--primary-1) 11%, var(--surface));
+  border-color: var(--primary-2);
+  box-shadow: 0 0.35em 1.2em color-mix(in srgb, var(--primary-shadow) 72%, transparent);
+}
+
+html[data-theme="suya"] .btn--secondary,
+html[data-theme="suya"] .btn--ghost {
+  background: transparent;
+  color: var(--text-muted);
+  border-color: color-mix(in srgb, var(--border) 82%, var(--text-muted));
+}
+
+html[data-theme="suya"] .btn--secondary:hover,
+html[data-theme="suya"] .btn--ghost:hover {
+  color: var(--primary-3);
+  background: color-mix(in srgb, var(--primary-1) 7%, transparent);
+  border-color: color-mix(in srgb, var(--primary-2) 52%, var(--border));
+}
+
+html[data-theme="suya"] .btn--success,
+html[data-theme="suya"] .btn--danger {
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-theme="suya"] .btn--success {
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 52%, transparent);
+}
+
+html[data-theme="suya"] .btn--danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 52%, transparent);
+}
+
+html[data-theme="suya"] .btn:focus-visible {
+  outline: 1px solid color-mix(in srgb, var(--primary-2) 72%, transparent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0.9em var(--primary-shadow);
+}
+
+html[data-theme="suya"] .panel,
+html[data-theme="suya"] #login-container,
+html[data-theme="suya"] .modal:not(.card-viewer-modal) {
+  background: var(--surface-soft);
+  border-color: color-mix(in srgb, var(--border) 88%, var(--primary-2));
+  backdrop-filter: blur(3px);
+}
+
+html[data-theme="suya"] .modal-header h2 {
+  color: var(--primary-3);
+  letter-spacing: 0.14em;
+}
+
+html[data-theme="suya"] #header {
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+}
+
+html[data-theme="suya"] #sidebar .title-a {
+  color: color-mix(in srgb, var(--text) 70%, var(--text-muted));
+}
+
+html[data-theme="suya"] #sidebar .tabs-title.is-active > .title-a,
+html[data-theme="suya"] .workspace-nav-indicator {
+  color: var(--primary-3);
+}
+
+html[data-theme="suya"] ::-webkit-scrollbar {
+  width: 0.35rem;
+  height: 0.35rem;
+}
+
+html[data-theme="suya"] ::-webkit-scrollbar-track { background: transparent; }
+html[data-theme="suya"] ::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--primary-2) 24%, transparent);
+  border-radius: var(--radius-pill);
+}
+html[data-theme="suya"] ::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--primary-2) 42%, transparent);
+}
+
+html[data-theme="suya"] .back-to-top,
+html[data-theme="suya"] .custom-context-menu {
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  border-color: var(--border);
+}
+
+html[data-theme="suya"] .back-to-top:hover,
+html[data-theme="suya"] .context-menu-item:hover {
+  color: var(--primary-3);
+  background: color-mix(in srgb, var(--primary-1) 10%, var(--surface));
+}
+
+html[data-theme="suya"] .site-footer {
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border-top-color: var(--border);
+}
+
+html[data-theme="suya"] .ann-card.is-important::after {
+  background: linear-gradient(to right bottom, color-mix(in srgb, var(--primary-1) 10%, transparent), transparent);
+}
+
+html[data-theme="suya"] .ann-card.is-important:hover,
+html[data-theme="suya"] .ann-card.is-important.is-hovered {
+  border-color: color-mix(in srgb, var(--primary-2) 48%, var(--border));
+  box-shadow: 0 0.5em 1.4em color-mix(in srgb, var(--primary-shadow) 70%, transparent);
+}
+
+html[data-theme="suya"] .ripple-button {
+  --_rb-rgb: var(--primary-rgb);
+  --_rb-color: var(--primary-3);
+  color: var(--_rb-color);
+  background: transparent;
+  border-color: rgba(var(--_rb-rgb), 0.38);
+  box-shadow: 0 0 0.55em rgba(var(--_rb-rgb), 0.06);
+}
+
+html[data-theme="suya"] .ripple-button:hover {
+  background: rgba(var(--_rb-rgb), 0.07);
+  border-color: rgba(var(--_rb-rgb), 0.58);
+  box-shadow: 0 0.2em 0.8em rgba(var(--_rb-rgb), 0.12);
+}

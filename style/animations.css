@@ -11,19 +11,13 @@
  *   .panel-enter-structure 在最终文档布局上执行合成位移；透明布局父层不绘制实体
  *   薄幕，改由它的直接内容层淡入，避免填满卡片之间原本透明的留白。
  */
-@property --_enter-tick {
-    syntax: '<number>';
-    inherits: false;
-    initial-value: 0;
-}
-
-@keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); --_enter-tick: 0; } to { opacity: 1; transform: translateY(0); --_enter-tick: 1; } }
+@keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes fadeInUpComposited { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes moveInUpStructure { from { transform: translateY(20px); } to { transform: translateY(0); } }
 @keyframes fadeInStructureContent { from { opacity: 0; } to { opacity: 1; } }
-@keyframes fadeInScale { from { opacity: 0; transform: scale(0.8); --_enter-tick: 0; } to { opacity: 1; transform: scale(1); --_enter-tick: 1; } }
-@keyframes fadeInLeft { from { opacity: 0; transform: translateX(-30px); --_enter-tick: 0; } to { opacity: 1; transform: translateX(0); --_enter-tick: 1; } }
-@keyframes slideInFromRight { from { opacity: 0; transform: translateX(50px); --_enter-tick: 0; } to { opacity: 1; transform: translateX(0); --_enter-tick: 1; } }
+@keyframes fadeInScale { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
+@keyframes fadeInLeft { from { opacity: 0; transform: translateX(-30px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes slideInFromRight { from { opacity: 0; transform: translateX(50px); } to { opacity: 1; transform: translateX(0); } }
 @keyframes highlight { 0% { background-size: 0% 100%; } 100% { background-size: 100% 100%; } }
 
 .panel-enter-target {

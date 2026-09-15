@@ -52,6 +52,11 @@ pronounName {
     z-index: 0;
 }
 
+/* 首项水印需要在头栏下方完整展开，不能穿入 sticky 头栏的遮罩区域。 */
+.standardCharactersBlock {
+    padding-top: 2rem;
+}
+
 .container:hover .role_title { opacity: 0.1; left: 0%; }
 .container:hover .role_icon.dominator { opacity: 0.025; left: 5%; }
 .container:hover .role_icon.not_dominator { opacity: 0.025; left: 4.5%; }
@@ -96,6 +101,12 @@ lore {
     font-style: italic;
     font-family: 'KaiTi';
     letter-spacing: -0.15em;
+}
+
+/* 将池中的体力点是图形符号，不继承主题的正文宋体。 */
+health[epithet="2"] {
+    font-family: var(--font-ui);
+    font-weight: 400;
 }
 
 .main {

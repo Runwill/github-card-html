@@ -1,4 +1,4 @@
-import './ui/theme.js?v=202607261908';
+import './ui/theme.js?v=202608271015';
 import './ui/color_utils.js?v=202607261908';
 import './state/term_status.js?v=202607261908';
 import '../i18n/strings.js?v=202607261908';
@@ -7,7 +7,7 @@ import './i18n/i18n.js?v=202607261908';
 import './ui/token_detail_preferences.js?v=202607261908';
 import './api/endpoints.js?v=202607261908';
 import './auth/login_check.js?v=202607261908';
-import './ui/theme_toggle_button.js?v=202607261908';
+import './ui/theme_toggle_button.js?v=202608271015';
 import './ui/key_bindings.js?v=202607261908';
 import './ui/help_panel.js?v=202607261908';
 import './admin/tokens/state.js?v=202607261908';

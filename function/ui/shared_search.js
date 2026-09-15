@@ -1,16 +1,19 @@
-  // 一个在“将池页”和“技能页”之间共享的搜索输入框
-  // 行为约定：
-  // - 仅在将池页触发筛选（调用 window.filterParagraphs 若存在）
-  // - 技能页目前只展示输入框，不触发筛选逻辑（后续再接入）
-  // - 输入框是同一个 DOM，会在两个面板之间移动，输入值保持不丢失
+  // 将池与技能共享同一个搜索输入；输入值与筛选状态跨面板保留。
+  const SEARCH_PANELS = new Set(['#panel_character', '#panel_skill']);
 
   const createSearchBox = () => {
     const container = document.createElement('div');
     container.className = 'search-container';
+    container.hidden = true;
 
-    const input = Object.assign(document.createElement('input'), { type: 'text', id: 'search-input', placeholder: '检索', autocomplete: 'off' });
-
-    // 仅当当前位于“将池页”时才真正触发筛选
+    const input = Object.assign(document.createElement('input'), {
+      type: 'text',
+      id: 'search-input',
+      placeholder: '检索',
+      autocomplete: 'off',
+      inputMode: 'search'
+    });
+    input.setAttribute('aria-label', '检索');
     input.addEventListener('input', () => { try { applyPanelFilter(mountedPanel); } catch(_) {} });
 
     container.appendChild(input);
@@ -18,7 +21,7 @@
   };
 
   let searchContainer = null;
-  let mountedPanel = null; // '#panel_character' | '#panel_skill'
+  let mountedPanel = null;
 
   function applyPanelFilter(panelSelector) {
     if (panelSelector === '#panel_character') window.filterParagraphs?.();
@@ -30,64 +33,78 @@
       searchContainer = createSearchBox();
       attachAnimation(searchContainer);
     }
+    return searchContainer;
   }
 
-  function attachAnimation(container){
+  function attachAnimation(container) {
     const input = container.querySelector('#search-input');
-    let isFocused = false, isShowingAnimation = false, isDropped = false, timers = [];
-    const clear = () => { timers.forEach(t => clearTimeout(t)); timers = []; };
-    const lift  = () => { input.classList.add('is-lifted'); isDropped = false; };
-    const drop  = () => { input.classList.remove('is-lifted'); isDropped = true; };
-    const show  = () => { clear(); isShowingAnimation = true; lift(); timers.push(
-      setTimeout(() => { input.classList.add('is-shown') }, 200),
-      setTimeout(() => { isShowingAnimation = false; if (isFocused) drop() }, 1200)
-    ); };
-    const hide  = () => {
-      if (!isFocused) {
-        clear(); isShowingAnimation = false;
-        const delay = isDropped ? 200 : 0; if (isDropped) lift();
-        timers.push(
-          setTimeout(() => { input.classList.remove('is-shown') }, delay),
-          setTimeout(drop, 1200)
-        );
-      }
+    let isFocused = false;
+    let isShowingAnimation = false;
+    let isDropped = false;
+    let timers = [];
+    const clear = () => { timers.forEach(timer => clearTimeout(timer)); timers = []; };
+    const lift = () => { input.classList.add('is-lifted'); isDropped = false; };
+    const drop = () => { input.classList.remove('is-lifted'); isDropped = true; };
+    const show = () => {
+      clear();
+      isShowingAnimation = true;
+      lift();
+      timers.push(
+        setTimeout(() => input.classList.add('is-shown'), 200),
+        setTimeout(() => { isShowingAnimation = false; if (isFocused) drop(); }, 1200)
+      );
     };
-    container.addEventListener('mouseenter', () => { if (!isFocused) show() });
+    const hide = () => {
+      if (isFocused) return;
+      clear();
+      isShowingAnimation = false;
+      const delay = isDropped ? 200 : 0;
+      if (isDropped) lift();
+      timers.push(
+        setTimeout(() => input.classList.remove('is-shown'), delay),
+        setTimeout(drop, 1200)
+      );
+    };
+    container.addEventListener('mouseenter', show);
     container.addEventListener('mouseleave', hide);
-    input.addEventListener('focus', () => { isFocused = true; if (!isShowingAnimation) drop() });
-    input.addEventListener('blur',  () => { isFocused = false; hide() });
+    input.addEventListener('focus', () => {
+      isFocused = true;
+      input.classList.add('is-shown');
+      if (!isShowingAnimation) drop();
+    });
+    input.addEventListener('blur', () => { isFocused = false; hide(); });
   }
 
-  function mountToPanel(panelSelector){
-    ensureSearchOnce();
-    if (mountedPanel === panelSelector) return; // already mounted
-    const panel = document.querySelector(panelSelector);
-    if (!panel) return;
-
-    // 放在面板内靠前位置；若存在 #block-under-search 则插在其上方
+  function mountToPanel(panelSelector) {
+    const selector = String(panelSelector || '');
+    if (!SEARCH_PANELS.has(selector)) return false;
+    const container = ensureSearchOnce();
+    const panel = document.querySelector(selector);
+    if (!panel) return false;
     const under = panel.querySelector('#block-under-search');
-    if (under && under.parentElement) {
-      under.parentElement.insertBefore(searchContainer, under);
-    } else {
-      // 默认插入到内容容器顶部
-      const target = panel.querySelector('.standardCharactersBlock, .standardCharacterSkillsBlock, padding') || panel;
-      if (target.firstChild) target.insertBefore(searchContainer, target.firstChild);
-      else target.appendChild(searchContainer);
-    }
-      mountedPanel = panelSelector;
+    const target = panel.querySelector('.standardCharactersBlock, .standardCharacterSkillsBlock, padding') || panel;
+    if (under?.parentElement) under.parentElement.insertBefore(container, under);
+    else if (target.firstChild) target.insertBefore(container, target.firstChild);
+    else target.appendChild(container);
 
-      // 面板切换时，用当前关键词立即应用一次筛选
-      try { applyPanelFilter(panelSelector); } catch(_) { /* ignore */ }
+    mountedPanel = selector;
+    container.hidden = false;
+    container.dataset.searchPanel = selector.slice(1);
+    try { applyPanelFilter(selector); } catch(_) {}
+    return true;
+  }
+
+  function syncToActivePanel(panelId) {
+    const id = String(panelId || '').replace(/^#/, '');
+    return SEARCH_PANELS.has('#' + id) ? mountToPanel('#' + id) : mountToPanel('');
   }
 
   whenReady(()=>{
     ensureSearchOnce();
-    const initialPanel = document.querySelector('#panel_character') ? '#panel_character' : (document.querySelector('#panel_skill') ? '#panel_skill' : null);
-    if (initialPanel) mountToPanel(initialPanel);
+    const activePanel = document.querySelector('.tabs-panel.is-active')?.id || '';
+    if (!syncToActivePanel(activePanel)) mountToPanel('#panel_character');
   });
 
-  // 简单的“将池页”筛选：根据输入内容隐藏/显示 <characterParagraph>
-  // 通用筛选工厂：根据关键词隐藏/显示匹配元素，可选处理相邻节点
   function makeFilter(selector, afterToggle) {
     return function() {
       try {
@@ -116,4 +133,4 @@
 
   window.filterParagraphs = makeFilter('#panel_character .standardCharactersBlock .characterParagraph');
   window.filterSkills = makeFilter('#panel_skill .standardCharacterSkillsBlock .skill-row', toggleTrailingBrs);
-  window.SharedSearch = Object.assign(window.SharedSearch || {}, { mountToPanel });
+  window.SharedSearch = Object.assign(window.SharedSearch || {}, { mountToPanel, syncToActivePanel });

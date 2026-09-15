@@ -86,7 +86,7 @@
     font-size: 1.5em;
     color: color-mix(in srgb, var(--text) 55%, transparent);
     letter-spacing: 1em;
-    font-family: '康熙';
+    font-family: '康熙加载', "Songti SC", "STSong", serif;
     opacity: 0;
     animation: fade-in var(--dur-slower) ease-in forwards, pulse 2s ease-in-out infinite 1s;
     transform: translateZ(0);

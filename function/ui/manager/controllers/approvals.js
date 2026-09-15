@@ -40,6 +40,7 @@ import { countPendingApprovalGroups, fetchPendingApprovalGroups, setPendingAppro
     var canViewPerms = (role === 'admin');
     if (permTabEl) permTabEl.style.display = canViewPerms ? '' : 'none';
     if (permPanelEl) permPanelEl.style.display = canViewPerms ? '' : 'none';
+    requestAnimationFrame(function(){ w.TabsUI?.syncNavIndicator?.(); });
   }
 
   w.CardUI.Manager.Controllers.approvals = {

@@ -1,10 +1,10 @@
-import './ui/theme.js?v=202607261908';
+import './ui/theme.js?v=202608271015';
 import './preload/manager.js?v=202607261908';
 import './preload/resources.js?v=202607261908';
 import '../i18n/strings.js?v=202607261908';
 import './i18n/i18n.js?v=202607261908';
 import './api/endpoints.js?v=202607261908';
-import './ui/theme_toggle_button.js?v=202607261908';
+import './ui/theme_toggle_button.js?v=202608271015';
 import './ui/lang_toggle_button.js?v=202607261908';
 import './auth/login.js?v=202608230003';
 import './auth/backend_toggle.js?v=202607261908';
