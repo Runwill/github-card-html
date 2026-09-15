@@ -598,6 +598,8 @@
   }
 
   // 监听活动 panel 变化：若与当前操作目标不一致，则取消当前操作
+  // Independent entries reuse the scroll engine but own their asynchronous locator routing.
+  if (document.documentElement.dataset.locatorOwner !== 'external') {
   try {
     const root = document;
     const mo = new MutationObserver(function(){
@@ -613,3 +615,4 @@
 
   bindTokenDetailReturnChannel()
   scheduleStartupTokenLocator()
+  }

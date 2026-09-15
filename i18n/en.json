@@ -190,6 +190,7 @@
   "help.tokenDetail.dynamic": "Dynamic tags in expanded content can open detail on click, highlight on hover, and locate the main page target on double-click",
   "help.tokenDetail.peers": "View other tokens that point to the same content",
   "tokens.detail.title": "Token detail",
+  "tokens.detail.openLabel": "Open token details for {name}",
   "tokens.detail.pageTitle": "Token detail: {name}",
   "tokens.detail.backToSource": "Back to source",
   "tokens.detail.backToTokens": "Back to tokens",

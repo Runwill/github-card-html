@@ -1,3 +1,47 @@
+# Design QA — 草稿页几何工作台重设计
+
+- source visual truth path: `C:\Users\Administrator\.codex\visualizations\2026\08\22\01a02a56-009d-77e0-a798-e114c22eba29\draft-redesign-concepts\ritual-axis-grid.png`
+- implementation screenshot paths: `C:\Users\Administrator\.codex\visualizations\2026\08\22\01a02a56-009d-77e0-a798-e114c22eba29\draft-redesign-qa\editor-fixed-1912x948.png`、`relation-fixed-1912x948.png`
+- regression screenshot path: `C:\Users\Administrator\.codex\visualizations\2026\08\22\01a02a56-009d-77e0-a798-e114c22eba29\draft-redesign-qa\relation-bug-current-1912x948.png`
+- viewport: `1912×948`
+- state: 典雅主题；编辑器为空结构与关系图真实数据两种互斥视图分别验收
+
+## Findings
+
+- P0 / P1 / P2 已清零；关系图标题遮挡和空状态伪结构两项回归已修正。
+- 字体与排版：工具标题继续使用主题阅读字体，输入、按钮和高密度列表保持清晰的界面字体；没有把生成图中的假字形或示意文案写入动态内容。
+- 空间与节奏：工作台扩展到页面可用边界；模式切换器回到编辑器与关系图共同消费的独立布局行，两种视图的标题、状态与工具均不再相交。输入/预览保持等宽上层主区，下层元素库、结构树、属性/日志比例稳定。
+- 颜色与 token：边框、表面、选中与焦点全部消费既有主题变量；浅色、深色、素雅、典雅保持同一状态语义，没有引入独立硬编码配色。
+- 图形与图标：空结构只显示“暂无结构”，没有菱形、轴线、节点或其它伪造图案；关系图只在真实关系数据视图中绘制。用户指出的角花也已从目标中排除。
+- 内容：保留现有输入、实时预览、结构树、属性、日志和关系图数据 owner；参考图把关系图放在编辑视图中央，本实现保留真实的“编辑器 / 关系图”互斥模式，属于有意的产品约束偏差。
+
+## Comparison history
+
+- 回归 P1：把共享切换器绝对定位进编辑器标题层后，关系图标题、状态和页签发生覆盖；同时把参考图“已有结构”的关系轴错误搬到空状态，造成伪结构。修复后切换器恢复真实布局占位，空状态恢复纯文字。
+- 复核 P1：上一版虽保留真实功能和响应式，但整屏工作台被额外留白缩小。工作台近满幅占屏的修复保留；随后尝试的“切换器并入标题层、空状态恢复关系轴”因语义和跨视图回归被撤销。
+- 用户目标修订：参考图四角的仿古角花不承担功能或层级，按用户要求删除；结构线与节点只在真实关系图中保留，不进入空结构状态。
+- 首轮 P1：原草稿页所有区域使用相近细框并列，主次弱且接近办公表单。修复后建立“输入/预览主区 → 连续编辑工作面”的两级阅读顺序，并以同一几何边界系统连接三个编辑栏。
+- 首轮 P2：原模式切换使用圆角分段按钮，悬浮与选中缺少当前站点的几何语言。修复后用常驻线条和原位菱形表达 selection，hover 只连续改变颜色和轻表面，不改变 transform。
+- 首轮 P2：元素库每项带独立卡片边界，和参考图的连续工具轨不一致。修复后改为扁平行、细分隔与局部左侧状态线，仍保留拖拽和键盘入口。
+- Post-fix visual evidence: `editor-fixed-1912x948.png` 与 `relation-fixed-1912x948.png`；回归证据 `relation-bug-current-1912x948.png`。
+
+## Interaction and responsive evidence
+
+- `编辑器 ↔ 关系图` 双向切换成功；空结构 DOM 仅一个文本节点，关系图标题、状态、工具组和共享切换器 rect 均不相交。
+- 页签 hover 连续采样为基态、初段、中段和终态颜色渐变，四帧 transform 始终为 `none`；输入 focus 前后 rect 完全一致，只增加内描边和轻表面反馈。
+- 标准视口 `371×675`、`1180×692`、`1180×734`、`1872×1086`、`1912×948` 分别覆盖编辑器与关系图；两种状态均无文档溢出、局部遮挡，关系图工具始终包含在 toolbar 内。
+- `371×675` 下输入与预览改为纵向排列，编辑工作面改为上方双栏、下方属性区；功能入口没有因草稿页样式被隐藏。
+- 浅色、深色、素雅、典雅四主题分别读取到对应文字、表面和边框 token；没有主题回退或新增 HTML/CSS 错误。
+
+## Follow-up polish
+
+- P3：真实草稿有结构节点时，可继续观察长标签、深层嵌套与属性行在最窄视口中的密度；当前空状态和加载完成后的元素库已通过。
+- P3：in-app Browser 未触发真实设备的 `force-landscape` 类，已验证普通 `371×675` 与 token 的静态换轴定义，真实手机旋转仍需设备复测。
+
+final result: passed
+
+---
+
 # Design QA — 头栏状态一致性修复
 
 - source visual truth path: `E:\重要文件\card-html\output\imagegen\new-site-celestial-study.png`

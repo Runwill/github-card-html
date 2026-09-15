@@ -141,6 +141,9 @@ function bindTokenDetailOpen($elements, refSource){
     if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0')
     const label = (el.textContent || '').trim() || ref.id
     el.setAttribute('aria-label', tokenDetailText('tokens.detail.openLabel', '打开 {name} 的词元详情', { name: label }))
+    el.setAttribute('data-i18n-attr', [...new Set([...(el.getAttribute('data-i18n-attr') || '').split(',').filter(Boolean), 'aria-label'])].join(','))
+    el.setAttribute('data-i18n-aria-label', 'tokens.detail.openLabel')
+    el.setAttribute('data-i18n-params-aria-label', JSON.stringify({ name: label }))
 
     $(el)
       .off('click.tokenDetail keydown.tokenDetail dblclick.tokenDetail')
@@ -192,7 +195,7 @@ function runTextReplacers(root, options = {}){
   const replaceOptions = { observe: options.observe !== false }
   const calls = [
     ['replace_character_name', endpoint.character?.(), root, replaceOptions],
-    ['replace_skill_name', endpoint.skill?.(), root, replaceOptions],
+    ['replace_skill_name', options.skillUrl || endpoint.skill?.(), root, replaceOptions],
     ['replace_card_name', endpoint.card?.(), root, replaceOptions],
     ['replace_term', endpoint.termDynamic?.(), 1, root, 'term-dynamic', replaceOptions],
     ['replace_term', endpoint.termFixed?.(), 1, root, 'term-fixed', replaceOptions]
@@ -225,7 +228,7 @@ function enhanceProgramPanel(root, options = {}){
     ? Promise.resolve()
     : Promise.resolve(window.decompress?.(compression, root)).catch(function(){})
   return decompressed
-    .then(function(){ return runTextReplacers(root, { observe: false, passes: options.passes || 2 }) })
+    .then(function(){ return runTextReplacers(root, { observe: false, passes: options.passes || 2, skillUrl: options.skillUrl }) })
     .then(function(){
       if (options.collapsible !== false) window.applyProgramCollapsible?.(root)
       return root

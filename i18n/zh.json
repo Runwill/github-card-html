@@ -190,6 +190,7 @@
   "help.tokenDetail.dynamic": "展开内容里的动态标签可单击查看详情，悬停高亮，双击回主页面定位",
   "help.tokenDetail.peers": "查看与当前词元指向同一内容的其他词元",
   "tokens.detail.title": "词元详情",
+  "tokens.detail.openLabel": "打开 {name} 的词元详情",
   "tokens.detail.pageTitle": "词元详情：{name}",
   "tokens.detail.backToSource": "返回来源",
   "tokens.detail.backToTokens": "返回词元页",

@@ -11,9 +11,11 @@
       <section class="draft-live panel-enter-target panel-enter-composited" data-i18n-attr="aria-label" data-i18n-aria-label="nav.draft" aria-label="草稿">
         <div class="draft-live__grid">
           <label class="draft-pane draft-pane--input" for="htmlInput" data-i18n-attr="aria-label" data-i18n-aria-label="draft.input.title" aria-label="HTML 输入">
+            <span class="draft-pane__title" data-i18n="draft.input.title">HTML 输入</span>
             <textarea id="htmlInput" data-i18n-attr="placeholder" data-i18n-placeholder="draft.input.placeholder" placeholder="输入HTML代码"></textarea>
           </label>
           <section class="draft-pane draft-pane--preview" data-i18n-attr="aria-label" data-i18n-aria-label="draft.preview.title" aria-label="实时预览">
+            <span class="draft-pane__title" data-i18n="draft.preview.title">实时预览</span>
             <div class="draftBlock scrollbar-hidden"></div>
           </section>
         </div>
@@ -32,12 +34,13 @@
             <button type="button" class="btn btn--sm" id="editor-collapse-all" data-editor-advanced-action data-i18n="editor.action.collapseAll">折叠</button>
             <button type="button" class="btn btn--sm" id="editor-import-draft" data-editor-source-only="draft" data-i18n="editor.action.importFromDraft">输入</button>
             <button type="button" class="btn btn--sm" id="editor-apply-output" data-editor-source-only="draft" data-i18n="editor.action.outputToDraft">输出</button>
-            <button type="button" class="btn btn--sm btn--danger btn--lift" id="editor-clear-tree" data-editor-advanced-action data-i18n="editor.action.clearTree">清空</button>
+            <button type="button" class="btn btn--sm btn--danger" id="editor-clear-tree" data-editor-advanced-action data-i18n="editor.action.clearTree">清空</button>
           </div>
         </header>
 
         <div class="editor-workspace scrollbar-hidden">
           <aside class="editor-pane editor-palette panel-enter-target" data-i18n-attr="aria-label" data-i18n-aria-label="editor.palette.title" aria-label="元素库">
+            <div class="editor-pane__title" data-i18n="editor.palette.title">元素库</div>
             <div class="editor-search-row ui-input-group admin-input-group">
               <input id="editor-search" class="ui-field ui-input-field admin-input editor-search" type="search" data-i18n-attr="placeholder" data-i18n-placeholder="editor.search.placeholder" placeholder="搜索元素">
               <button type="button" class="btn btn--secondary ui-input-action admin-input-btn admin-toolbar-action" id="editor-reload-palette" data-i18n="editor.action.reloadPalette">刷新</button>
@@ -53,6 +56,7 @@
           </aside>
 
           <section class="editor-pane editor-tree-pane panel-enter-target" id="editor-tree-pane" data-i18n-attr="aria-label" data-i18n-aria-label="editor.tree.title" aria-label="结构树">
+            <div class="editor-pane__title" data-i18n="editor.tree.title">结构树</div>
             <div id="editor-variant-badge" class="editor-variant-badge" hidden data-i18n="editor.variant.badge">变体</div>
             <div id="editor-tree" class="editor-tree scrollbar-thin" role="tree"></div>
           </section>

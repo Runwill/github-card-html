@@ -6,3 +6,7 @@ node_modules/
 
 # Local generated previews and exported artifacts
 output/
+
+# Local package caches and task scratch files
+.npm-cache/
+tmp/

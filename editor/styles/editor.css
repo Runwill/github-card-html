@@ -11,22 +11,28 @@
 
 :root {
   --draft-fs-page: clamp(10px, 1.899vh, 20px);        /* 基准 18px */
-  --draft-fs-control: clamp(9px, 1.477vh, 16px);      /* 基准 14px */
-  --draft-live-min-h: clamp(150px, 23.207vh, 220px);  /* 基准 220px */
-  --draft-page-h: clamp(560px, calc(100dvh - var(--header-height) - var(--footer-safe-bottom) - 2rem), 840px);
+  --draft-fs-control: clamp(9px, 1.582vh, 16px);      /* 基准 15px */
+  --draft-live-min-h: clamp(150px, 38.291vh, 363px);  /* 基准 363px */
+  --draft-page-h: clamp(560px, calc(100dvh - var(--header-height) - var(--footer-safe-bottom) - 0.75rem), 860px);
 }
 
 html.force-landscape {
   --draft-fs-page: clamp(10px, 1.899vw, 20px);
-  --draft-fs-control: clamp(9px, 1.477vw, 16px);
-  --draft-live-min-h: clamp(150px, 23.207vw, 220px);
-  --draft-page-h: clamp(280px, calc(100vw - var(--header-height) - var(--footer-safe-bottom) - 2rem), 840px);
+  --draft-fs-control: clamp(9px, 1.582vw, 16px);
+  --draft-live-min-h: clamp(150px, 38.291vw, 363px);
+  --draft-page-h: clamp(280px, calc(100vw - var(--header-height) - var(--footer-safe-bottom) - 0.75rem), 860px);
+}
+
+.tabs-panel.editor-context {
+  padding: 0.5em;
 }
 
 .editor-context {
   color: inherit;
   --btn-sm-font-size: var(--tp-fs-base, 13px);
   --btn-sm-padding: 0.462em 0.923em;
+  --btn-sm-radius: var(--radius-none);
+  --btn-xs-radius: var(--radius-none);
   --editor-node-guide-1: color-mix(in srgb, var(--primary-2) 42%, var(--border));
   --editor-node-guide-2: color-mix(in srgb, var(--success) 38%, var(--border));
   --editor-node-guide-3: color-mix(in srgb, var(--danger) 30%, var(--border));
@@ -42,6 +48,11 @@ html.force-landscape {
   --ui-action-pad-y: 0;
   --ui-action-pad-x: 0.857em;
   --ui-action-fs: var(--draft-fs-control, 14px);
+  --draft-frame-border: color-mix(in srgb, var(--primary-2) 34%, var(--border));
+  --draft-frame-border-strong: color-mix(in srgb, var(--primary-2) 66%, var(--border));
+  --draft-frame-surface: color-mix(in srgb, var(--surface) 96%, var(--bg-soft, var(--surface)));
+  --draft-frame-surface-soft: color-mix(in srgb, var(--surface) 72%, transparent);
+  --draft-active-surface: color-mix(in srgb, var(--primary-2) 11%, var(--surface));
 }
 /* 编辑器宿主的通配符 color:inherit 已删除——它会压过按钮变体的文字颜色（如 .btn--danger color:#fff），
    草稿页内的文字颜色由 .draft-page 的 color:var(--text) 正常继承即可 */
@@ -62,12 +73,12 @@ html.force-landscape {
   color: var(--text);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  gap: 0.556em;
+  gap: 0.333em;
   height: var(--draft-page-h, 840px);
   min-height: 0;
   overflow: hidden;
   font-size: var(--draft-fs-page, 18px);
-  padding: 0 0.667em 0.667em;
+  padding: 0;
 }
 
 .editor-context [data-editor-source-only][hidden] {
@@ -79,47 +90,51 @@ html.force-landscape {
   display: flex;
   align-items: center;
   justify-content: flex-start;
+  padding-inline: 0.556em;
 }
 
 .editor-context .draft-module-switch__tabs {
   display: inline-flex;
   align-items: stretch;
   gap: 0;
-  padding: 0.111em;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--surface) 94%, var(--bg-soft, var(--surface)));
+  padding: 0;
+  border: 1px solid var(--draft-frame-border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--surface) 58%, transparent);
+  overflow: hidden;
 }
 
 .editor-context .draft-module-tab {
   min-width: 5.4em;
   margin: 0;
-  padding: 0.389em 0.778em;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  padding: 0.444em 0.778em;
+  border: 0;
+  border-inline-end: 1px solid var(--draft-frame-border);
+  border-radius: var(--radius-none);
   background: transparent;
   color: var(--text-muted);
   font-size: var(--draft-fs-control, 14px);
   font-weight: 600;
   line-height: var(--lh-tight);
   cursor: pointer;
-  transition: background-color var(--dur-fast) var(--ease-default),
-              color var(--dur-fast) var(--ease-default),
-              border-color var(--dur-fast) var(--ease-default),
-              box-shadow var(--dur-fast) var(--ease-default);
+  transition: color var(--dur-normal) var(--ease-default),
+              background-color var(--dur-normal) var(--ease-default),
+              border-color var(--dur-normal) var(--ease-default);
+}
+
+.editor-context .draft-module-tab:last-child {
+  border-inline-end: 0;
 }
 
 .editor-context .draft-module-tab:hover,
 .editor-context .draft-module-tab:focus-visible {
   color: var(--text);
-  background: color-mix(in srgb, var(--primary-2) 8%, var(--surface));
+  background: color-mix(in srgb, var(--primary-2) 5%, var(--surface));
 }
 
 .editor-context .draft-module-tab.is-active {
-  color: var(--text);
-  border-color: color-mix(in srgb, var(--primary-2) 42%, var(--border));
-  background: color-mix(in srgb, var(--primary-2) 13%, var(--surface));
-  box-shadow: inset 0 0 0 0.071em color-mix(in srgb, var(--primary-2) 22%, transparent);
+  color: var(--primary-2);
+  background: color-mix(in srgb, var(--primary-2) 9%, var(--surface));
 }
 
 .editor-context .draft-view {
@@ -135,7 +150,7 @@ html.force-landscape {
 .editor-context .draft-view--editor {
   display: grid;
   grid-template-rows: minmax(0, var(--draft-live-min-h, 220px)) minmax(0, 1fr);
-  gap: 0.778em;
+  gap: 0.333em;
 }
 
 .editor-context .editor-shell {
@@ -145,9 +160,9 @@ html.force-landscape {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 0;
+  border: 1px solid var(--draft-frame-border);
   border-radius: var(--radius-none);
-  background: transparent;
+  background: var(--draft-frame-surface-soft);
   padding: 0;
 }
 
@@ -155,10 +170,10 @@ html.force-landscape {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--surface) 94%, var(--bg-soft, var(--surface)));
-  box-shadow: var(--shadow-panel);
+  border: 1px solid var(--draft-frame-border);
+  border-radius: var(--radius-none);
+  background: var(--draft-frame-surface-soft);
+  box-shadow: inset 0 0 0 0.071em color-mix(in srgb, var(--primary-2) 7%, transparent);
 }
 
 .editor-context .relation-graph-toolbar {
@@ -168,7 +183,7 @@ html.force-landscape {
   justify-content: space-between;
   gap: 0.556em;
   padding: 0.5em;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--draft-frame-border);
 }
 
 .editor-context .relation-graph-title-group {
@@ -240,7 +255,7 @@ html.force-landscape {
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
-  background: color-mix(in srgb, var(--surface) 97%, var(--bg-soft, var(--surface)));
+  background: var(--draft-frame-surface);
 }
 
 .editor-context #relation-graph-canvas {
@@ -283,9 +298,9 @@ html.force-landscape {
   align-items: center;
   gap: 0.667em;
   padding: 0.389em 0.556em;
-  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  border: 1px solid var(--draft-frame-border);
+  border-radius: var(--radius-none);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
   color: var(--text-muted);
   font-size: var(--tp-fs-sm, 12px);
   line-height: var(--lh-tight);
@@ -336,7 +351,7 @@ html.force-landscape {
   overflow: auto;
   padding: 0.667em;
   border: 1px solid color-mix(in srgb, var(--primary-2) 34%, var(--border));
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-none);
   background: color-mix(in srgb, var(--surface) 94%, transparent);
   color: var(--text);
   box-shadow: var(--shadow-panel);
@@ -413,6 +428,8 @@ html.force-landscape {
 .editor-context .draft-live {
   min-height: 0;
   overflow: hidden;
+  border: 0;
+  background: transparent;
 }
 
 .editor-context .editor-toolbar,
@@ -460,7 +477,7 @@ html.force-landscape {
   min-height: 0;
   display: grid;
   grid-template-columns: var(--draft-live-columns);
-  gap: 0.667em;
+  gap: 0.333em;
   padding: 0;
 }
 
@@ -470,6 +487,27 @@ html.force-landscape {
   display: flex;
   flex-direction: column;
   gap: 0;
+  border: 1px solid var(--draft-frame-border);
+  background: var(--draft-frame-surface);
+  transition: border-color var(--dur-normal) var(--ease-default),
+              box-shadow var(--dur-normal) var(--ease-default),
+              background-color var(--dur-normal) var(--ease-default);
+}
+
+.editor-context .draft-pane:focus-within {
+  background: color-mix(in srgb, var(--primary-2) 4%, var(--draft-frame-surface));
+  box-shadow: inset 0 0 0 0.071em var(--primary-ring);
+}
+
+.editor-context .draft-pane__title {
+  flex: 0 0 auto;
+  padding: 0.556em 0.778em 0.5em;
+  border-bottom: 1px solid var(--draft-frame-border);
+  color: var(--text);
+  font-size: var(--draft-fs-control, 14px);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  letter-spacing: 0.04em;
 }
 
 .editor-context .draft-pane--input {
@@ -491,9 +529,9 @@ html.force-landscape {
   margin: 0;
   overflow: auto;
   resize: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--surface) 96%, var(--bg-soft, var(--surface)));
+  border: 0;
+  border-radius: var(--radius-none);
+  background: transparent;
   color: var(--text);
   box-shadow: none;
   font-family: var(--font-mono);
@@ -517,30 +555,29 @@ html.force-landscape {
 }
 
 .editor-context #htmlInput:hover {
-  border-color: color-mix(in srgb, var(--primary-2) 32%, var(--border));
+  background: color-mix(in srgb, var(--primary-2) 3%, transparent);
 }
 
 .editor-context #htmlInput:focus {
-  border-color: var(--primary-2);
-  background: var(--surface);
+  background: transparent;
   box-shadow: none;
-  outline: 0.071em solid var(--primary-ring);
-  outline-offset: -0.071em;
+  outline: 0;
 }
 
 .editor-context .draftBlock {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  padding: var(--draft-preview-pad);
+  padding: 0.714em 0.857em;
   background: var(--draft-preview-bg);
   line-height: var(--lh-relaxed);
 }
 
 .editor-context .editor-toolbar {
-  padding: 0.5em 0.667em;
+  padding: 0.556em 0.667em;
   margin-bottom: 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--draft-frame-border);
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
 }
 
 .editor-context .editor-toolbar__actions,
@@ -561,7 +598,7 @@ html.force-landscape {
   min-height: 0;
   overflow: auto;
   display: grid;
-  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.75fr) minmax(0, 0.92fr);
+  grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.94fr) minmax(0, 0.92fr);
   grid-template-rows: minmax(0, 1fr);
   align-items: stretch;
   gap: 0;
@@ -577,9 +614,33 @@ html.force-landscape {
   gap: 0.556em;
   padding: 0.667em;
   border: 0;
-  border-inline-end: 1px solid var(--border);
+  border-inline-end: 1px solid var(--draft-frame-border);
   border-radius: var(--radius-none);
   background: transparent;
+}
+
+.editor-context .editor-pane__title {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding-bottom: 0.444em;
+  border-bottom: 1px solid var(--draft-frame-border);
+  color: var(--text);
+  font-size: var(--draft-fs-control, 14px);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  letter-spacing: 0.04em;
+}
+
+.editor-context .editor-pane__title::before {
+  content: "";
+  width: 0.5em;
+  height: 0.5em;
+  border: 1px solid var(--primary-2);
+  background: color-mix(in srgb, var(--primary-2) 18%, transparent);
+  transform: rotate(45deg);
+  box-shadow: 0 0 0.444em color-mix(in srgb, var(--primary-2) 24%, transparent);
 }
 
 .editor-context .editor-palette {
@@ -652,10 +713,10 @@ html.force-landscape {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(9em, 100%), 1fr));
-  align-content: start;
-  gap: 0.333em;
+  display: flex;
+  flex-direction: column;
+  align-content: stretch;
+  gap: 0;
   padding-right: 0.222em;
 }
 
@@ -666,16 +727,17 @@ html.force-landscape {
 .editor-context .editor-entry {
   --editor-entry-accent: color-mix(in srgb, var(--primary-2) 42%, var(--border));
   width: 100%;
-  min-height: 2.05em;
+  min-height: 2em;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.333em;
-  padding: 0.357em 0.5em;
-  border: 1px solid var(--border);
-  border-left: 0.214em solid var(--editor-entry-accent);
-  border-radius: var(--radius-md);
-  background: var(--surface);
+  padding: 0.389em 0.5em;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  border-left: 0.143em solid var(--editor-entry-accent);
+  border-radius: var(--radius-none);
+  background: transparent;
   color: var(--text);
   cursor: grab;
   font-size: var(--draft-fs-control, 14px);
@@ -683,18 +745,20 @@ html.force-landscape {
   text-align: left;
   transition: border-color var(--dur-normal) var(--ease-default),
               background-color var(--dur-normal) var(--ease-default),
-              transform var(--dur-fast) var(--ease-default);
+              color var(--dur-normal) var(--ease-default),
+              box-shadow var(--dur-normal) var(--ease-default);
 }
 
 .editor-context .editor-entry:hover,
 .editor-context .editor-entry:focus-visible {
   border-color: color-mix(in srgb, var(--primary-2) 58%, var(--border));
   background: color-mix(in srgb, var(--primary-2) 8%, var(--surface));
+  box-shadow: inset 0.143em 0 0 var(--primary-2);
 }
 
 .editor-context .editor-entry:active {
   cursor: grabbing;
-  transform: translateY(0.5px);
+  background: color-mix(in srgb, var(--primary-2) 13%, var(--surface));
 }
 
 .editor-context .editor-entry__name,
@@ -737,7 +801,7 @@ html.force-landscape {
 
 .editor-context .editor-recommendations {
   border: 1px solid color-mix(in srgb, var(--primary-2) 28%, var(--border));
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-none);
   padding: 0.444em;
   background: color-mix(in srgb, var(--primary-2) 6%, var(--surface));
 }
@@ -764,7 +828,8 @@ html.force-landscape {
   min-height: 0;
   overflow: auto;
   box-sizing: border-box;
-  padding: 0.222em 0.333em;
+  padding: 0.444em 0.556em;
+  background: color-mix(in srgb, var(--surface) 66%, transparent);
 }
 
 .editor-context .editor-variant-badge {
@@ -815,13 +880,12 @@ html.force-landscape {
   margin: 0.222em 0;
   padding: 0;
   border: 1px solid color-mix(in srgb, var(--node-accent) 18%, var(--border));
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--node-accent) 10%, var(--surface));
+  border-radius: var(--radius-none);
+  background: color-mix(in srgb, var(--node-accent) 7%, var(--surface));
   cursor: pointer;
   transition: border-color var(--dur-fast) var(--ease-default),
               background-color var(--dur-fast) var(--ease-default),
-              box-shadow var(--dur-fast) var(--ease-default),
-              transform var(--dur-fast) var(--ease-default);
+              box-shadow var(--dur-fast) var(--ease-default);
 }
 
 .editor-context .editor-node-row:hover {
@@ -873,13 +937,13 @@ html.force-landscape {
 
 .editor-context .editor-node-main {
   padding-left: calc(0.333em + var(--node-toggle-space, 0em));
-  border-radius: var(--radius-md) 0 0 var(--radius-md);
+  border-radius: var(--radius-none);
 }
 
 .editor-context .editor-node-side {
   padding-left: var(--editor-node-divider-gap, 0.5em);
   border-left: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
-  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  border-radius: var(--radius-none);
   background: color-mix(in srgb, var(--surface) 62%, transparent);
 }
 
@@ -1037,9 +1101,9 @@ html.force-landscape {
   flex-direction: column;
   gap: 0.333em;
   padding: 0.333em;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--surface) 94%, var(--bg-soft, var(--surface)));
+  border: 1px solid var(--draft-frame-border);
+  border-radius: var(--radius-none);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
 }
 
 .editor-context .editor-log__entry,
@@ -1058,10 +1122,12 @@ html.force-landscape {
   height: 100%;
   min-height: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-md);
+  border: 0;
+  border-radius: var(--radius-none);
+  background: color-mix(in srgb, var(--surface) 54%, transparent);
   color: var(--text-subtle);
 }
 
@@ -1096,7 +1162,7 @@ html.force-landscape {
     grid-column: 1 / -1;
     grid-row: 2;
     height: auto;
-    border-block-start: 1px solid var(--border);
+    border-block-start: 1px solid var(--draft-frame-border);
   }
 
   .editor-context .editor-attributes {
