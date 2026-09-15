@@ -26,7 +26,14 @@
 
     html {
       min-width: 20rem;
+      scrollbar-width: none;
       -webkit-text-size-adjust: 100%;
+    }
+
+    html::-webkit-scrollbar,
+    body::-webkit-scrollbar {
+      width: 0;
+      height: 0;
     }
 
     body {
@@ -132,11 +139,60 @@
       left: 0;
       z-index: 50;
       width: 100%;
-      height: 2px;
+      height: 1px;
       background: var(--fg);
-      opacity: 0.55;
+      opacity: 0.18;
       transform: scaleX(0);
       transform-origin: 0 50%;
+    }
+
+    .scroll-rail {
+      position: fixed;
+      top: max(5rem, calc(env(safe-area-inset-top, 0px) + 4rem));
+      right: max(0.125rem, env(safe-area-inset-right, 0px));
+      bottom: max(4.5rem, calc(env(safe-area-inset-bottom, 0px) + 3.75rem));
+      z-index: 45;
+      width: 1.25rem;
+      padding: 0;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      opacity: 0.46;
+      cursor: pointer;
+      touch-action: none;
+      transition: opacity 0.2s var(--ease);
+    }
+
+    .scroll-rail::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 1px;
+      background: rgb(16 35 29 / 0.1);
+      transform: translateX(-50%);
+    }
+
+    .scroll-rail i {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      width: 2px;
+      min-height: 2.5rem;
+      border-radius: 999px;
+      background: rgb(16 35 29 / 0.34);
+      pointer-events: none;
+      transform: translate3d(-50%, 0, 0);
+    }
+
+    .scroll-rail:hover,
+    .scroll-rail:focus-visible {
+      opacity: 0.72;
+    }
+
+    .scroll-rail:focus-visible i {
+      box-shadow: 0 0 0 1px rgb(237 242 234 / 0.88), 0 0 0 2px rgb(16 35 29 / 0.22);
     }
 
     .chrome {
@@ -207,7 +263,9 @@
       text-decoration: none;
       white-space: nowrap;
       -webkit-text-fill-color: var(--pill-fg);
-      transition: transform 0.4s var(--ease), background 0.3s var(--ease), color 0.3s var(--ease);
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      transition: transform 0.16s var(--ease), background 0.3s var(--ease), color 0.3s var(--ease), box-shadow 0.16s var(--ease);
     }
 
     .nav .pill {
@@ -221,6 +279,14 @@
       background: #0b211b;
       transform: translateY(-0.125rem);
       -webkit-text-fill-color: #fff;
+    }
+
+    .pill:active,
+    .pill.is-pressed {
+      transform: translateY(0) scale(0.985);
+      box-shadow: 0 1px 0 color-mix(in srgb, var(--pill-fg) 6%, transparent) inset,
+        0 2px 7px color-mix(in srgb, var(--fg) 16%, transparent) inset;
+      transition-duration: 80ms;
     }
 
     .pill:focus-visible,
@@ -342,6 +408,12 @@
     }
 
     @media (max-width: 45rem) {
+      .scroll-rail {
+        right: max(0px, env(safe-area-inset-right, 0px));
+        width: 1rem;
+        opacity: 0.4;
+      }
+
       .nav a:not(.pill) {
         display: none;
       }
@@ -429,7 +501,8 @@
 
     @media (prefers-reduced-motion: reduce) {
       .boot,
-      .pill {
+      .pill,
+      .scroll-rail {
         transition-duration: 1ms;
       }
 
@@ -452,6 +525,7 @@
   </div>
 
   <i class="meter" id="meter" aria-hidden="true"></i>
+  <div class="scroll-rail" id="scrollRail" role="scrollbar" aria-label="页面滚动位置" aria-controls="pageTrack" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><i id="scrollThumb"></i></div>
 
   <header class="chrome">
     <div class="mark"><span class="mark-star" aria-hidden="true">✥</span><span>Jade &amp; Light</span></div>
@@ -486,7 +560,7 @@
   </main>
 
   <footer class="foot">One ring &nbsp;·&nbsp; One continuous study in light</footer>
-  <div class="track"></div>
+  <div class="track" id="pageTrack"></div>
 
   <script>
     (function () {
@@ -497,6 +571,8 @@
       var bootBar = document.getElementById("bootBar");
       var bootPct = document.getElementById("bootPct");
       var meter = document.getElementById("meter");
+      var scrollRail = document.getElementById("scrollRail");
+      var scrollThumb = document.getElementById("scrollThumb");
       var panels = [].slice.call(document.querySelectorAll("[data-panel]"));
       var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -529,6 +605,11 @@
       var jumping = false;
       var jumpModel = null;
       var jumpState = null;
+      var scrollMax = 0;
+      var scrollTravel = 0;
+      var scrollThumbHeight = 0;
+      var scrollDragging = false;
+      var scrollDragOffset = 0;
 
       function clamp(value, min, max) {
         return Math.max(min, Math.min(max, value));
@@ -539,7 +620,21 @@
       }
 
       function glide(value) {
-        return -value * value * value + value * value + value;
+        var rampDuration = 0.24;
+        var cruiseSpeed = 1 / (1 - rampDuration);
+        var ramp;
+        var rampDistance;
+        if (value < rampDuration) {
+          ramp = value / rampDuration;
+          rampDistance = ramp * ramp * ramp * (1 - ramp * 0.5);
+          return cruiseSpeed * rampDuration * rampDistance;
+        }
+        if (value > 1 - rampDuration) {
+          ramp = (1 - value) / rampDuration;
+          rampDistance = ramp * ramp * ramp * (1 - ramp * 0.5);
+          return 1 - cruiseSpeed * rampDuration * rampDistance;
+        }
+        return cruiseSpeed * (value - rampDuration * 0.5);
       }
 
       function ramp(value, start, end) {
@@ -549,6 +644,25 @@
 
       function mix(start, end, amount) {
         return start + (end - start) * amount;
+      }
+
+      function readTranslateY(element) {
+        var transform = window.getComputedStyle(element).transform;
+        return transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
+      }
+
+      function capturePanelParts(targetIndex) {
+        var travel = reducedMotion.matches ? 0 : DRIFT;
+        return panelParts.map(function (parts, panelIndex) {
+          var panelOpacity = Number(window.getComputedStyle(panels[panelIndex]).opacity);
+          var panelY = readTranslateY(panels[panelIndex]);
+          return parts.map(function (part) {
+            var opacity = panelOpacity * Number(window.getComputedStyle(part.element).opacity);
+            var y = panelY + readTranslateY(part.element);
+            if (panelIndex === targetIndex && opacity < 0.001) y = travel * part.phase.travel;
+            return { opacity: opacity, y: y };
+          });
+        });
       }
 
       function clearPanelParts() {
@@ -578,6 +692,36 @@
         var max = document.documentElement.scrollHeight - window.innerHeight;
         progress = max > 0 ? clamp(window.pageYOffset / max, 0, 1) : 0;
         seekTo = progress;
+        paintScrollbar();
+      }
+
+      function paintScrollbar() {
+        var offset = progress * scrollTravel;
+        var value = String(Math.round(progress * 100));
+        scrollThumb.style.transform = "translate3d(-50%," + offset + "px,0)";
+        if (scrollRail.getAttribute("aria-valuenow") !== value) {
+          scrollRail.setAttribute("aria-valuenow", value);
+          scrollRail.setAttribute("aria-valuetext", value + "%");
+        }
+      }
+
+      function measureScrollbar() {
+        var documentHeight = document.documentElement.scrollHeight;
+        var railHeight = scrollRail.clientHeight;
+        scrollMax = Math.max(0, documentHeight - window.innerHeight);
+        scrollThumbHeight = Math.min(railHeight, Math.max(40, railHeight * window.innerHeight / documentHeight));
+        scrollTravel = Math.max(0, railHeight - scrollThumbHeight);
+        scrollThumb.style.height = scrollThumbHeight + "px";
+        scrollRail.hidden = scrollMax <= 1;
+        paintScrollbar();
+      }
+
+      function scrollFromPointer(clientY, offset) {
+        if (!scrollMax || !scrollTravel) return;
+        var rect = scrollRail.getBoundingClientRect();
+        var nextProgress = clamp((clientY - rect.top - offset) / scrollTravel, 0, 1);
+        window.scrollTo(0, nextProgress * scrollMax);
+        readScroll();
       }
 
       function paintPanels() {
@@ -588,35 +732,29 @@
           var opacity;
           var y;
           if (jumping && jumpState) {
-            var samePanel = jumpState.from === jumpState.to;
-            var isFrom = index === jumpState.from;
             var isTo = index === jumpState.to;
             var groupOpacity = 0;
-            opacity = isFrom || isTo ? 1 : 0;
-            y = 0;
-            panelParts[index].forEach(function (part) {
-              var partOpacity = 0;
-              var partY = 0;
-              if (samePanel && isTo) {
-                partOpacity = 1;
-              } else if (isFrom) {
-                var exit = ramp(jumpState.phase, part.phase.exit[0], part.phase.exit[1]);
-                partOpacity = 1 - exit;
-                partY = -exit * travel * part.phase.travel;
-              } else if (isTo) {
-                var enter = ramp(jumpState.phase, part.phase.enter[0], part.phase.enter[1]);
-                partOpacity = enter;
-                partY = (1 - enter) * travel * part.phase.travel;
-              }
+            panelParts[index].forEach(function (part, partIndex) {
+              var startPart = jumpState.startParts[index][partIndex];
+              var immediate = jumpState.redirected && (isTo ? startPart.opacity > 0.001 : true);
+              var phase = isTo ? part.phase.enter : part.phase.exit;
+              var amount = ramp(
+                jumpState.phase,
+                immediate ? 0 : phase[0],
+                immediate ? phase[1] - phase[0] : phase[1]
+              );
+              var partOpacity = mix(startPart.opacity, isTo ? 1 : 0, amount);
+              var partY = mix(startPart.y, isTo ? 0 : -travel * part.phase.travel, amount);
               part.element.style.opacity = partOpacity;
               part.element.style.transform = "translate3d(0," + partY + "px,0)";
               groupOpacity = Math.max(groupOpacity, partOpacity);
             });
-            panel.style.opacity = opacity;
+            panel.style.opacity = 1;
             panel.style.transform = "translate3d(0,0,0)";
-            panel.style.pointerEvents = isTo && (samePanel || jumpState.phase > 0.7) ? "auto" : "none";
+            var interactive = isTo && groupOpacity > 0.6 && (jumpState.targetWasVisible || jumpState.phase > 0.7);
+            panel.style.pointerEvents = interactive ? "auto" : "none";
             panel.setAttribute("aria-hidden", groupOpacity > 0.05 ? "false" : "true");
-            panel.toggleAttribute("inert", !(isTo && (samePanel || jumpState.phase > 0.7)));
+            panel.toggleAttribute("inert", !interactive);
             return;
           } else {
             var cue = CUES[index];
@@ -900,13 +1038,18 @@
         window.requestAnimationFrame(frame);
       }
 
-      function cancelJump() {
+      function stopJump() {
         if (!jumping) return;
         jumping = false;
         window.cancelAnimationFrame(jumpFrame);
         jumpFrame = 0;
         jumpModel = null;
         jumpState = null;
+      }
+
+      function cancelJump() {
+        if (!jumping) return;
+        stopJump();
         readScroll();
         seekAt = seekTo;
         paintPanels();
@@ -923,14 +1066,16 @@
       }
 
       function animateJump(targetProgress) {
-        var visibleModel = jumpModel || (renderer && renderer.pose ? renderer.pose(seekAt) : null);
-        var activePanel = panels.findIndex(function (panel) { return !panel.hasAttribute("inert"); });
-        var fromPanel = activePanel >= 0 ? activePanel : nearestPanel(seekAt);
-        cancelJump();
+        var interrupted = jumping;
         var max = document.documentElement.scrollHeight - window.innerHeight;
         var startY = window.pageYOffset;
         var targetY = Math.round(max * targetProgress);
         var targetValue = max > 0 ? targetY / max : targetProgress;
+        var targetPanel = nearestPanel(targetValue);
+        if (interrupted && jumpState && Math.abs(jumpState.targetY - targetY) <= 1) return;
+        var visibleModel = jumpModel || (renderer && renderer.pose ? renderer.pose(seekAt) : null);
+        var startParts = capturePanelParts(targetPanel);
+        if (interrupted) stopJump();
         if (reducedMotion.matches) {
           window.scrollTo(0, targetY);
           readScroll();
@@ -943,13 +1088,22 @@
         var startedAt = performance.now();
         var targetModel = renderer && renderer.pose ? renderer.pose(targetValue) : null;
         jumping = true;
-        jumpState = { from: fromPanel, to: nearestPanel(targetValue), phase: 0 };
+        jumpModel = interrupted && visibleModel ? visibleModel.slice() : null;
+        jumpState = {
+          to: targetPanel,
+          targetY: targetY,
+          phase: 0,
+          startParts: startParts,
+          redirected: interrupted,
+          targetWasVisible: startParts[targetPanel].some(function (part) { return part.opacity > 0.6; })
+        };
 
         function step(now) {
           if (!jumping) return;
           var elapsed = clamp((now - startedAt) / duration, 0, 1);
           var eased = glide(elapsed);
-          window.scrollTo(0, mix(startY, targetY, eased));
+          var nextY = mix(startY, targetY, eased);
+          window.scrollTo(0, nextY);
           readScroll();
           seekAt = seekTo;
           jumpState.phase = elapsed;
@@ -983,10 +1137,58 @@
       }
 
       document.querySelectorAll("[data-jump]").forEach(function (link) {
+        var keyboardPressTimer = 0;
         link.addEventListener("click", function (event) {
           event.preventDefault();
+          if (event.detail === 0 && link.classList.contains("pill")) {
+            window.clearTimeout(keyboardPressTimer);
+            link.classList.add("is-pressed");
+            keyboardPressTimer = window.setTimeout(function () {
+              link.classList.remove("is-pressed");
+            }, 120);
+          }
           animateJump(Number(link.getAttribute("data-jump")));
         });
+      });
+
+      scrollRail.addEventListener("pointerdown", function (event) {
+        var thumbRect = scrollThumb.getBoundingClientRect();
+        var onThumb = event.clientY >= thumbRect.top && event.clientY <= thumbRect.bottom;
+        cancelJump();
+        scrollDragging = true;
+        scrollDragOffset = onThumb ? event.clientY - thumbRect.top : scrollThumbHeight / 2;
+        scrollRail.setPointerCapture(event.pointerId);
+        if (!onThumb) scrollFromPointer(event.clientY, scrollDragOffset);
+        event.preventDefault();
+      });
+
+      scrollRail.addEventListener("pointermove", function (event) {
+        if (!scrollDragging) return;
+        scrollFromPointer(event.clientY, scrollDragOffset);
+        event.preventDefault();
+      });
+
+      function finishScrollDrag(event) {
+        if (!scrollDragging) return;
+        scrollDragging = false;
+        if (scrollRail.hasPointerCapture(event.pointerId)) scrollRail.releasePointerCapture(event.pointerId);
+      }
+
+      scrollRail.addEventListener("pointerup", finishScrollDrag);
+      scrollRail.addEventListener("pointercancel", finishScrollDrag);
+      scrollRail.addEventListener("keydown", function (event) {
+        var targetY = window.pageYOffset;
+        if (event.key === "ArrowUp") targetY -= 48;
+        else if (event.key === "ArrowDown") targetY += 48;
+        else if (event.key === "PageUp") targetY -= window.innerHeight * 0.85;
+        else if (event.key === "PageDown" || event.key === " ") targetY += window.innerHeight * 0.85;
+        else if (event.key === "Home") targetY = 0;
+        else if (event.key === "End") targetY = scrollMax;
+        else return;
+        cancelJump();
+        window.scrollTo(0, clamp(targetY, 0, scrollMax));
+        readScroll();
+        event.preventDefault();
       });
 
       window.addEventListener("wheel", cancelJump, { passive: true });
@@ -1014,8 +1216,12 @@
       }
 
       window.addEventListener("scroll", readScroll, { passive: true });
-      window.addEventListener("resize", readScroll);
+      window.addEventListener("resize", function () {
+        readScroll();
+        measureScrollbar();
+      });
       readScroll();
+      measureScrollbar();
       paintPanels();
       window.requestAnimationFrame(frame);
       window.setTimeout(start, 3000);
