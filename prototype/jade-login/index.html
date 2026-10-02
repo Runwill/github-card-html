@@ -1,0 +1,1763 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#edf2ea">
+  <title>规则工作台 · 登录</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500&amp;display=swap" rel="stylesheet">
+  <style>
+    @font-face {
+      font-family: "GenYoMin JP Heavy";
+      src: url("../../source/fonts/genyomin-jp-heavy.woff2?v=202609210200") format("woff2");
+      font-weight: 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --fg: #10231d;
+      --fg-soft: rgb(16 35 29 / 0.64);
+      --fg-faint: rgb(16 35 29 / 0.42);
+      --shade: #edf2ea;
+      --rule: rgb(16 35 29 / 0.16);
+      --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+      --pill-bg: #163b30;
+      --pill-fg: #fff;
+      --field-border: rgb(16 35 29 / 0.18);
+      --font-display: "GenYoMin JP Heavy", "Jade BiaoSong", SimSun, "Songti SC", STSong, serif;
+      color-scheme: light;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      min-width: 20rem;
+      scrollbar-width: none;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    html::-webkit-scrollbar,
+    body::-webkit-scrollbar {
+      width: 0;
+      height: 0;
+    }
+
+    body {
+      margin: 0;
+      min-width: 20rem;
+      color: var(--fg);
+      background: var(--shade);
+      font-family: "Inter Tight", "Helvetica Neue", Helvetica, Arial, "Microsoft YaHei", sans-serif;
+      font-weight: 400;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    .boot {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      pointer-events: none;
+      transition: opacity 0.36s var(--ease), visibility 0.36s;
+    }
+
+    .boot.done {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 1px;
+      overflow: hidden;
+    }
+
+    .bar i {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: rgb(16 35 29 / 0.34);
+      transform: scaleX(0);
+      transform-origin: 0 50%;
+    }
+
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .chrome,
+    .panels,
+    .foot,
+    .scroll-rail {
+      transition: opacity 0.36s var(--ease);
+    }
+
+    body.is-loading .chrome,
+    body.is-loading .panels,
+    body.is-loading .foot,
+    body.is-loading .scroll-rail {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .stage {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      background:
+        radial-gradient(85% 68% at 50% 46%, rgb(255 255 255 / 0.88), transparent 68%),
+        linear-gradient(145deg, #f5f6ef 0%, var(--shade) 48%, #dfe9df 100%);
+    }
+
+    .stage canvas,
+    .jade-fallback {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 100%;
+      height: 100%;
+      transform: translate(-50%, -50%) scale(1.02);
+      filter: sepia(0.1) saturate(0.45) contrast(0.32) brightness(2.08);
+    }
+
+    .stage canvas {
+      opacity: 0;
+    }
+
+    .jade-fallback {
+      object-fit: contain;
+      opacity: 0.94;
+    }
+
+    .stage[data-renderer="ready"] canvas {
+      opacity: 0.94;
+    }
+
+    .stage[data-renderer="ready"] .jade-fallback {
+      opacity: 0;
+    }
+
+    .veil {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(to bottom, rgb(237 242 234 / 0.62) 0%, rgb(237 242 234 / 0.12) 22%, rgb(237 242 234 / 0.12) 78%, rgb(237 242 234 / 0.66) 100%),
+        radial-gradient(100% 80% at 50% 48%, rgb(237 242 234 / 0) 0%, rgb(237 242 234 / 0.34) 100%),
+        rgb(237 242 234 / 0.2);
+    }
+
+    .grain {
+      position: absolute;
+      inset: -50%;
+      opacity: 0.105;
+      mix-blend-mode: multiply;
+      pointer-events: none;
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='.5'/></svg>");
+    }
+
+    .meter {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 50;
+      width: 100%;
+      height: 1px;
+      background: var(--fg);
+      opacity: 0.18;
+      transform: scaleX(0);
+      transform-origin: 0 50%;
+    }
+
+    .scroll-rail {
+      position: fixed;
+      top: max(5rem, calc(env(safe-area-inset-top, 0px) + 4rem));
+      right: max(0.125rem, env(safe-area-inset-right, 0px));
+      bottom: max(4.5rem, calc(env(safe-area-inset-bottom, 0px) + 3.75rem));
+      z-index: 45;
+      width: 1.25rem;
+      padding: 0;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      opacity: 0.46;
+      cursor: pointer;
+      touch-action: none;
+      transition: opacity 0.2s var(--ease);
+    }
+
+    .scroll-rail::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 1px;
+      background: rgb(16 35 29 / 0.1);
+      transform: translateX(-50%);
+    }
+
+    .scroll-rail i {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      width: 2px;
+      min-height: 2.5rem;
+      border-radius: 999px;
+      background: rgb(16 35 29 / 0.34);
+      pointer-events: none;
+      transform: translate3d(-50%, 0, 0);
+    }
+
+    .scroll-rail:hover,
+    .scroll-rail:focus-visible {
+      opacity: 0.72;
+    }
+
+    .scroll-rail:focus-visible i {
+      box-shadow: 0 0 0 1px rgb(237 242 234 / 0.88), 0 0 0 2px rgb(16 35 29 / 0.22);
+    }
+
+    .chrome {
+      position: fixed;
+      top: 0;
+      right: 0;
+      left: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: max(0.875rem, calc(env(safe-area-inset-top, 0px) + 0.75rem)) clamp(1rem, 3.4vw, 2.75rem) 0.875rem;
+      background: linear-gradient(to bottom, rgb(237 242 234 / 0.94) 0%, rgb(237 242 234 / 0.78) 72%, rgb(237 242 234 / 0) 100%);
+    }
+
+    .mark {
+      min-width: 0;
+      display: flex;
+      flex-shrink: 1;
+      align-items: center;
+      gap: 0.5625rem;
+      color: var(--fg);
+      font-size: 0.9375rem;
+      letter-spacing: 0;
+      white-space: nowrap;
+    }
+
+    .mark-star {
+      opacity: 0.85;
+    }
+
+    .nav {
+      --nav-control-height: 2.5rem;
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: clamp(0.875rem, 2.4vw, 2rem);
+    }
+
+    .nav .pill {
+      min-height: var(--nav-control-height);
+    }
+
+    .nav a:not(.pill) {
+      position: relative;
+      min-height: var(--nav-control-height);
+      display: inline-flex;
+      align-items: center;
+      color: var(--fg);
+      font-size: 0.90625rem;
+      letter-spacing: 0;
+      text-decoration: none;
+      opacity: 0.88;
+      transition: opacity 0.3s var(--ease);
+    }
+
+    .nav a:not(.pill):hover,
+    .nav a:not(.pill):focus-visible {
+      opacity: 1;
+    }
+
+    .nav a:not(.pill)::after {
+      content: "";
+      position: absolute;
+      right: 0;
+      bottom: 0.35rem;
+      left: 0;
+      width: 100%;
+      height: 1px;
+      background: currentColor;
+      opacity: 0;
+      transform: scaleX(0.5);
+      transition: opacity 0.2s var(--ease), transform 0.2s var(--ease);
+    }
+
+    .nav a:not(.pill).is-current::after {
+      opacity: 0.32;
+      transform: scaleX(1);
+    }
+
+    .pill {
+      min-height: 2.5rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 1.3125rem;
+      color: var(--pill-fg);
+      border: 1px solid rgb(10 9 8 / 0.12);
+      border-radius: 999px;
+      background: var(--pill-bg);
+      box-shadow: 0 1px 0 rgb(255 255 255 / 0.1) inset;
+      font-size: 0.90625rem;
+      font-weight: 500;
+      letter-spacing: 0;
+      text-decoration: none;
+      white-space: nowrap;
+      -webkit-text-fill-color: var(--pill-fg);
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      transition: transform 0.16s var(--ease), background 0.3s var(--ease), color 0.3s var(--ease), box-shadow 0.16s var(--ease);
+    }
+
+    .pill:hover,
+    .pill:focus-visible {
+      color: #fff;
+      background: #0b211b;
+      transform: translateY(-0.125rem);
+      -webkit-text-fill-color: #fff;
+    }
+
+    .pill:active,
+    .pill.is-pressed {
+      transform: translateY(0) scale(0.985);
+      box-shadow: 0 1px 0 color-mix(in srgb, var(--pill-fg) 6%, transparent) inset,
+        0 2px 7px color-mix(in srgb, var(--fg) 16%, transparent) inset;
+      transition-duration: 80ms;
+    }
+
+    .pill:disabled {
+      cursor: wait;
+      opacity: 0.72;
+      transform: none;
+    }
+
+    .pill:focus-visible,
+    .nav a:focus-visible {
+      outline: 2px solid var(--fg);
+      outline-offset: 2px;
+    }
+
+    .foot {
+      position: fixed;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 40;
+      display: flex;
+      justify-content: center;
+      padding: 0.875rem clamp(1rem, 4vw, 1.5rem) max(1rem, calc(env(safe-area-inset-bottom, 0px) + 0.75rem));
+      color: var(--fg-faint);
+      background: linear-gradient(to top, rgb(237 242 234 / 0.92) 0%, rgb(237 242 234 / 0.72) 72%, rgb(237 242 234 / 0) 100%);
+      font-size: 0.75rem;
+      line-height: 1.45;
+      letter-spacing: 0;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .panels {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .panel {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: max(6.5rem, calc(env(safe-area-inset-top, 0px) + 5.5rem)) clamp(1.25rem, 5vw, 3.75rem) max(6rem, calc(env(safe-area-inset-bottom, 0px) + 5rem));
+      text-align: center;
+      opacity: 0;
+    }
+
+    .eyebrow {
+      max-width: min(46ch, 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0.375rem 0.75rem;
+      margin: 0 0 clamp(1rem, 2vw, 1.375rem);
+      color: var(--fg-soft);
+      font-size: 0.78125rem;
+      letter-spacing: 0;
+      text-align: center;
+    }
+
+    h1 {
+      max-width: 100%;
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(2.125rem, 7.1vw, 6.5rem);
+      font-weight: 900;
+      line-height: 1.06;
+      letter-spacing: 0;
+      text-wrap: balance;
+    }
+
+    .headline-line {
+      display: block;
+      white-space: nowrap;
+    }
+
+    .headline-line > span {
+      position: relative;
+      display: inline-block;
+      transform: translate3d(0, 0, 0);
+    }
+
+    .headline-punctuation {
+      position: absolute;
+      top: 0;
+      left: 100%;
+    }
+
+    .sub {
+      max-width: min(46ch, 100%);
+      margin: clamp(1.125rem, 2.2vw, 1.75rem) 0 0;
+      color: var(--fg-soft);
+      font-size: clamp(0.9375rem, 1.28vw, 1.1875rem);
+      line-height: 1.5;
+      letter-spacing: 0;
+      text-wrap: pretty;
+    }
+
+    .cta {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      margin-top: clamp(1.75rem, 3.4vw, 2.75rem);
+      pointer-events: auto;
+    }
+
+    .cta .pill {
+      min-height: 3rem;
+      max-width: min(100%, 20rem);
+      padding: 0 1.6875rem;
+      font-size: 0.9375rem;
+    }
+
+    .auth-flow {
+      width: min(21rem, 100%);
+      margin: 0;
+    }
+
+    .auth-journey {
+      position: relative;
+      width: 100%;
+      height: 3.25rem;
+      margin-top: clamp(1.125rem, 2.2vw, 1.75rem);
+      opacity: 1;
+      overflow: visible;
+      pointer-events: auto;
+    }
+
+    .auth-intro {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0;
+      color: var(--fg-soft);
+      font-size: clamp(0.9375rem, 1.28vw, 1.1875rem);
+      line-height: 1.5;
+      text-align: center;
+      text-wrap: balance;
+      opacity: 1;
+      visibility: visible;
+      transform: translate3d(0, 0, 0);
+      transition: opacity 0.2s ease, transform 0.32s var(--ease), visibility 0.32s;
+    }
+
+    .auth-journey.is-open .auth-intro {
+      opacity: 0;
+      visibility: hidden;
+      transform: translate3d(0, -0.5rem, 0);
+    }
+
+    .auth-step {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      align-content: center;
+      gap: 0.25rem;
+      opacity: 0;
+      transform: translate3d(0, 0.75rem, 0);
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.38s var(--ease), visibility 0.38s;
+    }
+
+    .auth-step.is-active {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .field-label {
+      color: var(--fg-soft);
+      font-size: 0.75rem;
+      line-height: 1.25;
+      text-align: center;
+      transition: color 0.16s ease;
+    }
+
+    .auth-input {
+      width: 100%;
+      min-height: 1.75rem;
+      padding: 0 0.25rem;
+      color: var(--fg);
+      border: 0;
+      border-bottom: 1px solid var(--field-border);
+      border-radius: 0;
+      outline: 0;
+      background: transparent;
+      box-shadow: none;
+      font: inherit;
+      font-size: 1rem;
+      letter-spacing: 0;
+      text-align: center;
+    }
+
+    .auth-input::placeholder {
+      color: var(--fg-faint);
+      opacity: 1;
+    }
+
+    .auth-step:focus-within .field-label {
+      color: var(--fg);
+    }
+
+    .auth-input:-webkit-autofill,
+    .auth-input:-webkit-autofill:hover,
+    .auth-input:-webkit-autofill:focus {
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: var(--fg);
+      caret-color: var(--fg);
+    }
+
+    .flow-status {
+      position: absolute;
+      top: calc(100% + 0.25rem);
+      left: 0;
+      width: 100%;
+      min-height: 1rem;
+      margin: 0;
+      color: var(--fg-soft);
+      font-size: 0.75rem;
+      line-height: 1.35;
+      text-align: center;
+    }
+
+    .flow-status.is-error {
+      color: #804044;
+    }
+
+    .flow-actions {
+      position: relative;
+      gap: 0.5rem;
+      margin-top: clamp(1.25rem, 2.4vw, 2rem);
+    }
+
+    .flow-actions .pill {
+      min-width: 9.5rem;
+      border: 0;
+      cursor: pointer;
+    }
+
+    .step-back {
+      position: absolute;
+      top: 50%;
+      right: calc(50% + 5.75rem);
+      width: 2.5rem;
+      height: 2.5rem;
+      padding: 0;
+      color: var(--fg-soft);
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      font: inherit;
+      font-size: 1.125rem;
+      line-height: 1;
+      opacity: 0;
+      visibility: hidden;
+      cursor: pointer;
+      transform: translate3d(0.375rem, -50%, 0);
+      transition: color 0.2s ease, opacity 0.25s ease, transform 0.32s var(--ease), visibility 0.32s;
+    }
+
+    .step-back.is-visible {
+      opacity: 1;
+      visibility: visible;
+      transform: translate3d(0, -50%, 0);
+    }
+
+    .step-back:hover,
+    .step-back:focus-visible {
+      color: var(--fg);
+    }
+
+    .step-back:focus-visible {
+      outline: 1px solid var(--fg);
+      outline-offset: 1px;
+    }
+
+    .track {
+      position: relative;
+      z-index: 1;
+      height: 560vh;
+      min-height: 200rem;
+      pointer-events: none;
+    }
+
+    @media (max-width: 56.25rem) {
+      .veil {
+        background:
+          linear-gradient(to bottom, rgb(237 242 234 / 0.72) 0%, rgb(237 242 234 / 0.18) 24%, rgb(237 242 234 / 0.18) 76%, rgb(237 242 234 / 0.74) 100%),
+          radial-gradient(100% 80% at 50% 48%, rgb(237 242 234 / 0) 0%, rgb(237 242 234 / 0.4) 100%),
+          rgb(237 242 234 / 0.24);
+      }
+    }
+
+    @media (max-width: 45rem) {
+      .scroll-rail {
+        right: max(0px, env(safe-area-inset-right, 0px));
+        width: 1rem;
+        opacity: 0.4;
+      }
+
+      .chrome {
+        align-items: flex-start;
+        padding-right: 1.25rem;
+      }
+
+      .nav {
+        --nav-control-height: 2.375rem;
+        gap: 0.75rem;
+      }
+
+      .nav a:not(.pill) {
+        font-size: 0.8125rem;
+      }
+
+      .mark {
+        font-size: 0.875rem;
+      }
+
+      .nav .pill {
+        padding: 0 1rem;
+        font-size: 0.84375rem;
+      }
+
+      h1 {
+        font-size: clamp(1.875rem, 9.8vw, 3.25rem);
+      }
+
+      .sub {
+        max-width: 34ch;
+        font-size: 0.9375rem;
+      }
+
+      .panel {
+        padding: max(5.75rem, calc(env(safe-area-inset-top, 0px) + 4.75rem)) 1.125rem max(5.5rem, calc(env(safe-area-inset-bottom, 0px) + 4.5rem));
+      }
+
+      .foot {
+        max-width: 34ch;
+        margin-inline: auto;
+        font-size: 0.6875rem;
+      }
+    }
+
+    @media (max-width: 26.25rem) {
+      .chrome {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 0.5rem;
+      }
+
+      .mark-star { display: none; }
+
+      .nav {
+        --nav-control-height: 2.25rem;
+        width: 100%;
+        justify-content: space-between;
+        gap: 0.5rem;
+      }
+
+      .nav a:not(.pill) {
+        font-size: 0.75rem;
+      }
+
+      .nav .pill {
+        padding: 0 0.875rem;
+        font-size: 0.8125rem;
+      }
+
+      h1 {
+        font-size: 2.5rem;
+      }
+
+      .eyebrow {
+        max-width: 28ch;
+        font-size: 0.6875rem;
+        letter-spacing: 0;
+      }
+
+      .panel {
+        padding-top: max(7.5rem, calc(env(safe-area-inset-top, 0px) + 6.5rem));
+      }
+
+      .auth-input {
+        min-height: 1.75rem;
+      }
+
+      .flow-actions {
+        display: grid;
+        grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem;
+        align-items: center;
+      }
+
+      .flow-actions .pill {
+        grid-column: 2;
+        grid-row: 1;
+      }
+
+      .step-back {
+        position: relative;
+        top: auto;
+        right: auto;
+        grid-column: 1;
+        grid-row: 1;
+        justify-self: end;
+        transform: translate3d(0.375rem, 0, 0);
+      }
+
+      .step-back.is-visible {
+        transform: translate3d(0, 0, 0);
+      }
+
+      .cta .pill {
+        width: 100%;
+        min-height: 2.75rem;
+        max-width: 17.5rem;
+        padding: 0 1.25rem;
+        font-size: 0.875rem;
+      }
+    }
+
+    @media (max-height: 32.5rem) and (orientation: landscape) {
+      .panel {
+        padding: max(4.5rem, calc(env(safe-area-inset-top, 0px) + 3.5rem)) 1.5rem max(4rem, calc(env(safe-area-inset-bottom, 0px) + 3rem));
+      }
+
+      h1 {
+        font-size: clamp(1.75rem, 8vh, 2.75rem);
+      }
+
+      .sub {
+        margin-top: 0.75rem;
+        font-size: 0.875rem;
+      }
+
+      .auth-input {
+        min-height: 1.75rem;
+      }
+
+      .cta {
+        margin-top: 1rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .boot,
+      .pill,
+      .scroll-rail {
+        transition-duration: 1ms;
+      }
+
+      .panel {
+        will-change: opacity;
+      }
+
+      .auth-journey,
+      .auth-step,
+      .step-back {
+        transition-duration: 1ms;
+      }
+    }
+  </style>
+</head>
+<body class="is-loading">
+  <div class="boot" id="boot" role="status" aria-live="polite">
+    <div class="bar"><i id="bootBar"></i></div>
+    <span class="visually-hidden">正在载入规则工作台</span>
+  </div>
+
+  <div class="stage" id="stage" aria-hidden="true">
+    <img class="jade-fallback" src="../arc/public/jade-ring.png" alt="">
+    <canvas id="jade"></canvas>
+    <div class="veil"></div>
+    <div class="grain"></div>
+  </div>
+
+  <i class="meter" id="meter" aria-hidden="true"></i>
+  <div class="scroll-rail" id="scrollRail" role="scrollbar" aria-label="页面滚动位置" aria-controls="pageTrack" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><i id="scrollThumb"></i></div>
+
+  <header class="chrome">
+    <div class="mark"><span class="mark-star" aria-hidden="true">✥</span><span>规则 &amp; 工作台</span></div>
+    <nav class="nav" aria-label="登录页导航">
+      <a href="#login" data-jump="0.02">登录</a>
+      <a href="#connection" data-jump="0.48">连接环境</a>
+      <a class="pill" href="#register" data-jump="0.9">创建新账号</a>
+    </nav>
+  </header>
+
+  <main class="panels">
+    <section class="panel" id="login" data-panel>
+      <p class="eyebrow" data-motion-part="eyebrow">进入规则工作台前的身份验证</p>
+      <h1><span class="headline-line"><span data-motion-part="title-1">确认你的登录身份<span class="headline-punctuation">，</span></span></span><span class="headline-line"><span data-motion-part="title-2">进入规则工作台<span class="headline-punctuation">。</span></span></span></h1>
+      <form class="auth-flow" id="login-flow" data-flow-labels="开始登录|继续|进入">
+        <div class="auth-journey" data-motion-part="sub">
+          <p class="auth-intro" data-flow-intro>使用你的身份，继续进入这片完整而连续的规则世界。</p>
+          <label class="auth-step" data-auth-step for="login-username">
+            <span class="field-label">用户名</span>
+            <input class="auth-input" id="login-username" name="username" type="text" autocomplete="username" inputmode="text" placeholder="输入用户名">
+          </label>
+          <label class="auth-step" data-auth-step for="login-password">
+            <span class="field-label">密码</span>
+            <input class="auth-input" id="login-password" name="password" type="password" autocomplete="current-password" placeholder="输入密码">
+          </label>
+          <p class="flow-status" aria-live="polite"></p>
+        </div>
+        <div class="cta flow-actions" data-motion-part="cta">
+          <button class="step-back" type="button" data-flow-back aria-label="上一步">←</button>
+          <button class="pill" type="submit" data-flow-action>开始登录</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel" id="connection" data-panel>
+      <p class="eyebrow" data-motion-part="eyebrow">当前使用公网连接</p>
+      <h1><span class="headline-line"><span data-motion-part="title-1">选择来源<span class="headline-punctuation">，</span></span></span><span class="headline-line"><span data-motion-part="title-2">保持当前数据连接<span class="headline-punctuation">。</span></span></span></h1>
+      <p class="sub" data-motion-part="sub">公网与本地之间，只保留一个此刻正在使用的连接。</p>
+      <div class="cta" data-motion-part="cta"><button class="pill" type="button" data-backend-toggle aria-pressed="false">切换至本地</button></div>
+    </section>
+
+    <section class="panel" id="register" data-panel>
+      <p class="eyebrow" data-motion-part="eyebrow">创建新身份</p>
+      <h1><span class="headline-line"><span data-motion-part="title-1">我欲與君相知<span class="headline-punctuation">，</span></span></span><span class="headline-line"><span data-motion-part="title-2">長命無絶衰<span class="headline-punctuation">。</span></span></span></h1>
+      <form class="auth-flow" id="register-flow" data-flow-labels="开始创建|继续|继续|创建账号">
+        <div class="auth-journey" data-motion-part="sub">
+          <p class="auth-intro" data-flow-intro>建立一个新的身份，让规则、卡牌与对局从这里连续展开。</p>
+          <label class="auth-step" data-auth-step for="register-username">
+            <span class="field-label">用户名</span>
+            <input class="auth-input" id="register-username" name="username" type="text" autocomplete="username" placeholder="设置用户名">
+          </label>
+          <label class="auth-step" data-auth-step for="register-password">
+            <span class="field-label">密码</span>
+            <input class="auth-input" id="register-password" name="password" type="password" autocomplete="new-password" placeholder="设置密码">
+          </label>
+          <label class="auth-step" data-auth-step for="register-confirm">
+            <span class="field-label">确认密码</span>
+            <input class="auth-input" id="register-confirm" name="password-confirm" type="password" autocomplete="new-password" placeholder="再次输入密码">
+          </label>
+          <p class="flow-status" aria-live="polite"></p>
+        </div>
+        <div class="cta flow-actions" data-motion-part="cta">
+          <button class="step-back" type="button" data-flow-back aria-label="上一步">←</button>
+          <button class="pill" type="submit" data-flow-action>开始创建</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <footer class="foot">One ring &nbsp;·&nbsp; One continuous rules workspace</footer>
+  <div class="track" id="pageTrack"></div>
+
+  <script src="../../function/api/endpoints.js?v=202609161630"></script>
+  <script src="../../function/auth/auth_service.js?v=202609161630"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      var canvas = document.getElementById("jade");
+      var stage = document.getElementById("stage");
+      var boot = document.getElementById("boot");
+      var bootBar = document.getElementById("bootBar");
+      var meter = document.getElementById("meter");
+      var scrollRail = document.getElementById("scrollRail");
+      var scrollThumb = document.getElementById("scrollThumb");
+      var panels = [].slice.call(document.querySelectorAll("[data-panel]"));
+      var navLinks = [].slice.call(document.querySelectorAll(".nav [data-jump]"));
+      var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+      function fitHeadlineLines() {
+        document.querySelectorAll(".panel h1").forEach(function (heading) {
+          heading.style.fontSize = "";
+          var panel = heading.closest(".panel");
+          var panelStyle = window.getComputedStyle(panel);
+          var available = panel.clientWidth - parseFloat(panelStyle.paddingLeft) - parseFloat(panelStyle.paddingRight);
+          var baseSize = parseFloat(window.getComputedStyle(heading).fontSize);
+          var widest = 0;
+          heading.querySelectorAll(".headline-line > span").forEach(function (line) {
+            var lineRect = line.getBoundingClientRect();
+            var punctuation = line.querySelector(".headline-punctuation");
+            var punctuationRect = punctuation && punctuation.getBoundingClientRect();
+            var visualWidth = punctuationRect ? punctuationRect.right - lineRect.left : lineRect.width;
+            widest = Math.max(widest, visualWidth);
+          });
+          if (widest > available) {
+            heading.style.fontSize = Math.max(26, baseSize * available / widest * 0.98) + "px";
+          }
+        });
+      }
+
+      fitHeadlineLines();
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitHeadlineLines);
+
+      function setupAuthFlow(form) {
+        var journey = form.querySelector(".auth-journey");
+        var steps = [].slice.call(form.querySelectorAll("[data-auth-step]"));
+        var action = form.querySelector("[data-flow-action]");
+        var back = form.querySelector("[data-flow-back]");
+        var intro = form.querySelector("[data-flow-intro]");
+        var status = form.querySelector(".flow-status");
+        var labels = (form.getAttribute("data-flow-labels") || "").split("|");
+        var current = -1;
+        var busy = false;
+
+        function setStatus(message, error) {
+          status.textContent = message || "";
+          status.classList.toggle("is-error", Boolean(error));
+        }
+
+        function setBusy(value, label) {
+          busy = value;
+          form.setAttribute("aria-busy", value ? "true" : "false");
+          action.disabled = value;
+          back.disabled = value;
+          steps.forEach(function (step) {
+            step.querySelector("input").readOnly = value;
+          });
+          action.textContent = value ? label : (labels[current + 1] || labels[labels.length - 1] || "继续");
+        }
+
+        function errorMessage(error, fallback) {
+          if (!navigator.onLine) return "网络不可用，请检查连接后重试";
+          if (error && error.data && error.data.message) return error.data.message;
+          if (error && error.code === "INVALID_AUTH_RESPONSE") return error.message;
+          return fallback;
+        }
+
+        function render(focusField) {
+          journey.classList.toggle("is-open", current >= 0);
+          intro.setAttribute("aria-hidden", current >= 0 ? "true" : "false");
+          steps.forEach(function (step, index) {
+            var active = index === current;
+            step.classList.toggle("is-active", active);
+            step.setAttribute("aria-hidden", active ? "false" : "true");
+          });
+          back.classList.toggle("is-visible", current >= 0);
+          back.tabIndex = current >= 0 ? 0 : -1;
+          action.textContent = labels[current + 1] || labels[labels.length - 1] || "继续";
+          setStatus("");
+          if (focusField && current >= 0) {
+            window.setTimeout(function () {
+              var input = steps[current] && steps[current].querySelector("input");
+              if (input && !form.closest("[inert]")) input.focus({ preventScroll: true });
+            }, reducedMotion.matches ? 0 : 260);
+          }
+        }
+
+        form.addEventListener("submit", async function (event) {
+          event.preventDefault();
+          if (busy) return;
+          if (current < 0) {
+            current = 0;
+            render(true);
+            return;
+          }
+
+          var input = steps[current].querySelector("input");
+          if (!input.value.trim()) {
+            setStatus("请先完成当前输入", true);
+            input.focus({ preventScroll: true });
+            return;
+          }
+
+          if (current < steps.length - 1) {
+            current += 1;
+            render(true);
+            return;
+          }
+
+          if (form.id === "register-flow") {
+            var password = form.querySelector('[name="password"]').value;
+            var confirmation = form.querySelector('[name="password-confirm"]').value;
+            if (password !== confirmation) {
+              setStatus("两次密码不一致", true);
+              return;
+            }
+          }
+
+          setStatus("");
+          action.classList.add("is-pressed");
+          window.setTimeout(function () { action.classList.remove("is-pressed"); }, 140);
+
+          var username = form.querySelector('[name="username"]').value.trim();
+          var passwordValue = form.querySelector('[name="password"]').value;
+          if (form.id === "login-flow") {
+            setBusy(true, "正在登录…");
+            try {
+              await window.authService.login({ username: username, password: passwordValue });
+              action.textContent = "正在进入…";
+              window.location.assign("../jade-program/");
+            } catch (error) {
+              setStatus(errorMessage(error, "登录失败，请稍后重试"), true);
+              setBusy(false);
+              form.querySelector('[name="password"]').focus({ preventScroll: true });
+            }
+            return;
+          }
+
+          setBusy(true, "正在创建…");
+          try {
+            var result = await window.authService.register({ username: username, password: passwordValue });
+            setBusy(false);
+            setStatus(result && result.message ? result.message : "账号创建成功，请前往登录", false);
+          } catch (error) {
+            setStatus(errorMessage(error, "创建失败，请稍后重试"), true);
+            setBusy(false);
+            form.querySelector('[name="username"]').focus({ preventScroll: true });
+          }
+        });
+
+        back.addEventListener("click", function () {
+          if (busy) return;
+          current -= 1;
+          render(current >= 0);
+        });
+
+        render(false);
+      }
+
+      document.querySelectorAll(".auth-flow").forEach(setupAuthFlow);
+      document.querySelectorAll("[data-backend-toggle]").forEach(function (button) {
+        var eyebrow = button.closest("[data-panel]").querySelector('[data-motion-part="eyebrow"]');
+        function renderBackend() {
+          var local = window.endpoints.getBackendMode() === "local";
+          button.setAttribute("aria-pressed", local ? "true" : "false");
+          button.textContent = local ? "切换至公网" : "切换至本地";
+          eyebrow.textContent = local ? "当前使用本地连接" : "当前使用公网连接";
+        }
+        button.addEventListener("click", function () {
+          window.endpoints.toggleBackend();
+          renderBackend();
+          button.classList.add("is-pressed");
+          window.setTimeout(function () { button.classList.remove("is-pressed"); }, 140);
+        });
+        renderBackend();
+      });
+
+      // Deliberate dead zones between cues leave only the jade object visible.
+      var CUES = [
+        [0.00, 0.00, 0.15, 0.23],
+        [0.35, 0.43, 0.57, 0.65],
+        [0.77, 0.85, 1.10, 1.20]
+      ];
+      // Staggered bookends lengthen both text sequences while preserving a short jade-only interval.
+      var PART_PHASES = [
+        { name: "eyebrow", exit: [0.12, 0.40], enter: [0.56, 0.72], travel: 0.55 },
+        { name: "title-1", exit: [0.08, 0.35], enter: [0.60, 0.80], travel: 1 },
+        { name: "title-2", exit: [0.04, 0.30], enter: [0.66, 0.86], travel: 1 },
+        { name: "sub", exit: [0.03, 0.24], enter: [0.74, 0.92], travel: 0.7 },
+        { name: "cta", exit: [0.00, 0.18], enter: [0.82, 1.00], travel: 0.55 }
+      ];
+      var panelParts = panels.map(function (panel) {
+        return PART_PHASES.map(function (phase) {
+          return { element: panel.querySelector('[data-motion-part="' + phase.name + '"]'), phase: phase };
+        });
+      });
+      var DRIFT = 22;
+      var progress = 0;
+      var seekTo = 0;
+      var seekAt = 0;
+      var ready = false;
+      var renderer = null;
+      var jumpFrame = 0;
+      var jumping = false;
+      var jumpModel = null;
+      var jumpState = null;
+      var scrollMax = 0;
+      var scrollTravel = 0;
+      var scrollThumbHeight = 0;
+      var scrollDragging = false;
+      var scrollDragOffset = 0;
+
+      function clamp(value, min, max) {
+        return Math.max(min, Math.min(max, value));
+      }
+
+      function smooth(value) {
+        return value * value * (3 - 2 * value);
+      }
+
+      function glide(value) {
+        var rampDuration = 0.24;
+        var cruiseSpeed = 1 / (1 - rampDuration);
+        var ramp;
+        var rampDistance;
+        if (value < rampDuration) {
+          ramp = value / rampDuration;
+          rampDistance = ramp * ramp * ramp * (1 - ramp * 0.5);
+          return cruiseSpeed * rampDuration * rampDistance;
+        }
+        if (value > 1 - rampDuration) {
+          ramp = (1 - value) / rampDuration;
+          rampDistance = ramp * ramp * ramp * (1 - ramp * 0.5);
+          return 1 - cruiseSpeed * rampDuration * rampDistance;
+        }
+        return cruiseSpeed * (value - rampDuration * 0.5);
+      }
+
+      function ramp(value, start, end) {
+        if (end <= start) return value >= end ? 1 : 0;
+        return smooth(clamp((value - start) / (end - start), 0, 1));
+      }
+
+      function mix(start, end, amount) {
+        return start + (end - start) * amount;
+      }
+
+      function readTranslateY(element) {
+        var transform = window.getComputedStyle(element).transform;
+        return transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
+      }
+
+      function capturePanelParts(targetIndex) {
+        var travel = reducedMotion.matches ? 0 : DRIFT;
+        return panelParts.map(function (parts, panelIndex) {
+          var panelOpacity = Number(window.getComputedStyle(panels[panelIndex]).opacity);
+          var panelY = readTranslateY(panels[panelIndex]);
+          return parts.map(function (part) {
+            var opacity = panelOpacity * Number(window.getComputedStyle(part.element).opacity);
+            var y = panelY + readTranslateY(part.element);
+            if (panelIndex === targetIndex && opacity < 0.001) y = travel * part.phase.travel;
+            return { opacity: opacity, y: y };
+          });
+        });
+      }
+
+      function clearPanelParts() {
+        panelParts.forEach(function (parts) {
+          parts.forEach(function (part) {
+            part.element.style.opacity = "";
+            part.element.style.transform = "";
+          });
+        });
+      }
+
+      function settlePanelParts(targetIndex) {
+        panelParts.forEach(function (parts, index) {
+          parts.forEach(function (part) {
+            if (index === targetIndex) {
+              part.element.style.opacity = "1";
+              part.element.style.transform = "translate3d(0,0,0)";
+            } else {
+              part.element.style.opacity = "";
+              part.element.style.transform = "";
+            }
+          });
+        });
+      }
+
+      function readScroll() {
+        var max = document.documentElement.scrollHeight - window.innerHeight;
+        progress = max > 0 ? clamp(window.pageYOffset / max, 0, 1) : 0;
+        seekTo = progress;
+        paintScrollbar();
+      }
+
+      function paintScrollbar() {
+        var offset = progress * scrollTravel;
+        var value = String(Math.round(progress * 100));
+        scrollThumb.style.transform = "translate3d(-50%," + offset + "px,0)";
+        if (scrollRail.getAttribute("aria-valuenow") !== value) {
+          scrollRail.setAttribute("aria-valuenow", value);
+          scrollRail.setAttribute("aria-valuetext", value + "%");
+        }
+      }
+
+      function measureScrollbar() {
+        var documentHeight = document.documentElement.scrollHeight;
+        var railHeight = scrollRail.clientHeight;
+        scrollMax = Math.max(0, documentHeight - window.innerHeight);
+        scrollThumbHeight = Math.min(railHeight, Math.max(40, railHeight * window.innerHeight / documentHeight));
+        scrollTravel = Math.max(0, railHeight - scrollThumbHeight);
+        scrollThumb.style.height = scrollThumbHeight + "px";
+        scrollRail.hidden = scrollMax <= 1;
+        paintScrollbar();
+      }
+
+      function scrollFromPointer(clientY, offset) {
+        if (!scrollMax || !scrollTravel) return;
+        var rect = scrollRail.getBoundingClientRect();
+        var nextProgress = clamp((clientY - rect.top - offset) / scrollTravel, 0, 1);
+        window.scrollTo(0, nextProgress * scrollMax);
+        readScroll();
+      }
+
+      function paintPanels() {
+        meter.style.transform = "scaleX(" + progress + ")";
+        var visualProgress = ready ? seekAt : progress;
+        var currentPanel = jumping && jumpState ? jumpState.to : nearestPanel(visualProgress);
+        navLinks.forEach(function (link, index) {
+          var current = index === currentPanel;
+          link.classList.toggle("is-current", current);
+          if (current) link.setAttribute("aria-current", "page");
+          else link.removeAttribute("aria-current");
+        });
+        panels.forEach(function (panel, index) {
+          var travel = reducedMotion.matches ? 0 : DRIFT;
+          var opacity;
+          var y;
+          if (jumping && jumpState) {
+            var isTo = index === jumpState.to;
+            var groupOpacity = 0;
+            panelParts[index].forEach(function (part, partIndex) {
+              var startPart = jumpState.startParts[index][partIndex];
+              var immediate = jumpState.redirected && (isTo ? startPart.opacity > 0.001 : true);
+              var phase = isTo ? part.phase.enter : part.phase.exit;
+              var amount = ramp(
+                jumpState.phase,
+                immediate ? 0 : phase[0],
+                immediate ? phase[1] - phase[0] : phase[1]
+              );
+              var partOpacity = mix(startPart.opacity, isTo ? 1 : 0, amount);
+              var partY = mix(startPart.y, isTo ? 0 : -travel * part.phase.travel, amount);
+              part.element.style.opacity = partOpacity;
+              part.element.style.transform = "translate3d(0," + partY + "px,0)";
+              groupOpacity = Math.max(groupOpacity, partOpacity);
+            });
+            panel.style.opacity = 1;
+            panel.style.transform = "translate3d(0,0,0)";
+            var interactive = isTo && groupOpacity > 0.6 && (jumpState.targetWasVisible || jumpState.phase > 0.7);
+            panel.style.pointerEvents = interactive ? "auto" : "none";
+            panel.setAttribute("aria-hidden", groupOpacity > 0.05 ? "false" : "true");
+            panel.toggleAttribute("inert", !interactive);
+            return;
+          } else {
+            var cue = CUES[index];
+            var cueEnter = ramp(visualProgress, cue[0], cue[1]);
+            var leave = ramp(visualProgress, cue[2], cue[3]);
+            opacity = cueEnter * (1 - leave);
+            y = (1 - cueEnter) * travel - leave * travel;
+          }
+          panel.style.opacity = opacity;
+          panel.style.transform = "translate3d(0," + y + "px,0)";
+          panel.style.pointerEvents = opacity > 0.6 ? "auto" : "none";
+          panel.setAttribute("aria-hidden", opacity > 0.05 ? "false" : "true");
+          panel.toggleAttribute("inert", opacity <= 0.6);
+        });
+      }
+
+      function compile(gl, type, source) {
+        var shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          throw new Error(gl.getShaderInfoLog(shader) || "Shader compilation failed");
+        }
+        return shader;
+      }
+
+      function createRenderer() {
+        var gl = canvas.getContext("webgl", {
+          alpha: true,
+          antialias: true,
+          premultipliedAlpha: false,
+          powerPreference: "high-performance"
+        });
+        if (!gl) return null;
+
+        var vertex = compile(gl, gl.VERTEX_SHADER, [
+          "attribute vec3 aPosition;",
+          "attribute vec3 aNormal;",
+          "attribute vec2 aUv;",
+          "uniform vec2 uViewport;",
+          "uniform vec3 uTranslate;",
+          "uniform vec3 uRotate;",
+          "uniform float uScale;",
+          "varying vec3 vNormal;",
+          "varying vec2 vUv;",
+          "mat3 rx(float a){float s=sin(a),c=cos(a);return mat3(1.,0.,0.,0.,c,-s,0.,s,c);}",
+          "mat3 ry(float a){float s=sin(a),c=cos(a);return mat3(c,0.,s,0.,1.,0.,-s,0.,c);}",
+          "mat3 rz(float a){float s=sin(a),c=cos(a);return mat3(c,-s,0.,s,c,0.,0.,0.,1.);}",
+          "void main(){",
+          "  mat3 rotation=rz(uRotate.z)*ry(uRotate.y)*rx(uRotate.x);",
+          "  vec3 world=rotation*(aPosition*uScale)+uTranslate;",
+          "  float aspect=uViewport.x/uViewport.y;",
+          "  float cameraZ=8.0;",
+          "  float z=world.z-cameraZ;",
+          "  float f=1.92;",
+          "  gl_Position=vec4(world.x*f/aspect,world.y*f,(-1.002*z-0.2002),-z);",
+          "  vNormal=normalize(rotation*aNormal);",
+          "  vUv=aUv;",
+          "}"
+        ].join("\n"));
+
+        var fragment = compile(gl, gl.FRAGMENT_SHADER, [
+          "precision highp float;",
+          "varying vec3 vNormal;",
+          "varying vec2 vUv;",
+          "uniform sampler2D uMaterial;",
+          "void main(){",
+          "  vec4 stone=texture2D(uMaterial,vUv);",
+          "  vec3 lightDirection=normalize(vec3(-0.42,0.58,0.7));",
+          "  float light=0.84+0.16*max(dot(vNormal,lightDirection),0.0);",
+          "  gl_FragColor=vec4(stone.rgb*light,stone.a);",
+          "}"
+        ].join("\n"));
+
+        var program = gl.createProgram();
+        gl.attachShader(program, vertex);
+        gl.attachShader(program, fragment);
+        gl.linkProgram(program);
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+          throw new Error(gl.getProgramInfoLog(program) || "Program linking failed");
+        }
+
+        var majorSegments = 256;
+        var radialSegments = 16;
+        var stride = 8;
+        var data = [];
+
+        function ringPoint(majorIndex, radialProgress, z, normal) {
+          var progress = majorIndex / majorSegments;
+          var u = progress * Math.PI * 2 - Math.PI / 2;
+          var cu = Math.cos(u);
+          var su = Math.sin(u);
+          var outerRadius = 1.83;
+          var innerRadius = outerRadius * 0.69;
+          var innerX = innerRadius * cu - outerRadius * 12 / 469;
+          var innerY = innerRadius * su - outerRadius * 6 / 469;
+          return [
+            mix(innerX, outerRadius * cu, radialProgress),
+            mix(innerY, outerRadius * su, radialProgress),
+            z,
+            normal[0],
+            normal[1],
+            normal[2],
+            progress,
+            radialProgress
+          ];
+        }
+
+        function push(value) {
+          for (var i = 0; i < stride; i += 1) data.push(value[i]);
+        }
+
+        var depthHalf = 0.055;
+        for (var major = 0; major < majorSegments; major += 1) {
+          for (var radial = 0; radial < radialSegments; radial += 1) {
+            var inner = radial / radialSegments;
+            var outer = (radial + 1) / radialSegments;
+            var a = ringPoint(major, inner, depthHalf, [0, 0, 1]);
+            var b = ringPoint(major + 1, inner, depthHalf, [0, 0, 1]);
+            var c = ringPoint(major + 1, outer, depthHalf, [0, 0, 1]);
+            var d = ringPoint(major, outer, depthHalf, [0, 0, 1]);
+            push(a); push(b); push(c);
+            push(a); push(c); push(d);
+
+            var backA = ringPoint(major, inner, -depthHalf, [0, 0, -1]);
+            var backB = ringPoint(major, outer, -depthHalf, [0, 0, -1]);
+            var backC = ringPoint(major + 1, outer, -depthHalf, [0, 0, -1]);
+            var backD = ringPoint(major + 1, inner, -depthHalf, [0, 0, -1]);
+            push(backA); push(backB); push(backC);
+            push(backA); push(backC); push(backD);
+          }
+
+          var angle = major / majorSegments * Math.PI * 2 - Math.PI / 2;
+          var nextAngle = (major + 1) / majorSegments * Math.PI * 2 - Math.PI / 2;
+          var outerA = ringPoint(major, 1, -depthHalf, [Math.cos(angle), Math.sin(angle), 0]);
+          var outerB = ringPoint(major + 1, 1, -depthHalf, [Math.cos(nextAngle), Math.sin(nextAngle), 0]);
+          var outerC = ringPoint(major + 1, 1, depthHalf, [Math.cos(nextAngle), Math.sin(nextAngle), 0]);
+          var outerD = ringPoint(major, 1, depthHalf, [Math.cos(angle), Math.sin(angle), 0]);
+          push(outerA); push(outerB); push(outerC);
+          push(outerA); push(outerC); push(outerD);
+
+          var innerA = ringPoint(major, 0, depthHalf, [-Math.cos(angle), -Math.sin(angle), 0]);
+          var innerB = ringPoint(major + 1, 0, depthHalf, [-Math.cos(nextAngle), -Math.sin(nextAngle), 0]);
+          var innerC = ringPoint(major + 1, 0, -depthHalf, [-Math.cos(nextAngle), -Math.sin(nextAngle), 0]);
+          var innerD = ringPoint(major, 0, -depthHalf, [-Math.cos(angle), -Math.sin(angle), 0]);
+          push(innerA); push(innerB); push(innerC);
+          push(innerA); push(innerC); push(innerD);
+        }
+
+        var buffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+        gl.useProgram(program);
+
+        var bytes = Float32Array.BYTES_PER_ELEMENT;
+        var position = gl.getAttribLocation(program, "aPosition");
+        var normal = gl.getAttribLocation(program, "aNormal");
+        gl.enableVertexAttribArray(position);
+        gl.vertexAttribPointer(position, 3, gl.FLOAT, false, stride * bytes, 0);
+        gl.enableVertexAttribArray(normal);
+        gl.vertexAttribPointer(normal, 3, gl.FLOAT, false, stride * bytes, 3 * bytes);
+        var uv = gl.getAttribLocation(program, "aUv");
+        gl.enableVertexAttribArray(uv);
+        gl.vertexAttribPointer(uv, 2, gl.FLOAT, false, stride * bytes, 6 * bytes);
+
+        var uniforms = {
+          viewport: gl.getUniformLocation(program, "uViewport"),
+          translate: gl.getUniformLocation(program, "uTranslate"),
+          rotate: gl.getUniformLocation(program, "uRotate"),
+          scale: gl.getUniformLocation(program, "uScale")
+        };
+
+        var material = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, material);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        var materialReady = false;
+        var readyPromise = new Promise(function (resolve, reject) {
+          var image = new Image();
+          image.onload = function () {
+            gl.bindTexture(gl.TEXTURE_2D, material);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+            materialReady = true;
+            draw(progress);
+            stage.setAttribute("data-renderer", "ready");
+            resolve();
+          };
+          image.onerror = reject;
+          image.src = new URL("../arc/public/jade-ring-uv.png", window.location.href).href;
+        });
+
+        gl.enable(gl.DEPTH_TEST);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+        function resize() {
+          var density = Math.min(window.devicePixelRatio || 1, 1.75);
+          var width = Math.round(canvas.clientWidth * density);
+          var height = Math.round(canvas.clientHeight * density);
+          if (canvas.width !== width || canvas.height !== height) {
+            canvas.width = width;
+            canvas.height = height;
+            gl.viewport(0, 0, width, height);
+          }
+          return [width, height];
+        }
+
+        function pose(value) {
+          var keys = [
+            [0.00, -2.88, 0.03, 0.08, 0.04, -0.08, -0.18, 1.26],
+            [0.08, -2.88, 0.03, 0.08, 0.04, -0.08, -0.18, 1.26],
+            [0.48, 2.18, -0.12, 0.12, 0.1, 0.06, 1.18, 1.22],
+            [0.90, 2.76, 0.04, 0.12, 0.08, -0.1, 2.94, 1.28],
+            [1.00, 2.96, 0.02, 0.12, 0.08, -0.1, 3.06, 1.28]
+          ];
+          var left = keys[0];
+          var right = keys[keys.length - 1];
+          for (var i = 0; i < keys.length - 1; i += 1) {
+            if (value >= keys[i][0] && value <= keys[i + 1][0]) {
+              left = keys[i];
+              right = keys[i + 1];
+              break;
+            }
+          }
+          var local = smooth(clamp((value - left[0]) / (right[0] - left[0]), 0, 1));
+          return left.slice(1).map(function (item, index) {
+            return mix(item, right[index + 1], local);
+          });
+        }
+
+        function draw(value, modelOverride) {
+          if (!materialReady) return;
+          var size = resize();
+          var model = modelOverride || pose(value);
+          var aspect = size[0] / size[1];
+          var wide = canvas.clientHeight >= 600 ? clamp((aspect - 1.35) / 0.7, 0, 1) : 0;
+          var responsiveScale = mix(1, 1.3, smooth(wide));
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+          gl.useProgram(program);
+          gl.uniform2f(uniforms.viewport, size[0], size[1]);
+          gl.uniform3f(uniforms.translate, model[0], model[1], model[2]);
+          gl.uniform3f(uniforms.rotate, model[3], model[4], model[5]);
+          gl.uniform1f(uniforms.scale, model[6] * responsiveScale);
+          gl.drawArrays(gl.TRIANGLES, 0, data.length / stride);
+        }
+        draw.ready = readyPromise;
+        draw.pose = pose;
+        return draw;
+      }
+
+      function setProgress(value) {
+        var amount = clamp(value, 0, 1);
+        bootBar.style.transform = "scaleX(" + amount + ")";
+      }
+
+      function start() {
+        if (ready) return;
+        ready = true;
+        setProgress(1);
+        readScroll();
+        seekAt = seekTo;
+        if (renderer) renderer(seekAt);
+        window.setTimeout(function () {
+          document.body.classList.remove("is-loading");
+          boot.classList.add("done");
+        }, 90);
+      }
+
+      function frame() {
+        if (ready) {
+          var gap = seekTo - seekAt;
+          if (Math.abs(gap) > 0.0008) {
+            seekAt += gap * (reducedMotion.matches || jumping ? 1 : 0.065);
+          } else {
+            seekAt = seekTo;
+          }
+          if (renderer) renderer(seekAt, jumpModel);
+        }
+        paintPanels();
+        window.requestAnimationFrame(frame);
+      }
+
+      function stopJump() {
+        if (!jumping) return;
+        jumping = false;
+        window.cancelAnimationFrame(jumpFrame);
+        jumpFrame = 0;
+        jumpModel = null;
+        jumpState = null;
+      }
+
+      function cancelJump() {
+        if (!jumping) return;
+        stopJump();
+        readScroll();
+        seekAt = seekTo;
+        paintPanels();
+        clearPanelParts();
+      }
+
+      function nearestPanel(value) {
+        var anchors = [0.02, 0.48, 0.9];
+        var nearest = 0;
+        for (var i = 1; i < anchors.length; i += 1) {
+          if (Math.abs(value - anchors[i]) < Math.abs(value - anchors[nearest])) nearest = i;
+        }
+        return nearest;
+      }
+
+      function animateJump(targetProgress) {
+        var interrupted = jumping;
+        var max = document.documentElement.scrollHeight - window.innerHeight;
+        var startY = window.pageYOffset;
+        var targetY = Math.round(max * targetProgress);
+        var targetValue = max > 0 ? targetY / max : targetProgress;
+        var targetPanel = nearestPanel(targetValue);
+        if (interrupted && jumpState && Math.abs(jumpState.targetY - targetY) <= 1) return;
+        var visibleModel = jumpModel || (renderer && renderer.pose ? renderer.pose(seekAt) : null);
+        var startParts = capturePanelParts(targetPanel);
+        if (interrupted) stopJump();
+        if (reducedMotion.matches) {
+          window.scrollTo(0, targetY);
+          readScroll();
+          seekAt = seekTo;
+          return;
+        }
+
+        var distance = Math.abs(targetValue - progress);
+        var duration = 1550 + Math.min(distance, 0.9) * 350;
+        var startedAt = performance.now();
+        var targetModel = renderer && renderer.pose ? renderer.pose(targetValue) : null;
+        jumping = true;
+        jumpModel = interrupted && visibleModel ? visibleModel.slice() : null;
+        jumpState = {
+          to: targetPanel,
+          targetY: targetY,
+          phase: 0,
+          startParts: startParts,
+          redirected: interrupted,
+          targetWasVisible: startParts[targetPanel].some(function (part) { return part.opacity > 0.6; })
+        };
+
+        function step(now) {
+          if (!jumping) return;
+          var elapsed = clamp((now - startedAt) / duration, 0, 1);
+          var eased = glide(elapsed);
+          var nextY = mix(startY, targetY, eased);
+          window.scrollTo(0, nextY);
+          readScroll();
+          seekAt = seekTo;
+          jumpState.phase = elapsed;
+          if (visibleModel && targetModel) {
+            jumpModel = visibleModel.map(function (item, index) {
+              return mix(item, targetModel[index], eased);
+            });
+          }
+          if (elapsed < 1) {
+            jumpFrame = window.requestAnimationFrame(step);
+          } else {
+            jumpState.phase = 1;
+            jumpModel = targetModel;
+            jumpFrame = window.requestAnimationFrame(function () {
+              var targetPanel = jumpState.to;
+              if (renderer && targetModel) renderer(targetValue, targetModel);
+              jumping = false;
+              jumpFrame = 0;
+              jumpModel = null;
+              jumpState = null;
+              progress = targetValue;
+              seekTo = targetValue;
+              seekAt = targetValue;
+              paintPanels();
+              settlePanelParts(targetPanel);
+            });
+          }
+        }
+
+        jumpFrame = window.requestAnimationFrame(step);
+      }
+
+      document.querySelectorAll("[data-jump]").forEach(function (link) {
+        var keyboardPressTimer = 0;
+        link.addEventListener("click", function (event) {
+          event.preventDefault();
+          if (event.detail === 0 && link.classList.contains("pill")) {
+            window.clearTimeout(keyboardPressTimer);
+            link.classList.add("is-pressed");
+            keyboardPressTimer = window.setTimeout(function () {
+              link.classList.remove("is-pressed");
+            }, 120);
+          }
+          animateJump(Number(link.getAttribute("data-jump")));
+        });
+      });
+
+      scrollRail.addEventListener("pointerdown", function (event) {
+        var thumbRect = scrollThumb.getBoundingClientRect();
+        var onThumb = event.clientY >= thumbRect.top && event.clientY <= thumbRect.bottom;
+        cancelJump();
+        scrollDragging = true;
+        scrollDragOffset = onThumb ? event.clientY - thumbRect.top : scrollThumbHeight / 2;
+        scrollRail.setPointerCapture(event.pointerId);
+        if (!onThumb) scrollFromPointer(event.clientY, scrollDragOffset);
+        event.preventDefault();
+      });
+
+      scrollRail.addEventListener("pointermove", function (event) {
+        if (!scrollDragging) return;
+        scrollFromPointer(event.clientY, scrollDragOffset);
+        event.preventDefault();
+      });
+
+      function finishScrollDrag(event) {
+        if (!scrollDragging) return;
+        scrollDragging = false;
+        if (scrollRail.hasPointerCapture(event.pointerId)) scrollRail.releasePointerCapture(event.pointerId);
+      }
+
+      scrollRail.addEventListener("pointerup", finishScrollDrag);
+      scrollRail.addEventListener("pointercancel", finishScrollDrag);
+      scrollRail.addEventListener("keydown", function (event) {
+        var targetY = window.pageYOffset;
+        if (event.key === "ArrowUp") targetY -= 48;
+        else if (event.key === "ArrowDown") targetY += 48;
+        else if (event.key === "PageUp") targetY -= window.innerHeight * 0.85;
+        else if (event.key === "PageDown" || event.key === " ") targetY += window.innerHeight * 0.85;
+        else if (event.key === "Home") targetY = 0;
+        else if (event.key === "End") targetY = scrollMax;
+        else return;
+        cancelJump();
+        window.scrollTo(0, clamp(targetY, 0, scrollMax));
+        readScroll();
+        event.preventDefault();
+      });
+
+      window.addEventListener("wheel", cancelJump, { passive: true });
+      window.addEventListener("touchstart", cancelJump, { passive: true });
+      window.addEventListener("keydown", function (event) {
+        if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].indexOf(event.key) >= 0) {
+          cancelJump();
+        }
+      });
+
+      try {
+        setProgress(0.18);
+        renderer = createRenderer();
+        setProgress(renderer ? 0.78 : 1);
+        if (renderer && renderer.ready) {
+          renderer.ready.then(start).catch(function (error) {
+            console.error(error);
+            start();
+          });
+        }
+      } catch (error) {
+        console.error(error);
+        renderer = null;
+        start();
+      }
+
+      window.addEventListener("scroll", readScroll, { passive: true });
+      window.addEventListener("resize", function () {
+        fitHeadlineLines();
+        readScroll();
+        measureScrollbar();
+      });
+      readScroll();
+      measureScrollbar();
+      paintPanels();
+      window.requestAnimationFrame(frame);
+      window.setTimeout(start, 3000);
+    })();
+  </script>
+</body>
+</html>

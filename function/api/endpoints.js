@@ -1,5 +1,9 @@
 // 统一 API 端点配置（支持 URL 参数 / localStorage / 环境默认）
-// 暴露 window.endpoints：base/getBase/setBase/api/abs/character/skill/card/termDynamic/termFixed/programPanel/programPanelEditor
+// 暴露 window.endpoints：统一后端地址、请求与环境切换
+var BACKEND_BASES = Object.freeze({
+  public: 'http://120.55.7.7:3000',
+  local: 'http://localhost:3000'
+});
 function storageGet(key){ try { return (typeof localStorage!== 'undefined' && localStorage.getItem(key)) || ''; } catch(e) { return ''; } }
   function storageSet(key, value){ try { if (typeof localStorage!== 'undefined') localStorage.setItem(key, value); } catch(e) {} }
 
@@ -53,6 +57,15 @@ let DEFAULT_BASE=(function(){
   }
   function getBase(){ return base(); }
 
+  function getBackendMode(){
+    return base().indexOf('120.55.7.7') >= 0 ? 'public' : 'local';
+  }
+
+  function toggleBackend(){
+    setBase(BACKEND_BASES[getBackendMode() === 'public' ? 'local' : 'public']);
+    return base();
+  }
+
   function authHeader(includeEmpty){
     var token = storageGet('token');
     return token || includeEmpty ? { 'Authorization': 'Bearer ' + token } : {};
@@ -70,12 +83,21 @@ let DEFAULT_BASE=(function(){
     }
 
     var raw = String(endpoint || '');
-    var resp = await fetch(/^https?:\/\//i.test(raw) ? raw : withBase('/api' + (raw.startsWith('/') ? raw : '/' + raw)), {
-      method: opts.method || 'GET',
-      headers: headers,
-      body: payload
-    });
-    var out = await resp.json().catch(function(){ return {}; });
+    var controller = !opts.signal && opts.timeoutMs > 0 && typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timeoutId = controller ? setTimeout(function(){ controller.abort(); }, opts.timeoutMs) : 0;
+    var resp;
+    var out;
+    try {
+      resp = await fetch(/^https?:\/\//i.test(raw) ? raw : withBase('/api' + (raw.startsWith('/') ? raw : '/' + raw)), {
+        method: opts.method || 'GET',
+        headers: headers,
+        body: payload,
+        signal: opts.signal || (controller && controller.signal) || undefined
+      });
+      out = await resp.json().catch(function(){ return {}; });
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
 
     if (!resp.ok) {
       if (resp.status === 401 && typeof opts.onUnauthorized === 'function') {
@@ -97,6 +119,8 @@ window.endpoints={
     base,
     getBase,
     setBase,
+    getBackendMode,
+    toggleBackend,
     authHeader,
     requestJson,
     clearSession: clearSession,
