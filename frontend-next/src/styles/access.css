@@ -1,0 +1,158 @@
+.access-page {
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  isolation: isolate;
+}
+
+.access-top {
+  z-index: var(--z-header);
+  min-height: 4.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.relief { position: relative; overflow: clip; }
+.relief canvas { display: block; width: 100%; height: 100%; }
+.relief--access {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  mask-image: linear-gradient(90deg, #0008, black 16% 44%, #0001 65%, transparent),
+    linear-gradient(transparent, black 27% 74%, transparent);
+  mask-composite: intersect;
+}
+
+.access-console {
+  --field-size: 3.9rem;
+  align-self: center;
+  margin-left: 62%;
+  width: min(29%, 24rem);
+  padding-block: 2rem calc(5rem - var(--field-size));
+}
+
+/* Transfer one row of space from below the actions to the confirmation field. */
+.access-console__body {
+  padding-bottom: var(--field-size);
+  transition: padding-bottom var(--dur-2) var(--ease);
+}
+.access-console__body:has(.confirm-slot[aria-hidden=false]) { padding-bottom: 0; }
+
+.access-tabs, .access-submit, .access-preview__btn, .env-switch {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.access-tabs { align-items: baseline; gap: 1rem; margin-bottom: 2.8rem; animation: page-enter var(--dur-2) var(--ease); }
+.confirm-slot {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows var(--dur-2) var(--ease), opacity var(--dur-2);
+}
+.confirm-slot[aria-hidden=false] { grid-template-rows: 1fr; opacity: 1; }
+.confirm-slot > div { min-height: 0; overflow: clip; }
+.access-tab {
+  font-size: .94rem;
+  color: var(--ink-soft);
+  line-height: 1.35;
+  padding-block: .5em;
+}
+.access-tab.is-current { order: -1; color: var(--ink); padding-block: 0; }
+.access-tab:hover:not(.is-current), .access-preview__btn:hover, .env-switch:hover { color: var(--accent); }
+.access-console__title { font: 3.3rem/1.1 var(--font-display); }
+:lang(en) .access-console__title { font-size: 2.35rem; }
+
+.access-field {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(5em, max-content) minmax(0,1fr);
+  align-items: center;
+  gap: 1em;
+  min-height: var(--field-size);
+  border-bottom: 1px solid var(--rule-strong);
+  color: var(--ink-soft);
+  font-size: .89rem;
+  transition: color var(--dur-2);
+}
+.access-field:focus-within { color: var(--ink); }
+.access-field::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--dur-2) var(--ease);
+}
+.access-field:focus-within::after { transform: scaleX(1); }
+.access-field input {
+  min-width: 0;
+  width: 100%;
+  padding: .75em 0;
+  font-size: 1rem;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+}
+/* Keep the relief visible through the browser's autofill background. */
+.access-field input:is(:autofill, :-webkit-autofill) {
+  background-clip: text;
+  -webkit-text-fill-color: var(--ink);
+  caret-color: var(--ink);
+}
+.access-form__meta { margin: .6rem 0 1.7rem; }
+.env-switch { gap: .8em; font-size: .8rem; min-height: 2.6rem; color: var(--ink-soft); }
+.env-switch__led { width: .5em; height: .5em; background: var(--engraving); }
+.env-switch__value { color: var(--ink); font-weight: 600; }
+.access-submit {
+  width: 100%;
+  background: var(--ink);
+  color: var(--canvas);
+  padding: 1em 1.35em;
+  transition: background-color var(--dur-2);
+}
+.access-submit__mark, .access-preview__btn .icon { transition: transform var(--dur-2) var(--ease); }
+.access-submit:is(:hover, :focus-visible):enabled { background-color: var(--engraving); }
+.access-submit:is(:hover, :focus-visible):enabled:not(:active) .access-submit__mark { transform: translateX(.45em); }
+.access-preview__btn:is(:hover, :focus-visible):enabled:not(:active) .icon { transform: translate(.2em, -.2em); }
+.access-message { min-height: 2.3rem; padding-top: .5rem; font-size: .85rem; }
+.access-message.is-error { color: var(--danger); }
+.access-preview__btn { gap: 1em; min-height: 2.5rem; font-size: .86rem; }
+
+@media (max-width: 599px), (max-width: 800px) and (min-height: 531px) {
+  .access-page { grid-template-rows: auto auto 1fr; }
+  .access-top { min-height: 3.1rem; }
+  .relief--access {
+    position: relative;
+    grid-row: 2;
+    height: clamp(11rem, 32svh, 23rem);
+    mask-image: linear-gradient(90deg, #0006, black 25% 75%, #0005),
+      linear-gradient(transparent, black 11% 89%, transparent);
+  }
+  .access-console { --field-size: 3.3rem; width: min(84%, 24rem); margin-inline: auto; padding-block: .5rem; }
+  .access-tabs { margin-bottom: .8rem; }
+  .access-console__title { font-size: 2.4rem; }
+  .access-form__meta { margin: .4rem 0 1rem; }
+  .access-message:empty { min-height: .85rem; }
+}
+
+@media (min-width: 600px) and (max-height: 530px) {
+  .access-top { min-height: 2.6rem; }
+  .relief--access {
+    right: 47%;
+    mask-image: linear-gradient(to right, #0007, black 19% 72%, transparent),
+      linear-gradient(transparent, black 13% 81%, transparent);
+  }
+  .access-console { --field-size: 2.55rem; margin-left: 55%; width: 40%; padding-block: .35rem; }
+  .access-tabs { margin-bottom: .4rem; }
+  .access-console__title, :lang(en) .access-console__title { font-size: 1.65rem; }
+  .access-field input { padding-block: .35em; }
+  .access-form__meta { margin: .2rem 0; }
+  .access-submit { padding-block: .55em; }
+  .access-message:empty { min-height: 0; padding: 0; }
+}

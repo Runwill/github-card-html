@@ -1,0 +1,42 @@
+import { createBrowserRouter } from 'react-router-dom';
+import { LegacyEntryRedirect } from './components/LegacyEntryRedirect';
+import { RequireAuth } from './components/RequireAuth';
+import { DataProvider } from './context/DataContext';
+import { RootLayout } from './RootLayout';
+import { AccessPage } from './pages/AccessPage';
+import { LexiconPage } from './pages/LexiconPage';
+import { ManualPage } from './pages/ManualPage';
+import { NotFoundPage } from './pages/NotFoundPage';
+import { RecordPage } from './pages/RecordPage';
+import { Shell } from './pages/Shell';
+import { SubjectsPage } from './pages/SubjectsPage';
+
+const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
+
+const workspace = (
+  <RequireAuth>
+    <DataProvider>
+      <Shell />
+    </DataProvider>
+  </RequireAuth>
+);
+
+export const router = createBrowserRouter([
+  {
+    element: <RootLayout />,
+    children: [
+      { index: true, element: <LegacyEntryRedirect /> },
+      { path: 'login', element: <AccessPage /> },
+      {
+        element: workspace,
+        children: [
+          { path: 'roster', element: <SubjectsPage /> },
+          { path: 'rules', element: <ManualPage /> },
+          { path: 'tokens', element: <LexiconPage /> },
+          { path: 'tokens/:collection/:id', element: <RecordPage /> },
+        ],
+      },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+], { basename });

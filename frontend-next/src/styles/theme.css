@@ -1,0 +1,147 @@
+@font-face {
+  font-family: Biaosong;
+  src: url('../assets/ct-biaosong-sf.woff2') format('woff2');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: MingChao;
+  src: url('../assets/文悦古典明朝体.ttf') format('truetype');
+  font-display: swap;
+}
+
+/* Only the simplified variants that the legacy display faces render as traditional. */
+@font-face {
+  font-family: RosterSC;
+  src: url('../assets/roster-sc.woff2') format('woff2');
+  font-display: swap;
+}
+
+:root {
+  --font-display: Biaosong, "Songti SC", SimSun, serif;
+  --font-title: MingChao, "Songti SC", SimSun, serif;
+  --font-roster: RosterSC, var(--font-display);
+  --font-sans: "Noto Sans SC Variable", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "IBM Plex Mono", "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
+  --site-header-h: 4.5rem;
+  --gutter: clamp(1rem, 5vw, 6rem);
+  --max-width: 106rem;
+  --micro: 0.72rem;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-1: 120ms;
+  --dur-2: 220ms;
+  --dur-3: 420ms;
+  --z-header: 40;
+  --z-overlay: 80;
+  --z-toast: 100;
+  --radius: 0px;
+  --accent-strong: var(--accent);
+  --on-accent: var(--canvas);
+  --accent-soft: color-mix(in srgb, var(--accent) 11%, transparent);
+  --focus-ring: var(--accent);
+  --selection-bg: var(--ink);
+  --selection-ink: var(--canvas);
+  --selection-accent: var(--canvas);
+  --surface: color-mix(in srgb, var(--canvas), white 5%);
+  --surface-strong: color-mix(in srgb, var(--canvas), white 10%);
+  --canvas-soft: var(--surface);
+  --canvas-deep: color-mix(in srgb, var(--canvas), var(--ink) 6%);
+  --rule: color-mix(in srgb, var(--ink) 17%, transparent);
+  --rule-strong: color-mix(in srgb, var(--ink) 42%, transparent);
+  --glass: color-mix(in srgb, var(--surface) 65%, transparent);
+  --glass-strong: color-mix(in srgb, var(--surface) 88%, transparent);
+  --glass-edge: var(--rule);
+  --glass-sheen: var(--glint);
+  --shadow-plate: var(--shade);
+  --shadow-soft: var(--shade);
+  --panel: #17201c;
+  --panel-ink: #f0f2ec;
+  --panel-soft-ink: #c4cec6;
+  --panel-accent: #efac84;
+  --panel-rule: #ffffff30;
+  --scrim: #10161360;
+  --code-bg: var(--canvas-deep);
+  --path-ink: var(--ink-soft);
+  --success: var(--engraving);
+  --danger: var(--accent);
+}
+
+html[data-theme="suya"] {
+  color-scheme: light;
+  --canvas: #eff0eb;
+  --ink: #151f1c;
+  --ink-soft: #43534b;
+  --ink-mute: #55645b;
+  --accent: #973e29;
+  --jade: #dde2da;
+  --jade-lit: #f6f6f0;
+  --jade-edge: #b7c4b9;
+  --jade-deep: #7f9387;
+  --engraving: #355a50;
+  --glint: #ffffffcf;
+  --shade: #19291d52;
+  --sovereign-ink: #b98b48;
+  --sovereign-glint: #e5c47e;
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+  --canvas: #f6f8fa;
+  --ink: #141d24;
+  --ink-soft: #344852;
+  --ink-mute: #556775;
+  --accent: #93422d;
+  --jade: #dfe6ec;
+  --jade-lit: #ffffff;
+  --jade-edge: #acbdcc;
+  --jade-deep: #647e91;
+  --engraving: #365570;
+  --glint: #ffffffde;
+  --shade: #1a35523a;
+  --sovereign-ink: #b8843f;
+  --sovereign-glint: #e0bd72;
+}
+
+html[data-theme="elegant"] {
+  color-scheme: dark;
+  --canvas: #1b211e;
+  --ink: #f0ede2;
+  --ink-soft: #cfcebd;
+  --ink-mute: #acaf9e;
+  --accent: #efac84;
+  --jade: #48594d;
+  --jade-lit: #637567;
+  --jade-edge: #334037;
+  --jade-deep: #101812;
+  --engraving: #e2dcbb;
+  --glint: #c6d9bc60;
+  --shade: #00000082;
+  --sovereign-ink: #d3ad67;
+  --sovereign-glint: #f4dda0;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #101719;
+  --ink: #e3eded;
+  --ink-soft: #bccdcf;
+  --ink-mute: #9aabad;
+  --accent: #ffb197;
+  --jade: #304249;
+  --jade-lit: #485d65;
+  --jade-edge: #243137;
+  --jade-deep: #080e11;
+  --engraving: #b3d4d3;
+  --glint: #d2f1fa4d;
+  --shade: #0000008c;
+  --sovereign-ink: #d2aa62;
+  --sovereign-glint: #f2d998;
+}
+
+@media (max-width: 599px), (max-width: 840px) and (min-height: 531px) {
+  :root { --site-header-h: 5.75rem; }
+}
+
+@media (min-width: 600px) and (max-height: 530px) {
+  :root { --site-header-h: 3rem; --gutter: 1.3rem; }
+}
