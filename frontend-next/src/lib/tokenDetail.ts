@@ -1,7 +1,5 @@
 import { requestJson } from './api';
-import { fold } from './library';
 import type { AtlasData, Lang, RawCard, RawCharacter, RawSkill, RawTerm, ResolvedNode } from './types';
-import { collectionName } from './types';
 
 export interface TokenPeer {
   collection: string;
@@ -25,6 +23,7 @@ export interface TokenLogEntry {
 }
 
 export interface TokenMatch {
+  chapterId?: string;
   heading?: unknown;
   nodes?: unknown[];
   node?: unknown;
@@ -66,13 +65,13 @@ export function labelOf(detail: TokenDetailResponse): string {
   return String(detail.semantic?.label || token.cn || token.name || token.en || detail.id);
 }
 
-export function subtitleOf(detail: TokenDetailResponse, lang: Lang): string {
-  const token = detail.token ?? {};
-  const label = labelOf(detail);
-  const alias = [token.en, token.name, token.cn]
-    .map((value) => String(value ?? '').trim())
-    .find((value) => value && value !== label);
-  return [collectionName(detail.collection, lang), alias].filter(Boolean).join(' · ');
+export function resolveMatch(data: AtlasData, match: TokenMatch): ResolvedNode[] {
+  if (data.offline && match.chapterId && match.nodes) return match.nodes as ResolvedNode[];
+  if (Array.isArray(match.nodes)) return data.resolveContent(match.nodes);
+  if (match.node) return data.resolveContent([match.node]);
+  const html = [match.html, match.sourceHtml, match.source, match.markup]
+    .find(value => typeof value === 'string' && value.trim());
+  return html ? data.resolveContent([html]) : [];
 }
 
 export function fetchTokenDetail(collection: string, id: string, signal?: AbortSignal): Promise<TokenDetailResponse> {
@@ -138,13 +137,14 @@ export function buildSampleTokenDetail(
 
   const matches: TokenMatch[] = [];
   if (targetType === 'term') {
+    const contains = (node: ResolvedNode): boolean => !node.hidden &&
+      ((node.token?.collection === collection && node.token.id === id) || Boolean(node.children?.some(contains)));
     data.chapters.forEach((chapter, index) => {
-      if (matches.length >= 12) return;
-      if (!chapter.index.includes(fold(label)) && !chapter.index.includes(fold(key))) return;
+      if (!contains(chapter.node) && !chapter.body.some(contains)) return;
       matches.push({
-        heading: { type: 'text', text: chapter.text } as ResolvedNode,
+        chapterId: chapter.srcId ?? String(index),
+        heading: chapter.node,
         nodes: chapter.body,
-        path: String(index),
       });
     });
   }

@@ -206,8 +206,10 @@ async function testAuthAndApi(browser) {
           status: 'matched',
           matches: [{
             heading: { type: 'text', text: '时机' },
-            nodes: [{ type: 'text', text: '一次程序引用。' }],
+            nodes: [{ kind: 'text', text: '一次程序引用。' }, { kind: 'element', tag: 'ask', children: [] }],
             path: '0.1',
+          }, {
+            html: '文'.repeat(350) + '<if><roleDefault></roleDefault></if>',
           }],
           logs: [],
         },
@@ -317,7 +319,12 @@ async function testAuthAndApi(browser) {
     await page.waitForSelector('.specimen-file h1');
     assert.equal(await page.locator('.specimen-file h1').innerText(), '询问');
     assert.equal(detailAuth.startsWith('Bearer '), true, 'token detail request should carry the session token');
-    await page.getByRole('tab', { name: /改动记录/ }).click();
+    await page.waitForSelector('.record-match [data-term="ask"]');
+    assert.ok((await page.locator('.record-match__body').nth(1).innerText()).length > 350);
+    const inner = page.locator('.record-match [data-term="if"] [data-term="roleDefault"]');
+    await inner.hover();
+    await page.getByRole('tab', { name: /程序引用/ }).press('ArrowRight');
+    assert.equal(await page.locator('[role="tab"]:focus').getAttribute('id'), 'record-tab-logs');
     await page.waitForSelector('.log-row');
     assert.match(await page.locator('.log-row').first().innerText(), /update/i);
     await page.getByRole('tab', { name: /同内容词元/ }).click();
@@ -612,6 +619,13 @@ async function testSearchReaderAndRecords(browser) {
       'none',
     );
     await saveShot(page, 'manual');
+    assert.equal(await page.locator('.chapter-slips button').count(), 13);
+    await page.locator('.index-rail .reading-tabs button').nth(1).click();
+    await page.waitForFunction(() => document.querySelector('.chapter-slips [aria-current]')?.textContent === '局流程');
+    await page.locator('.chapter-slips button').nth(1).click();
+    await page.waitForFunction(() => document.querySelector('.chapter-slips [aria-current]')?.textContent === '轮流程');
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await page.waitForFunction(() => document.querySelector('.chapter-slips [aria-current]')?.textContent === '条件');
 
     const beforeToc = await page.evaluate(() => window.scrollY);
     await page.locator('.index-rail__search input').fill('若');
@@ -643,6 +657,16 @@ async function testSearchReaderAndRecords(browser) {
 
     await page.goto(urlFor('tokens'), { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.lexicon-row');
+    const preview = page.locator('.lexicon-row').nth(7);
+    await preview.hover();
+    await page.waitForFunction(() => document.querySelector('.inscription strong')?.textContent === '若作用域');
+    const face = await page.locator('.inscription__face').boundingBox();
+    await preview.click();
+    await page.waitForSelector('.record-match h3 a');
+    assert.deepEqual(await page.locator('.inscription__face').boundingBox(), face);
+    assert.equal(await page.locator('.record-match h3 a').first().innerText(), '若……');
+    await page.locator('.record-back').click();
+    await page.waitForSelector('.lexicon-row:nth-child(8):focus');
     await page.locator('.lexicon-more button').click();
     const hundred = page.locator('.lexicon-row').nth(99);
     await hundred.evaluate(row => row.scrollIntoView({ block: 'end' }));

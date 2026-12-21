@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compileAtlas, loadSampleAtlas, fold, plain, sampleSources } from '../src/lib/library.ts';
-import { buildSampleTokenDetail, labelOf, textFromUnknown } from '../src/lib/tokenDetail.ts';
+import { buildSampleTokenDetail, labelOf, resolveMatch, textFromUnknown } from '../src/lib/tokenDetail.ts';
 
 test('sample atlas compiles to the roster, skill order, and 257-section manual', () => {
   const db = loadSampleAtlas();
@@ -61,6 +61,31 @@ test('only the designated skill on each sovereign resolves the full dominatorSki
   const marked = db.people.flatMap(person => person.moves.filter(move => move.dominatorTree)
     .map(move => [person.displayName, move.skill.displayName, plain(move.dominatorTree), move.dominatorTree?.children?.[0]?.token?.id]));
   assert.deepEqual(marked, [['陈胜/吴广', '狐鸣', '君主技', term._id], ['姚重华', '允中', '君主技', term._id]]);
+});
+
+test('references use token identity even when the heading is an alias', () => {
+  const data = loadSampleAtlas();
+  const term = data.terms.find(item => item.cn === '若作用域')!;
+  const matches = buildSampleTokenDetail(data, term.collection, term._id)!.related!.matches!;
+  assert.ok(matches.length > 12);
+  const first = data.chapters.find(chapter => chapter.text === '若……')!;
+  assert.equal(matches[0].chapterId, first.srcId);
+  assert.equal(resolveMatch(data, matches[0]), first.body);
+});
+
+test('detail references resolve AST, single nodes and complete HTML fragments with nested links', () => {
+  const data = loadSampleAtlas();
+  const node = { kind: 'element', tag: 'ask', children: [] };
+  for (const match of [{ node }, { nodes: [node] }, { sourceHtml: '<ask></ask>' }]) {
+    const [resolved] = resolveMatch(data, match);
+    assert.equal(resolved.token?.en, 'ask');
+    assert.equal(plain(resolved), '询问');
+  }
+  const text = '文'.repeat(350);
+  const [start, outer] = resolveMatch(data, { markup: text + '<if><roleDefault></roleDefault></if>' });
+  assert.equal(plain(start), text);
+  assert.equal(outer.token?.en, 'if');
+  assert.equal(outer.children?.[0].token?.en, 'roleDefault');
 });
 
 test('sample token detail keeps the production response shape', () => {

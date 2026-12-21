@@ -192,6 +192,15 @@ export function compileAtlas(sources: AtlasSources, offline: boolean, era: numbe
   ];
 
   return {
+    resolveContent(source) {
+      const children = source.flatMap(value => {
+        if (typeof value === 'string') return R.parseFragment(value).map(fragment);
+        const node = value as ResolvedNode | null;
+        if (node?.type === 'text' || node?.type === 'el') return [fragment(node)];
+        return [value];
+      });
+      return resolver.resolve({ kind: 'root', children }).root.children ?? [];
+    },
     people,
     healthMarkTree,
     lostHealthMarkTree,

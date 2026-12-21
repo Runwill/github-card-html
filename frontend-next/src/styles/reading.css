@@ -1,0 +1,138 @@
+.manual-layout, .reading-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 46fr) minmax(0, 48fr);
+  column-gap: 6%;
+  align-items: start;
+}
+.index-rail, .reading-leaf {
+  position: sticky;
+  top: calc(var(--site-header-h) + clamp(28px, 4.4vh, 56px));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  height: calc(100svh - var(--site-header-h) - clamp(56px, 8.8vh, 112px));
+  min-height: 23rem;
+  min-width: 0;
+}
+.index-rail__head, .reading-head, .reading-tabs, .reading-tabs button, .reading-meta {
+  display: flex;
+  align-items: center;
+}
+.index-rail__head, .reading-head {
+  min-height: 3.2rem;
+  gap: 2rem;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.reading-head .page-title, .index-rail__head .page-title { font-family: var(--font-roster); }
+.reading-tabs { gap: 1.65rem; flex-wrap: wrap; }
+.reading-tabs button {
+  min-height: 2.75rem;
+  gap: .45em;
+  color: var(--ink-mute);
+  font: 1.26rem/1.35 var(--font-roster);
+  transition: color var(--dur-2);
+}
+.reading-tabs button:is([aria-pressed=true], [aria-selected=true], :hover, :focus-visible) { color: var(--accent); }
+.reading-tabs small, .reading-meta { font: .74rem/1.5 var(--font-mono); }
+.reading-meta { justify-content: space-between; color: var(--ink-mute); margin-top: 1rem; }
+.reading-meta .is-offline { color: var(--accent); }
+
+/* The same incised bindings, bevel and cast shadow carry both the index and its inscription. */
+.jade-leaf {
+  position: relative;
+  background:
+    linear-gradient(transparent 8%, var(--shade) 8%, var(--glint) calc(8% + 2px), transparent calc(8% + 4px),
+      transparent 91%, var(--shade) 91%, var(--glint) calc(91% + 2px), transparent calc(91% + 4px)),
+    linear-gradient(var(--glint), transparent 19%, transparent 68%, color-mix(in srgb, var(--shade) 32%, transparent) 94%, transparent),
+    linear-gradient(96deg, var(--jade-lit), var(--jade) 60%, var(--jade-edge));
+  box-shadow: inset 1px 1px var(--glint), inset -1px -1px var(--jade-edge), .16rem .48rem var(--jade-edge),
+    .55rem 1rem 1.15rem -.3rem var(--shade);
+}
+
+.reading-leaf { grid-template-columns: minmax(0, 1fr); }
+.reading-leaf > .reading-tabs { justify-content: center; }
+.inscription {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 3rem;
+  place-items: center;
+  container-type: size;
+  margin-bottom: 1.15rem;
+}
+.inscription__face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(60cqw, 54cqh, 24rem);
+  aspect-ratio: 7 / 10;
+  transform: matrix(.91, .325, -.416, .71, 0, 0);
+  color: var(--engraving);
+  container-type: inline-size;
+  transition: translate var(--dur-3) var(--ease);
+}
+.inscription__face:has(a:is(:hover, :focus-visible)) { translate: 0 -.35rem; }
+.inscription__leaves {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  box-shadow: 1.3rem 2rem 2rem -.6rem var(--shade);
+  pointer-events: none;
+}
+.inscription__leaves i { flex: 1; }
+.inscription__face > a { display: grid; align-items: center; width: 100%; height: 100%; position: relative; }
+.inscription__ink {
+  position: relative;
+  width: 100%;
+  padding: 0 7%;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.inscription__ink :is(strong, h1) {
+  display: block;
+  font: 400 35cqw/1.26 var(--font-roster);
+  text-wrap: balance;
+}
+.inscription__ink[data-size=medium] :is(strong, h1) { font-size: 19cqw; }
+.inscription__ink[data-size=small] :is(strong, h1) { font-size: 12cqw; }
+.inscription__ink[data-size=long] :is(strong, h1) { font-size: 8cqw; }
+.inscription__caption {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .25rem 1rem;
+  color: var(--ink-soft);
+  font: .82rem/1.6 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.inscription__caption span { font: 1rem/1.6 var(--font-roster); }
+.lexicon-page :is(.inscription__ink, .inscription__caption) { animation: impress var(--dur-2) var(--ease); }
+@keyframes impress {
+  from { opacity: .25; transform: translateY(.35rem); }
+}
+@media (max-width: 980px), (max-height: 540px) {
+  .reading-layout { grid-template-columns: minmax(0, 1fr); row-gap: 1.2rem; }
+  .reading-leaf {
+    position: static;
+    height: auto;
+    min-height: 0;
+    grid-template-rows: auto auto auto auto;
+  }
+  .reading-head { min-height: 2.5rem; gap: .75rem; }
+  .inscription {
+    height: 11rem;
+    grid-template: 1fr / 1fr 1fr;
+    margin-block: .2rem .8rem;
+    column-gap: 1.25rem;
+  }
+  .inscription__face { width: min(30cqw, 58cqh); }
+  .inscription__caption { display: grid; justify-self: start; align-content: center; }
+  .reading-tabs { gap: 0 1.15rem; }
+  .reading-tabs button { font-size: 1.06rem; }
+  .reading-tabs small { font-size: .68rem; }
+  .reading-meta { margin-top: .5rem; }
+}
+@media (max-height: 540px) and (min-width: 600px) {
+  .reading-leaf { grid-template-columns: 1fr 1.5fr; align-items: center; }
+  .inscription { grid-area: 1 / 1 / 4 / 2; margin: 0; }
+  .reading-leaf > .reading-tabs { justify-content: start; }
+}

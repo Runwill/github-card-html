@@ -130,6 +130,7 @@ export interface Chapter {
 }
 
 export interface AtlasData {
+  resolveContent: (source: unknown[]) => ResolvedNode[];
   people: Person[];
   healthMarkTree: ResolvedNode;
   lostHealthMarkTree: ResolvedNode;

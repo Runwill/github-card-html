@@ -351,7 +351,7 @@ html.force-landscape {
 
 ### 0.15 新版 UI CSS owner 与复用契约
 
-`prototype/jade-login/` 是新版正式站的视觉与交互前导实现。目录名仍为 `prototype` 不代表可以使用一次性样式；认证已复用正式业务 owner，后续新版页面也必须从这里演进为同一套可维护体系，不能复制后再分别打补丁。
+`frontend-next/` 是新版正式站的视觉与交互实现。登录页与将池是当前视觉基线，程序、词元索引和词元详情必须从这套正式前端继续演进，不能回到已删除的临时原型或复制后再分别打补丁。
 
 #### 分层顺序
 
@@ -1512,4 +1512,4 @@ app_bootstrap.js
 | 注册 | 输入用户名和密码注册新账号 |
 | 切换后端 | 在公网后端和本地后端之间切换 |
 
-**实现**: `function/auth/auth_service.js` 统一登录、注册和会话落库；`function/api/endpoints.js` 统一请求、认证超时和公网 / 本地地址；`function/auth/login.js` 与 `function/auth/backend_toggle.js` 只负责旧登录页 UI。新版 Jade 登录页直接消费前两项 owner，不复制接口路径、存储键或环境地址。
+**实现**: `function/auth/auth_service.js` 统一登录、注册和会话落库；`function/api/endpoints.js` 统一请求、认证超时和公网 / 本地地址；`function/auth/login.js` 与 `function/auth/backend_toggle.js` 只负责旧登录页 UI。独立的 `frontend-next/src/lib/api.ts` 和 `AuthContext` 沿用上述接口与存储协议，不加载旧站脚本。

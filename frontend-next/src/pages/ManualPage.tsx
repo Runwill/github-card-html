@@ -8,22 +8,6 @@ import { usePreferences } from '../context/PreferencesContext';
 import { fold } from '../lib/library';
 import type { Chapter } from '../lib/types';
 
-interface OutlineRow {
-  chapter: Chapter;
-  index: number;
-  count: number;
-}
-
-function descendantCount(chapters: Chapter[], index: number): number {
-  const chapter = chapters[index];
-  let count = 0;
-  for (let cursor = index + 1; cursor < chapters.length; cursor += 1) {
-    if (chapters[cursor].level <= chapter.level) break;
-    if (chapters[cursor].level === chapter.level + 1) count += 1;
-  }
-  return count;
-}
-
 function jumpToChapter(chapter: Chapter, index: number): void {
   const id = `chapter-${chapter.srcId ?? index}`;
   const target = document.getElementById(id);
@@ -37,15 +21,15 @@ const IndexRail = memo(function IndexRail({
   open,
   onClose,
   initialQuery,
-  targetId,
   activeId,
+  sample,
 }: {
   chapters: Chapter[];
   open: boolean;
   onClose: () => void;
   initialQuery: string;
-  targetId: string | null;
   activeId: string | null;
+  sample: boolean;
 }) {
   const { t } = usePreferences();
   const [query, setQuery] = useState(initialQuery);
@@ -55,78 +39,74 @@ const IndexRail = memo(function IndexRail({
     setQuery(initialQuery);
   }, [initialQuery]);
 
-  const rows = useMemo<OutlineRow[]>(() => {
-    if (needle) {
-      return chapters
-        .map((chapter, index) => ({ chapter, index, count: 0 }))
-        .filter((row) => row.chapter.index.includes(needle))
-        .slice(0, 160);
-    }
-    return chapters
-      .map((chapter, index) => ({ chapter, index, count: descendantCount(chapters, index) }))
-      .filter((row) => row.chapter.level <= 2);
-  }, [chapters, needle]);
-
-  const choose = (row: OutlineRow) => {
+  const outline = useMemo(() => chapters.map((chapter, index) => ({
+    chapter, index, key: chapter.srcId ?? String(index),
+  })), [chapters]);
+  const roots = outline.filter(row => row.chapter.level === 1);
+  const position = outline.findIndex(row => row.key === activeId);
+  const root = roots.filter(row => row.index <= position).at(-1) ?? roots[0];
+  const nextRoot = roots.find(row => row.index > (root?.index ?? -1));
+  const rows = needle
+    ? outline.filter(row => row.chapter.index.includes(needle))
+    : outline.filter(row => row.chapter.level === 2 && row.index > (root?.index ?? -1)
+      && row.index < (nextRoot?.index ?? chapters.length));
+  const choose = (row: typeof outline[number]) => {
     jumpToChapter(row.chapter, row.index);
-    onClose();
+    if (open) onClose();
   };
 
   return (
-    <aside
-      className={`index-rail${open ? ' is-open' : ''}`}
-      id="manual-index"
-      aria-label={t('rules.toc')}
-      role={open ? 'dialog' : undefined}
-      aria-modal={open ? true : undefined}
-    >
+    <aside className={`index-rail${open ? ' is-open' : ''}`} id="manual-index"
+      aria-label={t('rules.toc')} role={open ? 'dialog' : undefined} aria-modal={open || undefined}>
       <div className="index-rail__head">
-        <div>
-          <p className="index-rail__kicker">{t('rules.toc')}</p>
-          <p className="index-rail__title">{t('rules.tocSections')}</p>
-        </div>
+        <h1 className="page-title">{t('nav.term')}</h1>
         <button type="button" className="icon-button index-rail__close" onClick={onClose} aria-label={t('rules.tocClose')}>
           <Icon name="x" size={18} />
         </button>
+        <label className="index-rail__search subject-search">
+          <Icon name="search" size={15} />
+          <input type="search" value={query} placeholder={t('rules.searchPlaceholder')}
+            aria-label={t('rules.search')} autoComplete="off" spellCheck={false}
+            onChange={event => setQuery(event.target.value)} />
+          {query && <button type="button" className="subject-search__clear" onClick={() => setQuery('')} aria-label={t('roster.filter.clear')}>
+            <Icon name="x" size={14} />
+          </button>}
+        </label>
       </div>
-      <label className="index-rail__search">
-        <Icon name="search" size={16} />
-        <input
-          type="search"
-          value={query}
-          placeholder={t('rules.searchPlaceholder')}
-          aria-label={t('rules.search')}
-          autoComplete="off"
-          spellCheck={false}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        {query ? (
-          <button type="button" className="index-clear" onClick={() => setQuery('')} aria-label={t('roster.filter.clear')}>
-            <Icon name="x" size={13} />
-          </button>
-        ) : null}
-      </label>
       <nav className="index-rail__list" aria-label={t('rules.toc')}>
-        {rows.length ? rows.map((row) => {
-          const key = row.chapter.srcId ?? String(row.index);
-          const current = targetId !== null ? String(targetId) === key : activeId === key;
-          return (
-            <button
-              key={`toc-${key}`}
-              type="button"
-              className={`index-row index-row--level-${Math.min(4, row.chapter.level)}${current ? ' is-current' : ''}`}
-              onClick={() => choose(row)}
-            >
-              <span className="index-row__number">{String(row.index + 1).padStart(3, '0')}</span>
-              <span className="index-row__text">{row.chapter.text}</span>
-              {row.count > 0 ? <span className="index-row__count">{String(row.count).padStart(2, '0')}</span> : null}
-            </button>
-          );
-        }) : <p className="index-rail__empty">{t('rules.noResult')}</p>}
+        {needle ? (
+          <div className="index-results" key={needle}>
+            {rows.map(row => (
+              <button key={row.key} className="index-row" type="button" onClick={() => choose(row)}>
+                {row.chapter.text}
+                <Icon name="arrowUpRight" size={15} />
+              </button>
+            ))}
+            {!rows.length && <p>{t('rules.noResult')}</p>}
+          </div>
+        ) : (
+          <div className="chapter-slips" key={root?.key}>
+            {rows.map((row, i) => (
+              <button key={row.key} className="index-row" type="button"
+                aria-current={row.key === activeId || (i === 0 && position <= (root?.index ?? -1)) ? 'location' : undefined}
+                onClick={() => choose(row)}>
+                <span className="jade-leaf">{row.chapter.text}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </nav>
-      <div className="index-rail__foot">
-        <span>{t('rules.sectionCount', { count: chapters.length })}</span>
-        <span>{t('rules.connected')}</span>
+      <div className="reading-tabs" role="group" aria-label={t('rules.tocSections')}>
+        {roots.map(row => (
+          <button type="button" key={row.key} aria-pressed={root === row} onClick={() => {
+            setQuery('');
+            choose(row);
+          }}>{row.chapter.text}</button>
+        ))}
+      </div>
+      <div className="reading-meta">
+        <span className={sample ? 'is-offline' : undefined}>{t(sample ? 'source.sample' : 'source.connected')}</span>
+        <span>{t('rules.sectionCount', { count: needle ? rows.length : chapters.length })}</span>
       </div>
     </aside>
   );
@@ -152,7 +132,6 @@ const ManualArticle = memo(function ManualArticle({
             className={`chapter chapter--level-${Math.min(4, chapter.level)}${isRootHeading ? ' chapter--root' : ''}${targetId !== null && String(targetId) === idValue ? ' is-targeted' : ''}`}
           >
             <div className="chapter__head">
-              <span className="chapter__index">{String(index + 1).padStart(3, '0')}</span>
               <Heading className="chapter__title"><NodeView node={chapter.node} /></Heading>
             </div>
             {chapter.body.length ? (
@@ -189,6 +168,14 @@ export function ManualPage() {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Tab') {
+        const controls = document.querySelectorAll<HTMLElement>('#manual-index :is(button,input)');
+        const first = controls[0], last = controls[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first || !event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      }
       if (event.key === 'Escape') {
         setIndexOpen(false);
         toggleRef.current?.focus({ preventScroll: true });
@@ -211,6 +198,10 @@ export function ManualPage() {
     const frame = requestAnimationFrame(() => {
       const close = document.querySelector<HTMLElement>('.index-rail.is-open .index-rail__close');
       if (close && getComputedStyle(close).display !== 'none') close.focus();
+      const current = document.querySelector<HTMLElement>('.index-rail.is-open .index-row[aria-current]');
+      if (current && current.parentElement!.scrollHeight > current.parentElement!.clientHeight) {
+        current.scrollIntoView({ block: 'center' });
+      }
     });
     return () => cancelAnimationFrame(frame);
   }, [indexOpen]);
@@ -244,7 +235,7 @@ export function ManualPage() {
     const update = () => {
       frame = 0;
       const header = document.querySelector<HTMLElement>('.site-header')?.offsetHeight ?? 0;
-      const threshold = header + 150;
+      const threshold = header + 70;
       const sections = document.querySelectorAll<HTMLElement>(
         '.chapter--level-1:not(.chapter--root), .chapter--level-2',
       );
@@ -283,18 +274,6 @@ export function ManualPage() {
   return (
     <div className="page manual-page">
       <div className="frame">
-        <header className="page-head manual-head">
-          <div className="page-head__main">
-            <h1 className="page-title">{t('nav.term')}</h1>
-          </div>
-          <div className="page-head__meta manual-head__meta">
-            <span className={`source-tag${source === 'sample' ? ' is-offline' : ''}`}>
-              {source === 'sample' ? t('source.sample') : t('source.connected')}
-            </span>
-            <p className="page-meta">{t('rules.sectionCount', { count: data.chapters.length })}</p>
-          </div>
-        </header>
-
         <button
           ref={toggleRef}
           type="button"
@@ -320,7 +299,7 @@ export function ManualPage() {
             open={indexOpen}
             onClose={closeIndex}
             initialQuery={qParam}
-            targetId={targetId}
+            sample={source === 'sample'}
             activeId={activeId}
           />
           <ManualArticle chapters={data.chapters} targetId={targetId} />

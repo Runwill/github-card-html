@@ -1,11 +1,12 @@
-import { useEffect, useMemo, type CSSProperties } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { ErrorView, LoadingView } from '../components/PageState';
 import { useData } from '../context/DataContext';
 import { usePreferences } from '../context/PreferencesContext';
 import { fold } from '../lib/library';
-import { collectionName } from '../lib/types';
+import { Inscription } from '../components/Inscription';
+import { collectionName, type TermRecord } from '../lib/types';
 
 type ViewFilter = 'all' | 'fixed' | 'dynamic';
 
@@ -13,7 +14,7 @@ export function LexiconPage() {
   const { data, status, source, retry } = useData();
   const { t, lang } = usePreferences();
   const location = useLocation();
-  const navigate = useNavigate();
+  const [selected, setSelected] = useState<TermRecord>();
   const [params, setParams] = useSearchParams();
   const query = params.get('q') ?? '';
   const view = (params.get('view') === 'dynamic'
@@ -24,7 +25,6 @@ export function LexiconPage() {
   useEffect(() => {
     document.title = 'Document丨' + t('nav.tokens');
   }, [t]);
-
 
   const terms = data?.terms ?? [];
   const fixedCount = useMemo(() => terms.filter((term) => term.collection === 'term-fixed').length, [terms]);
@@ -52,6 +52,10 @@ export function LexiconPage() {
     else next.delete('q');
     if (nextView === 'all') next.delete('view');
     else next.set('view', nextView);
+    setSelected(undefined);
+    if (nextView !== view || window.matchMedia('(min-width: 981px) and (min-height: 541px)').matches) {
+      window.scrollTo(0, 0);
+    }
     setParams(next, { replace: true });
   };
 
@@ -64,27 +68,46 @@ export function LexiconPage() {
     { key: 'dynamic', label: t('tokens.filter.dynamic'), count: dynamicCount },
   ];
 
+  const visible = filtered.slice(0, limit);
+  const preview = selected && visible.includes(selected) ? selected : visible[0];
+  const from = location.pathname + location.search;
+  const href = (term: TermRecord) => `/tokens/${term.collection}/${encodeURIComponent(term._id)}`;
+
   return (
     <div className="page lexicon-page">
-      <div className="frame">
-        <header className="page-head lexicon-head">
-          <div className="page-head__main">
+      <div className="frame reading-layout">
+        <div className="reading-leaf">
+          <div className="reading-head">
             <h1 className="page-title">{t('nav.tokens')}</h1>
           </div>
-          <div className="page-head__meta lexicon-head__meta">
-            <span className={`source-tag${source === 'sample' ? ' is-offline' : ''}`}>
-              {source === 'sample' ? t('source.sample') : t('source.connected')}
-            </span>
-            <p className="page-meta">{t('tokens.subtitle', { count: data.terms.length })}</p>
+          {preview ? (
+            <Inscription token={preview} label={preview.cn || preview.en} collection={preview.collection}
+              to={href(preview)} from={from} />
+          ) : <div className="inscription" />}
+          <div className="reading-tabs" role="group" aria-label={t('tokens.eyebrow')}>
+            {filters.map((filter) => (
+              <button
+                key={filter.key}
+                type="button"
+                aria-pressed={view === filter.key}
+                onClick={() => writeParams(query, filter.key)}
+              >
+                <span>{filter.label}</span>
+                <small>{String(filter.count).padStart(2, '0')}</small>
+              </button>
+            ))}
           </div>
-        </header>
+          <div className="reading-meta">
+            <span className={source === 'sample' ? 'is-offline' : undefined}>
+              {t(source === 'sample' ? 'source.sample' : 'source.connected')}
+            </span>
+            <span>{t('tokens.subtitle', { count: filtered.length })}</span>
+          </div>
+        </div>
 
         <section className="lexicon-search" aria-label={t('tokens.eyebrow')}>
-          <div className="lexicon-search__label">
-            <span>{t('tokens.eyebrow')}</span>
-          </div>
-          <label className="lexicon-search__field">
-            <Icon name="search" size={20} />
+          <label className="lexicon-search__field subject-search">
+            <Icon name="search" size={15} />
             <input
               type="search"
               value={query}
@@ -95,89 +118,48 @@ export function LexiconPage() {
               onChange={(event) => writeParams(event.target.value, view)}
             />
             {query ? (
-              <button type="button" className="lexicon-search__clear" onClick={() => writeParams('', view)} aria-label={t('roster.filter.clear')}>
+              <button type="button" className="subject-search__clear" onClick={() => writeParams('', view)} aria-label={t('roster.filter.clear')}>
                 <Icon name="x" size={15} />
               </button>
             ) : null}
           </label>
-          <div className="lexicon-filters" role="group" aria-label={t('tokens.eyebrow')}>
-            {filters.map((filter) => (
-              <button
-                key={filter.key}
-                type="button"
-                className={view === filter.key ? 'is-current' : undefined}
-                aria-pressed={view === filter.key}
-                onClick={() => writeParams(query, filter.key)}
-              >
-                <span>{filter.label}</span>
-                <small>{String(filter.count).padStart(2, '0')}</small>
+          {filtered.length === 0 ? (
+            <div className="lexicon-empty">
+              <p>{t('tokens.empty')}</p>
+              <button type="button" className="tool-btn" onClick={() => writeParams('', 'all')}>
+                <Icon name="x" size={15} />{t('roster.filter.clear')}
               </button>
-            ))}
-          </div>
-        </section>
-
-        {filtered.length === 0 ? (
-          <div className="lexicon-empty">
-            <p className="state-title">{t('tokens.empty')}</p>
-            <button type="button" className="btn btn--outline" onClick={() => writeParams('', 'all')}>
-              {t('roster.filter.clear')}
-            </button>
-          </div>
-        ) : (
-          <>
-            <div className="lexicon-columns" aria-hidden="true">
-              <span>NO.</span>
-              <span>{t('nav.tokens')}</span>
-              <span>{t('lexicon.reading')}</span>
-              <span>{t('lexicon.type')}</span>
-              <span />
             </div>
+          ) : (
             <div className="lexicon-table">
-              {filtered.slice(0, limit).map((term, index) => {
-                const title = term.cn || term.en;
-                const color = term.color || 'var(--accent)';
-                return (
-                  <Link
-                    key={`${term.collection}-${term._id}`}
-                    className="lexicon-row"
-                    to={`/tokens/${term.collection}/${term._id}`}
-                    onClick={event => {
-                      if (event.button || event.metaKey || event.altKey || event.shiftKey || event.ctrlKey) return;
-                      const label = event.currentTarget.querySelector('strong')!;
-                      const { x, y } = label.getBoundingClientRect();
-                      const size = parseFloat(getComputedStyle(label).fontSize);
-                      event.preventDefault();
-                      navigate(`/tokens/${term.collection}/${term._id}`, {
-                        state: { from: location.pathname + location.search, termOrigin: { x, y, size } },
-                      });
-                    }}
-                  >
-                    <span className="lexicon-row__index">
-                      <i style={{ backgroundColor: color } as CSSProperties} aria-hidden="true" />
-                      <span>{String(index + 1).padStart(3, '0')}</span>
-                    </span>
-                    <span className="lexicon-row__name">
-                      <strong>{title}</strong>
-                      {term.cn && term.cn !== term.en ? <em>{term.en}</em> : <em>{term.replace || '—'}</em>}
-                    </span>
-                    <span className="lexicon-row__reading">{term.pyLabel || term.pyAbbr || term.py || '—'}</span>
-                    <span className="lexicon-row__class">{collectionName(term.collection, lang)}</span>
-                    <Icon name="arrowUpRight" size={16} className="lexicon-row__arrow" />
-                  </Link>
-                );
-              })}
+              {visible.map(term => (
+                <Link
+                  key={href(term)}
+                  className={`lexicon-row${preview === term ? ' is-preview' : ''}`}
+                  to={href(term)}
+                  state={{ from }}
+                  aria-label={[term.cn, term.en, term.pyLabel, collectionName(term.collection, lang)].filter(Boolean).join(' ')}
+                  onPointerMove={event => {
+                    if (event.pointerType === 'mouse') setSelected(term);
+                  }}
+                  onFocus={() => setSelected(term)}
+                >
+                  <strong>{term.cn || term.en}</strong>
+                  {term.cn && term.cn !== term.en && <span>{term.en}</span>}
+                  <Icon name="arrowUpRight" size={16} />
+                </Link>
+              ))}
             </div>
-            {filtered.length > limit ? (
-              <div className="lexicon-more">
-                <button type="button" className="btn btn--outline" onClick={() => setParams(params, { replace: true, state: { lexiconLimit: limit + 80 } })}>
-                  {t('tokens.more', { count: Math.min(80, filtered.length - limit) })}
-                  <Icon name="chevronDown" size={15} />
-                </button>
-              </div>
-            ) : null}
-          </>
-        )}
-        <p className="lexicon-note">{t('tokens.readOnlyHint')}</p>
+          )}
+          {filtered.length > limit && (
+            <div className="lexicon-more">
+              <button type="button" className="tool-btn" onClick={() => setParams(params, { replace: true, state: { lexiconLimit: limit + 80 } })}>
+                {t('tokens.more', { count: Math.min(80, filtered.length - limit) })}
+                <Icon name="chevronDown" size={15} />
+              </button>
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 /*
- * jade-workbench / resolve.js
+ * frontend-next / resolve.js
  * 程序页解析器：把 v3 文档 AST + 词元目录解析成"已替换"的节点树。
  * 不含任何表现层代码，浏览器与 Node（等价性测试、离线导出）共用。
  *

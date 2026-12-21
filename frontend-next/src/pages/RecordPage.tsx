@@ -1,15 +1,15 @@
 import {
   useCallback,
   useEffect,
-  useMemo,
   useLayoutEffect,
-  useRef,
+  useMemo,
   useState,
-  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react';
-import { Link, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Inscription } from '../components/Inscription';
+import { NodeView, PlainNodes } from '../components/NodeView';
 import { Icon } from '../components/Icon';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
@@ -20,7 +20,7 @@ import {
   fetchTokenDetail,
   formatTimestamp,
   labelOf,
-  subtitleOf,
+  resolveMatch,
   textFromUnknown,
   type TokenDetailResponse,
   type TokenLogEntry,
@@ -43,27 +43,29 @@ function valueText(value: unknown): string {
   }
 }
 
-function snippet(value: unknown, limit = 300): string {
-  const text = textFromUnknown(value).replace(/\s+/g, ' ').trim();
-  return text.length > limit ? `${text.slice(0, limit)}…` : text;
-}
-
 function MatchRecord({ match, index }: { match: TokenMatch; index: number }) {
   const { t } = usePreferences();
-  const heading = textFromUnknown(match.heading ?? match.node).replace(/\s+/g, ' ').trim()
-    || t('token.programRef', { n: index + 1 });
-  const body = snippet(match.nodes ?? match.node, 320);
+  const { data } = useData();
+  const nodes = useMemo(() => data ? resolveMatch(data, match) : [], [data, match]);
+  const first = nodes[0];
+  const hasHeading = /^h[1-6]$/.test(first?.tag ?? '');
+  const title = textFromUnknown(match.heading) || (!hasHeading && t('token.programRef', { n: index + 1 }));
   const tags = [match.terms?.join(' / '), match.partKey].filter(Boolean);
   const path = Array.isArray(match.path) ? match.path.join('.') : match.path;
   return (
     <article className="record-match">
-      <div className="record-match__head">
-        <span>{String(index + 1).padStart(2, '0')}</span>
-        <h3>{heading}</h3>
+      <h3>
+        {match.chapterId ? (
+          <Link to={`/rules?at=${encodeURIComponent(match.chapterId)}`}>
+            {title}<Icon name="arrowUpRight" size={15} />
+          </Link>
+        ) : hasHeading ? <NodeView node={first} /> : title}
+      </h3>
+      {tags.length > 0 && <p className="record-match__tags">{tags.join(' · ')}</p>}
+      <div className="record-match__body" data-pronoun-scope>
+        <PlainNodes nodes={hasHeading ? nodes.slice(1) : nodes} />
       </div>
-      {tags.length ? <p className="record-match__tags">{tags.join(' · ')}</p> : null}
-      {body ? <p className="record-match__body">{body}</p> : null}
-      {path ? <span className="record-match__path">{String(path)}</span> : null}
+      {path && <span className="record-match__path">{String(path)}</span>}
     </article>
   );
 }
@@ -110,7 +112,7 @@ function PeerRow({ peer, from }: { peer: TokenPeer; from: string }) {
     <>
       <span className="peer-row__collection">{collectionName(peer.collection, lang)}</span>
       <strong>{peer.label}</strong>
-      {peer.current ? <span className="tag tag--current">{t('token.current')}</span> : null}
+      {peer.current ? <span className="peer-current">{t('token.current')}</span> : null}
       {!peer.current ? <Icon name="arrowUpRight" size={15} /> : null}
     </>
   );
@@ -159,49 +161,26 @@ function RecordMessage({
 export function RecordPage() {
   const { collection = '', id = '' } = useParams();
   const { mode, invalidateSession } = useAuth();
-  const { data, status: dataStatus } = useData();
-  const { lang, t } = usePreferences();
+  const { data, status: dataStatus, retry } = useData();
+  const { t } = usePreferences();
   const location = useLocation();
   const navigate = useNavigate();
-  const [detail, setDetail] = useState<TokenDetailResponse | null>(null);
-  const [status, setStatus] = useState<RecordStatus>('loading');
+  const [remote, setRemote] = useState<TokenDetailResponse | null>(null);
+  const [remoteStatus, setStatus] = useState<RecordStatus>('loading');
   const [errorMessage, setErrorMessage] = useState('');
   const [tab, setTab] = useState<RecordTab>('related');
   const [reloadKey, setReloadKey] = useState(0);
   const fromState = (location.state as { from?: string } | null)?.from;
-  const navigationType = useNavigationType();
-  const titleRef = useRef<HTMLHeadingElement>(null);
+  const sample = useMemo(() => mode === 'preview' && data
+    ? buildSampleTokenDetail(data, collection, id) : null, [mode, data, collection, id]);
+  const detail = mode === 'preview' ? sample : remote;
+  const sampleStatus = dataStatus === 'ready' && !sample ? 'notFound' : dataStatus;
+  const status = mode === 'preview' ? sampleStatus : remoteStatus;
 
   useLayoutEffect(() => {
-    const title = titleRef.current;
-    const origin = location.state?.termOrigin;
-    if (!title || !origin || navigationType !== 'PUSH' || status !== 'ready' ||
-        matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    // Move the scroll container with its heading so the source row can sit outside its final bounds.
-    const file = title.closest<HTMLElement>('.specimen-file')!;
-    const rect = title.getBoundingClientRect();
-    const bounds = file.getBoundingClientRect();
-    const scale = origin.size / parseFloat(getComputedStyle(title).fontSize);
-    const dx = origin.x - rect.x, dy = origin.y - rect.y;
-    const transformOrigin = `${rect.x - bounds.x}px ${rect.y - bounds.y}px`;
-    const easing = getComputedStyle(file).getPropertyValue('--ease');
-    const entrance = file.animate([
-      { transformOrigin, transform: `translate(${dx}px, ${dy}px) scale(${scale})` },
-      { transformOrigin, transform: 'none' },
-    ], { duration: 320, easing });
-    const details = file.parentElement!.querySelectorAll(
-      '.specimen-file > :not(.specimen-file__body), .specimen-file__body > :not(h1), .record-sheet',
-    );
-    const reveals = Array.from(details, el => el.animate([{ opacity: 0 }, { opacity: 1 }],
-      { delay: 115, duration: 205, easing, fill: 'backwards' }));
-    return () => {
-      entrance.cancel();
-      reveals.forEach(animation => animation.cancel());
-    };
-  }, [location.key, status, location.state, navigationType]);
-
-  useEffect(() => {
     setTab('related');
+    setStatus('loading');
+    setRemote(null);
   }, [collection, id]);
 
   useEffect(() => {
@@ -217,17 +196,15 @@ export function RecordPage() {
       setStatus('notFound');
       return;
     }
-    if (mode === 'preview') return;
     if (mode !== 'signedIn') return;
     const controller = new AbortController();
     let alive = true;
     setStatus('loading');
     setErrorMessage('');
-    setDetail(null);
     fetchTokenDetail(collection, id, controller.signal)
       .then((result) => {
         if (!alive) return;
-        setDetail(result);
+        setRemote(result);
         setStatus('ready');
       })
       .catch((error: unknown) => {
@@ -249,26 +226,6 @@ export function RecordPage() {
     };
   }, [collection, id, mode, reloadKey, invalidateSession, navigate, location.pathname, location.search]);
 
-  useEffect(() => {
-    if (mode !== 'preview' || !collection || !id) return;
-    if (dataStatus === 'loading') {
-      setStatus('loading');
-      return;
-    }
-    if (!data) {
-      setStatus('error');
-      return;
-    }
-    const sample = buildSampleTokenDetail(data, collection, id);
-    if (!sample) {
-      setDetail(null);
-      setStatus('notFound');
-      return;
-    }
-    setDetail(sample);
-    setStatus('ready');
-  }, [mode, data, dataStatus, collection, id]);
-
   const goBack = useCallback(() => {
     if (fromState) navigate(-1);
     else navigate('/tokens');
@@ -281,6 +238,7 @@ export function RecordPage() {
     const next = order[(index + (event.key === 'ArrowRight' ? 1 : order.length - 1)) % order.length];
     event.preventDefault();
     setTab(next);
+    document.getElementById('record-tab-' + next)?.focus();
   };
 
   const rawFields = useMemo(() => {
@@ -290,7 +248,9 @@ export function RecordPage() {
     return JSON.stringify(rest, null, 2);
   }, [detail]);
 
-  if (status === 'loading') {
+  const pendingTerm = status === 'loading' && fromState
+    ? data?.terms.find(term => term.collection === collection && term._id === id) : undefined;
+  if (status === 'loading' && !pendingTerm) {
     return (
       <RecordMessage code="READ" title={t('token.loading')} onBack={goBack} />
     );
@@ -304,7 +264,7 @@ export function RecordPage() {
         hint={errorMessage || t('token.needLogin')}
         onBack={goBack}
       >
-        <button type="button" className="btn btn--outline" onClick={() => setReloadKey((value) => value + 1)}>
+        <button type="button" className="btn btn--outline" onClick={() => mode === 'preview' ? void retry() : setReloadKey(value => value + 1)}>
           <Icon name="rotateCcw" size={15} />
           {t('common.retry')}
         </button>
@@ -312,7 +272,7 @@ export function RecordPage() {
     );
   }
 
-  if (status === 'notFound' || !detail) {
+  if (status === 'notFound' || (!detail && !pendingTerm)) {
     return (
       <RecordMessage code="404" title={t('token.notFound')} onBack={goBack}>
         <Link className="btn btn--outline" to="/tokens">{t('nav.tokens')}</Link>
@@ -320,18 +280,13 @@ export function RecordPage() {
     );
   }
 
-  const relationMatches = detail.related?.matches ?? [];
-  const tokenLogs = detail.logs?.token ?? [];
-  const relatedLogs = detail.logs?.related ?? detail.related?.logs ?? [];
-  const peers = detail.semantic?.peers ?? [];
+  const relationMatches = detail?.related?.matches ?? [];
+  const tokenLogs = detail?.logs?.token ?? [];
+  const relatedLogs = detail?.logs?.related ?? detail?.related?.logs ?? [];
+  const peers = detail?.semantic?.peers ?? [];
   const logCount = tokenLogs.length + relatedLogs.length;
-  const label = labelOf(detail);
-  const locatorOnly = detail.semantic?.targetType !== 'term' || detail.related?.status === 'locator-only';
-  const specimenColor = typeof detail.token.color === 'string' && detail.token.color
-    ? detail.token.color
-    : 'var(--accent)';
-  const isPreview = mode === 'preview';
-
+  const label = detail ? labelOf(detail) : pendingTerm!.cn || pendingTerm!.en;
+  const locatorOnly = detail?.semantic?.targetType !== 'term' || detail?.related?.status === 'locator-only';
   const tabs: Array<{ id: RecordTab; label: string; count: number }> = [
     { id: 'related', label: t('token.related'), count: relationMatches.length },
     { id: 'logs', label: t('token.logs'), count: logCount },
@@ -340,124 +295,94 @@ export function RecordPage() {
 
   return (
     <div className="page record-page">
-      <div className="frame">
-        <div className="record-back-row">
-          <button type="button" className="record-back" onClick={goBack}>
-            <Icon name="arrowLeft" size={17} />
-            {fromState ? t('token.backToSource') : t('token.back')}
-          </button>
-          <span className="record-back-row__code">{t('token.title')}</span>
-        </div>
+      <div className="frame reading-layout">
+        <aside className="reading-leaf specimen-file">
+          <div className="reading-head">
+            <button type="button" className="record-back" onClick={goBack}>
+              <Icon name="arrowLeft" size={17} />
+              {fromState ? t('token.backToSource') : t('token.back')}
+            </button>
+            <Link className="record-find" to={`/rules?q=${encodeURIComponent(label)}`}>
+              <Icon name="search" size={15} />{t('token.openRules')}
+            </Link>
+          </div>
+          <Inscription token={detail?.token ?? pendingTerm!} collection={collection} label={label} />
+          <div className="record-tools">
+            {detail && <details className="record-raw">
+              <summary>{t('token.fields')}<Icon name="chevronDown" size={14} /></summary>
+              <pre>{rawFields}</pre>
+            </details>}
+          </div>
+          <div className="reading-meta">
+            <span className={mode === 'preview' ? 'is-offline' : undefined}>
+              {mode === 'preview' ? t('source.sample') : t('source.connected')}
+            </span>
+            <span>ID {id}</span>
+          </div>
+        </aside>
 
-        <div className="record-grid">
-          <aside className="specimen-file" style={{ '--specimen-color': specimenColor } as CSSProperties}>
-            <div className="specimen-file__top">
-              <div>
-                <p className="specimen-file__kick">{t('token.collection')}</p>
-                <p className="specimen-file__type">{collectionName(detail.collection, lang)}</p>
+        <section className="record-sheet" aria-label={t('token.title')}>
+          {status === 'loading' ? <p className="state-inline" role="status">{t('token.loading')}</p> : (
+            <>
+              <div className="record-tabs reading-tabs" role="tablist" aria-label={t('token.title')} onKeyDown={onTabKeyDown}>
+                {tabs.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    id={`record-tab-${item.id}`}
+                    aria-selected={tab === item.id}
+                    aria-controls={`record-panel-${item.id}`}
+                    tabIndex={tab === item.id ? 0 : -1}
+                    onClick={() => setTab(item.id)}
+                  >
+                    <span>{item.label}</span>
+                    <small>{String(item.count).padStart(2, '0')}</small>
+                  </button>
+                ))}
               </div>
-              {isPreview ? <span className="tag tag--signal">{t('token.sample')}</span> : null}
-            </div>
 
-            <div className="specimen-file__body">
-              <h1 ref={titleRef}>{label}</h1>
-              <p className="specimen-file__alias">{subtitleOf(detail, lang)}</p>
-              <div className="specimen-file__sample" aria-hidden="true" />
-            </div>
+              <div key={tab} className="record-tabpanel" role="tabpanel" id={`record-panel-${tab}`} aria-labelledby={`record-tab-${tab}`}>
+                {tab === 'related' ? (
+                  locatorOnly ? (
+                    <p className="record-note">{t('token.locatorOnly')}</p>
+                  ) : relationMatches.length === 0 ? (
+                    <p className="record-note">{t('token.noRelated')}</p>
+                  ) : (
+                    <div className="record-matches">
+                      {relationMatches.map((match, index) => (
+                        <MatchRecord key={`${String(match.path ?? '')}-${index}`} match={match} index={index} />
+                      ))}
+                    </div>
+                  )
+                ) : null}
 
-            <dl className="specimen-file__meta">
-              <div>
-                <dt>{t('token.collection')}</dt>
-                <dd>{collectionName(detail.collection, lang)}</dd>
+                {tab === 'logs' ? (
+                  <div className="record-log-section">
+                    <div className="record-section-head">
+                      <h2>{t('token.logs')}</h2>
+                      <span>{String(tokenLogs.length).padStart(2, '0')}</span>
+                    </div>
+                    <LogTable logs={tokenLogs} emptyText={t('token.noLogs')} />
+                    <div className="record-section-head record-section-head--secondary">
+                      <h2>{t('token.relatedLogs')}</h2>
+                      <span>{String(relatedLogs.length).padStart(2, '0')}</span>
+                    </div>
+                    <LogTable logs={relatedLogs} emptyText={t('token.noLogs')} />
+                  </div>
+                ) : null}
+
+                {tab === 'peers' ? (
+                  <div className="record-peers">
+                    {peers.length ? peers.map((peer) => (
+                      <PeerRow key={`${peer.collection}-${peer.id}`} peer={peer} from={fromState ?? `${location.pathname}${location.search}`} />
+                    )) : <p className="record-empty">{t('token.noPeers')}</p>}
+                  </div>
+                ) : null}
               </div>
-              <div>
-                <dt>ID</dt>
-                <dd>{detail.id}</dd>
-              </div>
-            </dl>
-
-            <div className="specimen-file__actions">
-              <Link className="btn btn--solid" to={`/rules?q=${encodeURIComponent(label)}`}>
-                <Icon name="search" size={15} />
-                {t('token.openRules')}
-              </Link>
-            </div>
-
-            {rawFields ? (
-              <details className="specimen-file__raw">
-                <summary>{t('token.fields')}</summary>
-                <pre>{rawFields}</pre>
-              </details>
-            ) : null}
-          </aside>
-
-          <section className="record-sheet" aria-label={t('token.title')}>
-            <div className="record-tabs" role="tablist" aria-label={t('token.title')} onKeyDown={onTabKeyDown}>
-              {tabs.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  id={`record-tab-${item.id}`}
-                  aria-selected={tab === item.id}
-                  aria-controls={`record-panel-${item.id}`}
-                  className={`record-tab${tab === item.id ? ' is-current' : ''}`}
-                  onClick={() => setTab(item.id)}
-                >
-                  <span>{item.label}</span>
-                  <small>{String(item.count).padStart(2, '0')}</small>
-                </button>
-              ))}
-            </div>
-
-            <div key={tab} className="record-tabpanel" role="tabpanel" id={`record-panel-${tab}`} aria-labelledby={`record-tab-${tab}`}>
-              {tab === 'related' ? (
-                locatorOnly ? (
-                  <p className="record-note">{t('token.locatorOnly')}</p>
-                ) : relationMatches.length === 0 ? (
-                  <p className="record-note">{t('token.noRelated')}</p>
-                ) : (
-                  <div className="record-matches">
-                    <p className="record-section-label">
-                      <span>{t('token.related')}</span>
-                      <span>{t('token.referenceCount', { count: relationMatches.length })}</span>
-                    </p>
-                    {relationMatches.map((match, index) => (
-                      <MatchRecord key={`${String(match.path ?? '')}-${index}`} match={match} index={index} />
-                    ))}
-                  </div>
-                )
-              ) : null}
-
-              {tab === 'logs' ? (
-                <div className="record-log-section">
-                  <div className="record-section-head">
-                    <h2>{t('token.logs')}</h2>
-                    <span>{String(tokenLogs.length).padStart(2, '0')}</span>
-                  </div>
-                  <LogTable logs={tokenLogs} emptyText={t('token.noLogs')} />
-                  <div className="record-section-head record-section-head--secondary">
-                    <h2>{t('token.relatedLogs')}</h2>
-                    <span>{String(relatedLogs.length).padStart(2, '0')}</span>
-                  </div>
-                  <LogTable logs={relatedLogs} emptyText={t('token.noLogs')} />
-                </div>
-              ) : null}
-
-              {tab === 'peers' ? (
-                <div className="record-peers">
-                  <div className="record-section-head">
-                    <h2>{t('token.peers')}</h2>
-                    <span>{String(peers.length).padStart(2, '0')}</span>
-                  </div>
-                  {peers.length ? peers.map((peer) => (
-                    <PeerRow key={`${peer.collection}-${peer.id}`} peer={peer} from={fromState ?? `${location.pathname}${location.search}`} />
-                  )) : <p className="record-empty">{t('token.noPeers')}</p>}
-                </div>
-              ) : null}
-            </div>
-          </section>
-        </div>
+            </>
+          )}
+        </section>
       </div>
     </div>
   );
