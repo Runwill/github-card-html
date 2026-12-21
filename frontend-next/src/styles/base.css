@@ -100,7 +100,7 @@ ol {
   list-style: none;
 }
 
-:where(a, button, input, summary):focus-visible {
+:where(a, button, input, summary, [role="link"]):focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
 }

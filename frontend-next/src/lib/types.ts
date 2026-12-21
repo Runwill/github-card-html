@@ -20,6 +20,7 @@ export interface ResolvedNode {
   attrs?: Record<string, string>;
   children?: ResolvedNode[];
   hidden?: boolean;
+  isPart?: boolean;
   token?: TokenRef | null;
   srcId?: string;
 }

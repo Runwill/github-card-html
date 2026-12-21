@@ -53,13 +53,13 @@ function shakePanel() {
   if (panel) { panel.classList.remove('shake'); void panel.offsetWidth; panel.classList.add('shake'); }
 }
 
-// 通用表单提交：发送 POST 请求，处理成功/失败/异常/shake
-async function postForm(path, body, onOk, failKey, errorKey) {
+// 通用表单提交：调用共享认证服务，处理成功/失败/异常/shake
+async function postForm(request, onOk, failKey, errorKey) {
   const loginBtn = document.getElementById('login-button');
   const registerBtn = document.getElementById('register-button');
   loginBtn.disabled = true; registerBtn.disabled = true;
   try {
-    await onOk(await window.endpoints.requestJson(path, { method: 'POST', body }));
+    await onOk(await request());
   } catch (err) {
     if (err && err.status) {
       if (err.data && err.data.message) { setMessage(err.data.message, 'error'); }
@@ -82,12 +82,7 @@ if (loginForm) {
     const username = document.getElementById('username').value;
     const password = document.getElementById('password').value;
     setMessageKey('login.loggingIn');
-    await postForm('/login', { username, password }, async (data) => {
-      localStorage.setItem('token', data.token);
-      localStorage.setItem('id', data.user.id);
-      localStorage.setItem('username', data.user.username);
-      localStorage.setItem('role', data.user.role);
-      ['createdAt','intro','avatar'].forEach(k => { if (data.user[k] !== undefined) localStorage.setItem(k, data.user[k] || ''); });
+    await postForm(() => window.authService.login({ username, password }), async () => {
       setMessageKey('login.success', null, 'success');
       try { await new Promise(r => setTimeout(r, 60)); } catch(_){}
       window.location.href = window.ThemeState?.withTheme?.('index.html') || 'index.html';
@@ -102,7 +97,7 @@ if (registerBtn) {
     const username = document.getElementById('username').value;
     const password = document.getElementById('password').value;
     if (!username || !password) { setMessageKey('register.needUserPass', null, 'error'); return; }
-    await postForm('/register', { username, password }, (data) => {
+    await postForm(() => window.authService.register({ username, password }), (data) => {
       if (data && data.message) { setMessage(data.message, 'success'); }
       else { setMessageKey('register.success', null, 'success'); }
     }, 'register.fail', 'register.failRetry');

@@ -484,6 +484,109 @@ async function testSubjectsAndPreferences(browser) {
   }
 }
 
+async function testNestedTokens(browser) {
+  const { context, page, errors } = await openPage(browser, { reducedMotion: 'reduce', hasTouch: true });
+  try {
+    await enterPreview(page);
+    const body = page.locator('.skill-record__body').first();
+    const word = text => body.getByText(text, { exact: true }).first();
+    const ink = locator => locator.evaluate(async el => {
+      await Promise.all(el.getAnimations().map(animation => animation.finished));
+      return getComputedStyle(el).backgroundColor;
+    });
+    const clear = 'rgba(0, 0, 0, 0)';
+    const skill = word('狐鸣');
+    assert.equal(await skill.evaluate(el => el.closest('.term-link').textContent), '狐鸣');
+    assert.equal(await page.locator('button button, .term-link[title]').count(), 0);
+    await skill.hover();
+    assert.ok(await page.locator('.dossier .term-link').evaluateAll(nodes => nodes.every(el => {
+      const style = getComputedStyle(el);
+      return style.borderBottomWidth === '0px' && !style.textDecorationLine.includes('underline');
+    })), 'standalone, outer and nested tokens should have no underline, including on hover');
+    for (const text of ['或', '发动', '〖', '狐鸣']) assert.notEqual(await ink(word(text)), clear, text);
+    assert.equal(await ink(word('摸')), clear);
+    const fill = await ink(skill);
+    await page.keyboard.press('t');
+    assert.notEqual(await ink(skill), fill, 'hover colors follow theme without pointer movement');
+    await word('发动').hover();
+    assert.equal(await ink(skill), clear);
+    assert.equal(await ink(word('〖')), clear);
+    assert.notEqual(await ink(word('或')), clear);
+    await word('你').hover();
+    assert.equal(await ink(word('或')), clear);
+    assert.notEqual(await ink(word('你')), await ink(word('摸')));
+    assert.notEqual(await ink(word('摸')), clear);
+    await skill.click({ modifiers: ['Control'] });
+    await page.waitForTimeout(460);
+    assert.equal(page.url(), urlFor('roster'));
+    await skill.evaluate(el => {
+      window.getSelection().selectAllChildren(el);
+      el.click();
+      window.getSelection().removeAllRanges();
+    });
+    assert.equal(page.url(), urlFor('roster'));
+
+    const phrase = page.locator('.skill-record__body').nth(1).locator('[data-term="tickLimit"]').first();
+    const actor = phrase.locator('[data-term="roleDefault"]');
+    await actor.hover();
+    for (let i = 0; i < 4; i++) {
+      // Sample rendered sRGB, independent of the browser's CSS color serialization.
+      const [outer, inner] = await page.evaluate(fills => {
+        const ctx = document.createElement('canvas').getContext('2d');
+        return fills.map(fill => {
+          ctx.fillStyle = fill;
+          ctx.fillRect(0, 0, 1, 1);
+          return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+        });
+      }, [await ink(phrase), await ink(actor)]);
+      assert.ok(outer[1] > outer[2] && inner[2] > inner[1] && inner[2] - outer[2] >= 12,
+        `Expected distinct green and blue fills in ${await page.locator('html').getAttribute('data-theme')}`);
+      await page.keyboard.press('t');
+    }
+
+    const detail = async (target, key, action = el => el.click()) => {
+      const collection = key === '狐鸣' ? 'skill' : 'term-fixed';
+      const id = sample[collection].find(item => (item.en || item.name) === key)._id;
+      await action(target);
+      await page.waitForURL(urlFor('tokens/' + collection + '/' + id));
+      await page.goBack();
+      await body.waitFor();
+      assert.equal(page.url(), urlFor('roster'));
+    };
+    await detail(skill, '狐鸣');
+    await detail(word('〖'), 'skillQuote');
+    await detail(word('发动'), 'activate');
+    await detail(word('或'), 'or');
+    await detail(word('两张'), 'draw');
+    await detail(word('角色'), 'roleDefault', el => el.press('Enter'));
+    await detail(page.locator('.skill-record__body').nth(1).getByText('阴', { exact: true }), 'yin', el => el.tap());
+
+    for (const [part, title, en] of [['摸', '摸牌', 'draw'], ['两张', '摸牌数', 'drawQuantity'], ['陷入濒死时', '濒死者', 'whenEnteringDying']]) {
+      await word(part).dblclick();
+      await page.waitForURL(/\/rules\?at=/);
+      assert.equal(await page.locator('.chapter.is-targeted .chapter__title').innerText(), title);
+      await page.locator(`[data-term="${en}"][data-definition]:focus`).waitFor();
+      await page.waitForTimeout(480);
+      assert.ok(page.url().includes('/rules?at='), 'double-click must cancel detail navigation');
+      await page.goBack();
+      await body.waitFor();
+    }
+    await page.goto(urlFor('rules'));
+    const role = page.locator('.chapter__body .term-link [data-term="roleDefault"]').first();
+    const heading = page.locator('[data-term="roleDefault"][data-definition]').first();
+    await role.hover();
+    assert.notEqual(await ink(heading), clear);
+    await page.mouse.move(0, 0);
+    assert.equal(await ink(heading), clear);
+    await role.dblclick();
+    await page.locator('[data-term="roleDefault"][data-definition]:focus').waitFor();
+    assert.deepEqual(errors, []);
+    console.log('ok - nested token hover, detail, keyboard, touch and definition targets');
+  } finally {
+    await context.close();
+  }
+}
+
 async function testSearchReaderAndRecords(browser) {
   const { context, page, errors } = await openPage(browser);
   try {
@@ -682,6 +785,7 @@ async function testViewportMatrix(browser) {
   await ensureServer();
   const browser = await chromium.launch({ executablePath: executablePath(), headless: true });
   try {
+    await testNestedTokens(browser);
     await testAuthAndApi(browser);
     await testSubjectsAndPreferences(browser);
     await testSearchReaderAndRecords(browser);

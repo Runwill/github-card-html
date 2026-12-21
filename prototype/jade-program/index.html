@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#edf2ea">
+  <title>规则工作台 · 程序</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500&amp;family=Noto+Serif+SC:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../jade-ui/jade-tokens.css">
+  <link rel="stylesheet" href="program.css?v=202609221745">
+</head>
+<body>
+  <div class="program-shell" id="program-shell" data-mode="reading" data-ready="false">
+    <div class="program-field" aria-hidden="true">
+      <canvas id="jade-ring"></canvas>
+      <div class="program-field__veil"></div>
+      <div class="program-field__grain"></div>
+    </div>
+
+    <header class="program-header">
+      <div class="program-brand" aria-label="规则工作台">
+        <span class="program-brand__mark" aria-hidden="true">✣</span>
+        <span>规则</span>
+        <span class="program-brand__divider" aria-hidden="true"></span>
+        <span>工作台</span>
+      </div>
+
+      <div class="program-provenance" aria-live="polite">
+        <span class="program-provenance__signal" aria-hidden="true"></span>
+        <span id="source-label">正在确认规则版本</span>
+        <span id="revision-label"></span>
+      </div>
+
+      <nav class="program-actions" aria-label="程序操作">
+        <button class="program-command" id="open-search" type="button" aria-pressed="false">检索</button>
+        <button class="program-command" id="open-editor" type="button" hidden>修订</button>
+        <button class="program-command program-command--account" id="sign-out" type="button" title="退出并返回登录页">
+          <span id="account-label">退出</span>
+        </button>
+      </nav>
+    </header>
+
+    <main class="program-workspace">
+      <aside class="program-index" aria-label="程序索引">
+        <div class="index-overview" id="index-overview">
+          <p class="index-kicker">程序 · 规则正文</p>
+          <h1>先找定义，<br>再读上下文。</h1>
+          <p class="index-caption">这里保存游戏中可复核的规则语言。目录只负责定位，正文始终保持完整。</p>
+          <nav class="document-outline" id="document-outline" aria-label="规则目录"></nav>
+        </div>
+
+        <div class="index-search" id="index-search" hidden>
+          <p class="index-kicker">全文检索</p>
+          <label class="search-field" for="document-search">
+            <span class="sr-only">检索程序</span>
+            <input id="document-search" type="search" autocomplete="off" placeholder="规则、时机或词元">
+            <span aria-hidden="true">↵</span>
+          </label>
+          <p class="search-summary" id="search-summary">输入后立即查找当前程序</p>
+          <div class="search-results" id="search-results"></div>
+        </div>
+
+        <div class="index-progress" aria-hidden="true">
+          <span id="current-section">程序</span>
+          <span class="index-progress__track"><span id="reading-progress"></span></span>
+          <span id="reading-percent">00</span>
+        </div>
+      </aside>
+
+      <section class="program-reader" aria-label="程序正文">
+        <div class="program-reader__scroll" id="document-scroll" tabindex="0">
+          <article class="program-document" id="document-content" aria-live="polite">
+            <p class="document-loading">正在展开规则正文</p>
+          </article>
+        </div>
+      </section>
+
+      <aside class="term-note" id="term-note" aria-live="polite" hidden>
+        <button class="term-note__close" id="close-term" type="button" aria-label="关闭词元说明" title="关闭">×</button>
+        <p class="term-note__category" id="term-category"></p>
+        <h2 id="term-title"></h2>
+        <p class="term-note__key" id="term-key"></p>
+        <p class="term-note__description" id="term-description"></p>
+        <button class="term-note__locate" id="locate-term" type="button">定位主词条 <span aria-hidden="true">→</span></button>
+      </aside>
+    </main>
+
+    <div class="revision-bar" id="revision-bar" hidden>
+      <div class="revision-bar__copy">
+        <p>修订程序正文</p>
+        <span id="revision-status">选择正文即可修改文字</span>
+      </div>
+      <div class="revision-bar__actions">
+        <button class="program-command" id="add-paragraph" type="button">新增段落</button>
+        <button class="program-command" id="cancel-editor" type="button">取消</button>
+        <button class="program-command program-command--strong" id="save-editor" type="button">保存修订</button>
+      </div>
+    </div>
+
+    <div class="program-toast" id="program-toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="../../function/api/endpoints.js"></script>
+  <script src="../jade-ui/jade-ring-renderer.js"></script>
+  <script src="program-data.js?v=202609221705"></script>
+  <script src="program.js?v=202609221705"></script>
+</body>
+</html>

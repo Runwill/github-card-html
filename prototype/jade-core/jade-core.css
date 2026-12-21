@@ -1,0 +1,489 @@
+/* jade-core.css — shared stage, chrome and controls, extracted verbatim from jade-login (f47b769). */
+@font-face {
+  font-family: "GenYoMin JP Heavy";
+  src: url("../../source/fonts/genyomin-jp-heavy.woff2?v=202609210200") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --fg: #10231d;
+  --fg-soft: rgb(16 35 29 / 0.64);
+  --fg-faint: rgb(16 35 29 / 0.42);
+  --shade: #edf2ea;
+  --rule: rgb(16 35 29 / 0.16);
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --pill-bg: #163b30;
+  --pill-fg: #fff;
+  --field-border: rgb(16 35 29 / 0.18);
+  --font-display: "GenYoMin JP Heavy", "Jade BiaoSong", SimSun, "Songti SC", STSong, serif;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 20rem;
+  scrollbar-width: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+body {
+  margin: 0;
+  min-width: 20rem;
+  color: var(--fg);
+  background: var(--shade);
+  font-family: "Inter Tight", "Helvetica Neue", Helvetica, Arial, "Microsoft YaHei", sans-serif;
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+a {
+  color: inherit;
+}
+
+.boot {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  transition: opacity 0.36s var(--ease), visibility 0.36s;
+}
+
+.boot.done {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  overflow: hidden;
+}
+
+.bar i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: rgb(16 35 29 / 0.34);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.chrome,
+.panels,
+.foot,
+.scroll-rail {
+  transition: opacity 0.36s var(--ease);
+}
+
+body.is-loading .chrome,
+body.is-loading .panels,
+body.is-loading .foot,
+body.is-loading .scroll-rail {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(85% 68% at 50% 46%, rgb(255 255 255 / 0.88), transparent 68%),
+    linear-gradient(145deg, #f5f6ef 0%, var(--shade) 48%, #dfe9df 100%);
+}
+
+.stage canvas,
+.jade-fallback {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  height: 100%;
+  transform: translate(-50%, -50%) scale(1.02);
+  filter: sepia(0.1) saturate(0.45) contrast(0.32) brightness(2.08);
+}
+
+.stage canvas {
+  opacity: 0;
+}
+
+.jade-fallback {
+  object-fit: contain;
+  opacity: 0.94;
+}
+
+.stage[data-renderer="ready"] canvas {
+  opacity: 0.94;
+}
+
+.stage[data-renderer="ready"] .jade-fallback {
+  opacity: 0;
+}
+
+/* ---------- JadeStage (stage.js): the ring carries across pages ---------- */
+/* without a view transition: the shot is the previous page's own canvas pixels (same box and opacity) */
+.jade-fallback.is-shot {
+  object-fit: fill;
+  opacity: 0.94;
+}
+/* arriving with the ring already on screen: no boot bar, and the shared chrome stays put while loading */
+.is-handoff .boot {
+  display: none;
+}
+.is-handoff body.is-loading .chrome {
+  opacity: 1;
+}
+/* leaving: the words fade; the stage and the chrome carry across. !important is the one exception here:
+   jade-login's panels carry per-frame inline opacity, and the exit must win over it for 0.26 s */
+html.is-leaving .panels,
+html.is-leaving .views,
+html.is-leaving .foot,
+html.is-leaving .scroll-rail,
+html.is-leaving .notice,
+html.is-leaving .meter {
+  opacity: 0 !important;
+  transition: opacity 0.26s cubic-bezier(0.4, 0, 1, 1);
+  pointer-events: none;
+}
+/* cross-document view transition: the old stage snapshot holds until the new page has drawn its ring at the
+   pose it received (JadeStage.ready finishes the hold; 1.6 s cap); then the new stage shows — the same pixels.
+   Blend mode normal: plus-lighter (the default) would add two opaque stages into a flash of light. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+.stage {
+  view-transition-name: jade-stage;
+}
+.chrome {
+  view-transition-name: jade-chrome;
+}
+::view-transition-old(jade-stage),
+::view-transition-new(jade-stage) {
+  mix-blend-mode: normal;
+  animation: none;
+}
+::view-transition-new(jade-stage) {
+  animation: jade-stage-hold 1.6s steps(1, end) both;
+}
+@keyframes jade-stage-hold {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+::view-transition-group(jade-chrome) {
+  animation-duration: 0.3s;
+}
+
+.veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom, rgb(237 242 234 / 0.62) 0%, rgb(237 242 234 / 0.12) 22%, rgb(237 242 234 / 0.12) 78%, rgb(237 242 234 / 0.66) 100%),
+    radial-gradient(100% 80% at 50% 48%, rgb(237 242 234 / 0) 0%, rgb(237 242 234 / 0.34) 100%),
+    rgb(237 242 234 / 0.2);
+}
+
+.grain {
+  position: absolute;
+  inset: -50%;
+  opacity: 0.105;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='.5'/></svg>");
+}
+
+.meter {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  width: 100%;
+  height: 1px;
+  background: var(--fg);
+  opacity: 0.18;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
+.scroll-rail {
+  position: fixed;
+  top: max(5rem, calc(env(safe-area-inset-top, 0px) + 4rem));
+  right: max(0.125rem, env(safe-area-inset-right, 0px));
+  bottom: max(4.5rem, calc(env(safe-area-inset-bottom, 0px) + 3.75rem));
+  z-index: 45;
+  width: 1.25rem;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  opacity: 0.46;
+  cursor: pointer;
+  touch-action: none;
+  transition: opacity 0.2s var(--ease);
+}
+
+.scroll-rail::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: rgb(16 35 29 / 0.1);
+  transform: translateX(-50%);
+}
+
+.scroll-rail i {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 2px;
+  min-height: 2.5rem;
+  border-radius: 999px;
+  background: rgb(16 35 29 / 0.34);
+  pointer-events: none;
+  transform: translate3d(-50%, 0, 0);
+}
+
+.scroll-rail:hover,
+.scroll-rail:focus-visible {
+  opacity: 0.72;
+}
+
+.scroll-rail:focus-visible i {
+  box-shadow: 0 0 0 1px rgb(237 242 234 / 0.88), 0 0 0 2px rgb(16 35 29 / 0.22);
+}
+
+.chrome {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: max(0.875rem, calc(env(safe-area-inset-top, 0px) + 0.75rem)) clamp(1rem, 3.4vw, 2.75rem) 0.875rem;
+  background: linear-gradient(to bottom, rgb(237 242 234 / 0.94) 0%, rgb(237 242 234 / 0.78) 72%, rgb(237 242 234 / 0) 100%);
+}
+
+.mark {
+  min-width: 0;
+  display: flex;
+  flex-shrink: 1;
+  align-items: center;
+  gap: 0.5625rem;
+  color: var(--fg);
+  font-size: 0.9375rem;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.mark-star {
+  opacity: 0.85;
+}
+
+.nav {
+  --nav-control-height: 2.5rem;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: clamp(0.875rem, 2.4vw, 2rem);
+}
+
+.nav .pill {
+  min-height: var(--nav-control-height);
+}
+
+.nav a:not(.pill) {
+  position: relative;
+  min-height: var(--nav-control-height);
+  display: inline-flex;
+  align-items: center;
+  color: var(--fg);
+  font-size: 0.90625rem;
+  letter-spacing: 0;
+  text-decoration: none;
+  opacity: 0.88;
+  transition: opacity 0.3s var(--ease);
+}
+
+.nav a:not(.pill):hover,
+.nav a:not(.pill):focus-visible {
+  opacity: 1;
+}
+
+.nav a:not(.pill)::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0.35rem;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  background: currentColor;
+  opacity: 0;
+  transform: scaleX(0.5);
+  transition: opacity 0.2s var(--ease), transform 0.2s var(--ease);
+}
+
+.nav a:not(.pill).is-current::after {
+  opacity: 0.32;
+  transform: scaleX(1);
+}
+
+.pill {
+  min-height: 2.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 1.3125rem;
+  color: var(--pill-fg);
+  border: 1px solid rgb(10 9 8 / 0.12);
+  border-radius: 999px;
+  background: var(--pill-bg);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.1) inset;
+  font-size: 0.90625rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-decoration: none;
+  white-space: nowrap;
+  -webkit-text-fill-color: var(--pill-fg);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: transform 0.16s var(--ease), background 0.3s var(--ease), color 0.3s var(--ease), box-shadow 0.16s var(--ease);
+}
+
+.pill:hover,
+.pill:focus-visible {
+  color: #fff;
+  background: #0b211b;
+  transform: translateY(-0.125rem);
+  -webkit-text-fill-color: #fff;
+}
+
+.pill:active,
+.pill.is-pressed {
+  transform: translateY(0) scale(0.985);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--pill-fg) 6%, transparent) inset,
+    0 2px 7px color-mix(in srgb, var(--fg) 16%, transparent) inset;
+  transition-duration: 80ms;
+}
+
+.pill:disabled {
+  cursor: wait;
+  opacity: 0.72;
+  transform: none;
+}
+
+.pill:focus-visible,
+.nav a:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+@media (max-width: 56.25rem) {
+  .veil {
+    background:
+      linear-gradient(to bottom, rgb(237 242 234 / 0.72) 0%, rgb(237 242 234 / 0.18) 24%, rgb(237 242 234 / 0.18) 76%, rgb(237 242 234 / 0.74) 100%),
+      radial-gradient(100% 80% at 50% 48%, rgb(237 242 234 / 0) 0%, rgb(237 242 234 / 0.4) 100%),
+      rgb(237 242 234 / 0.24);
+  }
+}
+
+@media (max-width: 45rem) {
+  .scroll-rail {
+    right: max(0px, env(safe-area-inset-right, 0px));
+    width: 1rem;
+    opacity: 0.4;
+  }
+
+  .chrome {
+    align-items: flex-start;
+    padding-right: 1.25rem;
+  }
+
+  .nav {
+    --nav-control-height: 2.375rem;
+    gap: 0.75rem;
+  }
+
+  .nav a:not(.pill) {
+    font-size: 0.8125rem;
+  }
+
+  .mark {
+    font-size: 0.875rem;
+  }
+
+  .nav .pill {
+    padding: 0 1rem;
+    font-size: 0.84375rem;
+  }
+}
+
+@media (max-width: 26.25rem) {
+  .chrome {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+  }
+
+  .mark-star { display: none; }
+
+  .nav {
+    --nav-control-height: 2.25rem;
+    width: 100%;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .nav a:not(.pill) {
+    font-size: 0.75rem;
+  }
+
+  .nav .pill {
+    padding: 0 0.875rem;
+    font-size: 0.8125rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot,
+  .pill,
+  .scroll-rail {
+    transition-duration: 1ms;
+  }
+}

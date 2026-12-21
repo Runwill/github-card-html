@@ -220,14 +220,19 @@ export function ManualPage() {
     const element = document.getElementById(`chapter-${atParam}`);
     if (!element) return;
     setTargetId(atParam);
+    const definition = location.state?.definition;
+    const target = typeof definition === 'string'
+      ? element.querySelector<HTMLElement>(`[data-definition][data-term="${CSS.escape(definition)}"]`)
+      : null;
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const frame = requestAnimationFrame(() => {
-      element.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+      (target ?? element).scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: target ? 'center' : 'start' });
+      target?.focus({ preventScroll: true });
     });
     if (highlightTimer.current) clearTimeout(highlightTimer.current);
     highlightTimer.current = setTimeout(() => setTargetId(null), 2200);
     return () => cancelAnimationFrame(frame);
-  }, [status, data, atParam, location.key]);
+  }, [status, data, atParam, location.key, location.state]);
 
   useEffect(() => {
     if (qParam && window.innerWidth <= 980) setIndexOpen(true);

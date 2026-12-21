@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>程序 · 规则 &amp; 工作台</title>
+  <meta name="description" content="规则工作台程序页：阅读、定位、检索、详情与编辑。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../jade-core/jade-core.css?v=202610050300">
+  <link rel="stylesheet" href="workbench.css?v=202610050300">
+</head>
+<body class="is-loading" data-view="read">
+  <div class="boot" id="boot" role="status" aria-live="polite">
+    <div class="bar"><i id="bootBar"></i></div>
+    <span class="visually-hidden">正在载入程序页</span>
+  </div>
+
+  <div class="stage" id="stage" aria-hidden="true">
+    <img class="jade-fallback" id="jadeFallback" src="../arc/public/jade-ring.png" alt="">
+    <canvas id="jade"></canvas>
+    <div class="veil"></div>
+    <div class="grain"></div>
+  </div>
+  <script src="../jade-core/stage.js?v=202610050430"></script>
+
+  <header class="chrome">
+    <a class="mark" href="../jade-login/"><span class="mark-star" aria-hidden="true">✥</span><span>规则 &amp; 工作台</span></a>
+    <nav class="nav" aria-label="程序页视图">
+      <a href="#read" data-go="read">正文</a>
+      <a href="#locate" data-go="locate">目录</a>
+      <a href="#search" data-go="search">检索</a>
+      <a href="#edit" data-go="edit" hidden>编辑</a>
+      <a class="pill" id="sessionPill" href="../jade-login/">登录</a>
+    </nav>
+  </header>
+  <p class="notice" id="notice" role="status" hidden></p>
+  <p class="visually-hidden" id="live" aria-live="polite"></p>
+
+  <main class="views panels">
+    <article class="pane pane-read" data-pane="read" aria-label="程序文档">
+      <p class="running-head" aria-hidden="true" data-row><span data-head-part></span><span data-head-group></span></p>
+      <div class="edit-bar" id="editBar" hidden>
+        <label class="edit-field"><span class="visually-hidden">段落样式</span>
+          <select data-edit="style"><option value="paragraph">正文</option><option value="h1">一级标题</option><option value="h2">二级标题</option><option value="h3">三级标题</option></select>
+        </label>
+        <button class="tool" type="button" data-edit="outdent" title="Shift+Tab">减少缩进</button>
+        <button class="tool" type="button" data-edit="indent" title="Tab">增加缩进</button>
+        <button class="tool" type="button" data-edit="add">添加段落</button>
+        <button class="tool" type="button" data-edit="remove">删除段落</button>
+        <span class="tool-sep" aria-hidden="true"></span>
+        <div class="token-pick">
+          <input type="search" data-edit="token" placeholder="插入词元 · 中文 / 英文 / 拼音" autocomplete="off" spellcheck="false" aria-label="插入词元" aria-controls="tokenResults" aria-expanded="false" role="combobox">
+          <ol class="token-results" id="tokenResults" role="listbox" hidden></ol>
+        </div>
+        <button class="tool" type="button" data-edit="entry">设为词条</button>
+        <span class="edit-status" data-edit-status role="status"></span>
+        <button class="tool" type="button" data-edit="reload">重新加载</button>
+        <button class="tool" type="button" data-edit="close">退出编辑</button>
+        <button class="pill" type="button" data-edit="save" disabled>保存</button>
+      </div>
+      <div class="doc" id="doc" data-row></div>
+    </article>
+
+    <section class="pane pane-locate" data-pane="locate" aria-label="目录" hidden>
+      <div class="locate-title" data-locate-title data-row><h2>目录</h2><p data-locate-meta></p></div>
+      <ol class="locate-col locate-left" data-locate-col="0"></ol>
+      <ol class="locate-col locate-right" data-locate-col="1"></ol>
+    </section>
+
+    <section class="pane pane-search" data-pane="search" aria-label="检索术语" hidden>
+      <div class="search-head" data-row>
+        <label class="search-eyebrow" for="q">检索 · 术语与定义</label>
+        <input class="search-input" id="q" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" spellcheck="false" placeholder="输入术语、英文或拼音" aria-controls="results" aria-describedby="searchCount">
+        <p class="search-count" id="searchCount"></p>
+      </div>
+      <ol class="results" id="results" role="listbox" aria-label="检索结果"></ol>
+    </section>
+
+    <section class="pane pane-detail" data-pane="detail" aria-label="词元详情" hidden>
+      <header class="rec-id" data-detail-id></header>
+      <div class="rec-body">
+        <div class="rec-actions" data-row>
+          <button class="link-action" type="button" data-act="back">← 返回正文</button>
+          <button class="pill" type="button" data-act="jump">在正文中定位</button>
+          <button class="link-action" type="button" data-act="open">在新标签打开 ↗</button>
+        </div>
+        <div class="rec-secs" data-detail-secs></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../jade-core/motion.js?v=202610030100"></script>
+  <script src="../jade-core/ring.js?v=202610050300"></script>
+  <script src="../../function/api/endpoints.js?v=202609161630"></script>
+  <script src="resolve.js?v=202610050300"></script>
+  <script src="program-document.js?v=202610031400"></script>
+  <script src="wb-core.js?v=202610050300"></script>
+  <script src="wb-data.js?v=202610050300"></script>
+  <script src="wb-doc.js?v=202610050300"></script>
+  <script src="wb-act.js?v=202610050300"></script>
+  <script src="wb-dial.js?v=202610050300"></script>
+  <script src="wb-views.js?v=202610050300"></script>
+  <script src="wb-read.js?v=202610050300"></script>
+  <script src="wb-locate.js?v=202610050300"></script>
+  <script src="wb-search.js?v=202610050300"></script>
+  <script src="wb-detail.js?v=202610050300"></script>
+  <script src="wb-edit.js?v=202610050300"></script>
+  <script src="wb-main.js?v=202610050430"></script>
+</body>
+</html>

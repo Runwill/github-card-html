@@ -340,11 +340,18 @@
 }
 
 .term-link {
+  /* Keep fills opaque. Darken pastels by lightness, not by washing out their hue. */
+  --term-fill: light-dark(
+    color-mix(in srgb, var(--term-color) 60%, var(--canvas)),
+    color-mix(in oklab,
+      oklch(from var(--term-color) clamp(.34, calc(1.02 - l * .7), .455) min(calc(c * .9), .065) h) 88%,
+      var(--canvas)
+    )
+  );
   display: inline;
   margin: 0;
   padding: 0 0.06em;
   border: 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--term-color, var(--accent)) 44%, var(--rule-strong));
   border-radius: 0;
   background: transparent;
   color: inherit;
@@ -353,27 +360,25 @@
   text-align: left;
   cursor: pointer;
   overflow-wrap: anywhere;
-  transition:
-    background-color var(--dur-1) var(--ease),
-    border-color var(--dur-1) var(--ease);
 }
 
 .term-link--bare {
   padding: 0;
-  border-bottom: 0;
 }
 
-.term-link:hover {
-  border-bottom-color: var(--term-color, var(--accent));
-  background-color: color-mix(in srgb, var(--term-color, var(--accent)) 16%, transparent);
+.term-link,
+.term-part {
+  transition: background-color var(--dur-1) var(--ease);
 }
 
-.term-link.is-highlighted {
-  background: color-mix(in srgb, var(--term-color, var(--accent)) 15%, transparent);
+.term-link:not(.is-divided):is(:hover, :focus-visible, .is-linked),
+.chapter.is-targeted [data-definition]:focus,
+.term-link.is-divided:is(:hover, :focus-visible, .is-linked) > .term-part:not(.term-link) {
+  background-color: var(--term-fill);
 }
 
-.term-nested {
-  color: inherit;
+.is-divided:is(:hover, :focus-visible, .is-linked) > .term-part.term-link:not(:hover, :focus-visible, .is-linked) {
+  background-color: color-mix(in srgb, var(--term-fill) 40%, var(--canvas));
 }
 
 .chapter.is-targeted {

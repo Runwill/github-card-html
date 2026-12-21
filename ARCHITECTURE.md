@@ -349,6 +349,34 @@ html.force-landscape {
 - 若浏览器后台节流导致采样周期异常，结果必须标为 `sampleQuality: throttled` 与 `rating: invalid`，不得把环境限帧归因于网站。
 - 该模式不截图、不录屏，也不读取登录凭据；受权限隐藏的管理页必须使用有权账号另行测量。
 
+### 0.15 新版 UI CSS owner 与复用契约
+
+`prototype/jade-login/` 是新版正式站的视觉与交互前导实现。目录名仍为 `prototype` 不代表可以使用一次性样式；认证已复用正式业务 owner，后续新版页面也必须从这里演进为同一套可维护体系，不能复制后再分别打补丁。
+
+#### 分层顺序
+
+1. **Token 层**：页面与组件的颜色、字号、间距、尺寸、阴影和动效参数。Token 只表达可配置值，不直接承担布局选择器。
+2. **Primitive 层**：按钮、输入、导航、固定 chrome 等可复用控件，拥有基础几何、排版和完整交互状态。
+3. **Composition 层**：登录面板等页面构图，只负责组合 primitive 与安排空间，不重写控件内部 padding、字体或状态颜色。
+4. **State 层**：通过语义化 `data-*` / `.is-*` 或组件 token 表达 active、focus、disabled、loading 等状态；JS 优先切换状态或 CSS 变量，不逐项写入展示属性。
+5. **Responsive / theme 层**：优先改 token，让原 owner 自动消费；只有结构确实变化时才新增断点规则。主题只改变视觉 token，不复制组件结构。
+
+单文件阶段按上述顺序组织 `<style>`；出现第二个具有相同语义和状态契约的消费者时，将 primitive 与 token 抽到新版 UI 共享样式文件。只有视觉相似、语义不同的一次性元素不得为了“复用率”过早合并。
+
+#### 单一 owner 门禁
+
+- 一个组件属性在同一状态和断点只能有一个权威声明。修改前先搜索现有 selector、token 和媒体查询，确认 owner 后直接修改原定义，并删除被替代声明。
+- 禁止在文件末尾追加 hotfix 选择器、提高特异度、使用 ID 或 `!important` 压过旧规则；禁止同一组件在页面 composition 中重新实现 hover、focus、press 或 disabled。
+- 变体通过组件 token、修饰类或 `data-*` 消费基础 owner。新 selector 只有在现有 owner 无法表达新的语义职责时才成立，不能仅用于覆盖一个错误值。
+- 复用以“相同语义 + 相同状态协议”为判断依据，不以相同色值或圆角为依据；共享类使用中性角色命名，不绑定第一个页面名称。
+
+#### 每次变更后的 CSS 架构检查
+
+1. 搜索目标 selector 是否重复声明同一属性，并检查媒体查询是否只是覆盖旧硬编码。
+2. 检查新增 token 是否被消费、旧 token 与失效规则是否已删除、JS 是否写入可由状态 owner 表达的样式。
+3. 在标准尺寸验证 computed style、控件状态与布局，不用最终截图掩盖级联来源错误。
+4. `git diff` 中若出现文件尾 hotfix、新 `!important`、重复状态块或第二份同语义 primitive，必须在提交前收敛 owner。
+
 ---
 
 ## 1. 项目概览
@@ -1484,4 +1512,4 @@ app_bootstrap.js
 | 注册 | 输入用户名和密码注册新账号 |
 | 切换后端 | 在公网后端和本地后端之间切换 |
 
-**实现**: `function/auth/login.js` + `function/auth/backend_toggle.js`
+**实现**: `function/auth/auth_service.js` 统一登录、注册和会话落库；`function/api/endpoints.js` 统一请求、认证超时和公网 / 本地地址；`function/auth/login.js` 与 `function/auth/backend_toggle.js` 只负责旧登录页 UI。新版 Jade 登录页直接消费前两项 owner，不复制接口路径、存储键或环境地址。

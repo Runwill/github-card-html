@@ -317,6 +317,7 @@ const ArchiveResolve = (function () {
           if (typeof part.en !== "string" || !CSS_IDENT.test(part.en)) continue; /* 旧站 jQuery 抛 SyntaxError */
           const tag = part.en.toLowerCase();
           for (const sub of descendants(node).filter(n => n.tag === tag)) {
+            if (sub.parent === node) sub.isPart = true;
             if (!attached(sub, node) || hasClass(sub, "irreplaceable")) continue;
             setHTML(sub, partText(part));
           }
