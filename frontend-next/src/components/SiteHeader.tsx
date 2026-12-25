@@ -23,9 +23,9 @@ const WORK_ITEMS: WorkItem[] = [
 ];
 
 function activeWork(pathname: string): string {
+  if (pathname.startsWith('/tokens')) return 'tokens';
   if (pathname.startsWith('/rules')) return 'term';
   if (pathname.startsWith('/roster')) return 'character';
-  if (pathname.startsWith('/tokens')) return 'tokens';
   return '';
 }
 

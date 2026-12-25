@@ -56,7 +56,7 @@
 .faction-tab {
   flex: none;
   gap: .45em;
-  font: 1.4rem/1.5 var(--font-display);
+  font: 1.4rem/1.5 var(--font-roster);
   padding: .3em 0;
   color: var(--ink-mute);
   transition: color var(--dur-2);
@@ -166,27 +166,6 @@
 }
 .dossier h2 { font: 400 3.6rem/1.12 var(--font-roster); }
 .is-dominator { color: var(--sovereign-ink); }
-@media (forced-colors: none) {
-  @supports (background-clip: text) {
-    .is-dominator .term-link {
-      background-image: url('../assets/gilt-grain.svg'),
-        linear-gradient(
-          118deg,
-          var(--sovereign-ink) 0%,
-          color-mix(in srgb, var(--sovereign-ink) 82%, var(--sovereign-glint)) 34%,
-          var(--sovereign-ink) 57%,
-          color-mix(in srgb, var(--sovereign-ink) 88%, var(--sovereign-glint)) 78%,
-          var(--sovereign-ink) 100%
-        );
-      background-blend-mode: normal, normal;
-      background-size: 4.2rem 4.2rem, 100% 100%;
-      background-position: 0 0, 0 0;
-      background-repeat: repeat, no-repeat;
-      background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-  }
-}
 .dossier__skills {
   margin-top: 1.6rem;
   overflow-y: auto;

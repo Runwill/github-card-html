@@ -17,10 +17,27 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: IndexSerif;
+  src: url('../assets/index-serif.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 500;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: IndexSerifExtended;
+  src: url('../assets/index-serif-ext.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 500;
+  font-style: normal;
+}
+
 :root {
   --font-display: Biaosong, "Songti SC", SimSun, serif;
   --font-title: MingChao, "Songti SC", SimSun, serif;
   --font-roster: RosterSC, var(--font-display);
+  --font-index: IndexSerif, IndexSerifExtended, var(--font-display);
   --font-sans: "Noto Sans SC Variable", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-mono: "IBM Plex Mono", "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
   --site-header-h: 4.5rem;

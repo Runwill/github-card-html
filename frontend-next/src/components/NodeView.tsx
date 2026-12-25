@@ -1,5 +1,6 @@
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { tokenDetailUrl } from '../lib/tokenDetail';
 import { useData } from '../context/DataContext';
 import { usePreferences } from '../context/PreferencesContext';
 import type { ResolvedNode, TokenRef } from '../lib/types';
@@ -92,9 +93,7 @@ function useTokenActions(root: ResolvedNode) {
         }
       }
     }
-    navigate(`/tokens/${encodeURIComponent(token.collection)}/${encodeURIComponent(token.id)}`, {
-      state: { from: `${location.pathname}${location.search}` },
-    });
+    window.open(tokenDetailUrl(token.collection, token.id, location.pathname === '/rules' ? 'panel_term' : 'panel_character'), '_blank', 'noopener');
   };
 
   return (token: TokenRef) => ({

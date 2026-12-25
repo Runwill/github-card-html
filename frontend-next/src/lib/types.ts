@@ -80,6 +80,7 @@ export interface RawTerm {
   color?: string;
   replace?: string;
   part?: Array<{ cn?: string; en?: string }>;
+  epithet?: Array<{ cn?: string; pyLabel?: string }>;
   py?: string;
   pyAbbr?: string;
   pyLabel?: string;

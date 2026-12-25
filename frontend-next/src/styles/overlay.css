@@ -43,7 +43,7 @@
   gap: 0.6rem;
   color: var(--ink);
   font-family: var(--font-mono);
-  font: 1.35rem var(--font-display);
+  font: 1.35rem var(--font-roster);
   line-height: 1.4;
   text-transform: uppercase;
 }

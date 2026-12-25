@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { usePreferences } from '../context/PreferencesContext';
 import { fold } from '../lib/library';
 import { collectionName, type Chapter } from '../lib/types';
+import { tokenDetailUrl } from '../lib/tokenDetail';
 import { Icon } from './Icon';
 
 type GroupId = 'character' | 'chapter' | 'term';
@@ -16,7 +17,6 @@ interface SearchEntry {
   subtitle: string;
   keywords: string;
   to: string;
-  state?: unknown;
 }
 
 const GROUPS: GroupId[] = ['character', 'chapter', 'term'];
@@ -36,7 +36,6 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
   const { data, status } = useData();
   const { lang, t } = usePreferences();
   const navigate = useNavigate();
-  const location = useLocation();
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<Element | null>(null);
@@ -85,8 +84,7 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
         keywords: [term.cn, term.en, term.py, term.pyAbbr, term.pyLabel, term.pyLabelAbbr]
           .filter(Boolean)
           .join(' '),
-        to: `/tokens/${term.collection}/${term._id}`,
-        state: { from: `${location.pathname}${location.search}` },
+        to: tokenDetailUrl(term.collection, term._id),
       });
     });
 
@@ -100,7 +98,7 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
     }
 
     return GROUPS.flatMap((group) => (groups.get(group) ?? []).slice(0, needle ? 40 : undefined));
-  }, [open, present, data, query, lang, location.pathname, location.search]);
+  }, [open, present, data, query, lang]);
 
   useLayoutEffect(() => {
     if (!open) {
@@ -142,7 +140,8 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
   const go = (entry: SearchEntry | undefined) => {
     if (!entry) return;
     onClose();
-    navigate(entry.to, entry.state ? { state: entry.state } : undefined);
+    if (entry.group === 'term') window.open(entry.to, '_blank', 'noopener');
+    else navigate(entry.to);
   };
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {

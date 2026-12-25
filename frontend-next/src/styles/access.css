@@ -45,7 +45,16 @@
   align-items: center;
 }
 
-.access-tabs { align-items: baseline; gap: 1rem; margin-bottom: 2.8rem; animation: page-enter var(--dur-2) var(--ease); }
+.access-tabs {
+  align-items: baseline;
+  gap: 1rem;
+  margin-bottom: 2.8rem;
+  opacity: 0;
+  transform: translateY(7px);
+}
+.access-page[data-scene-ready="true"] .access-tabs {
+  animation: page-enter var(--dur-2) var(--ease) both;
+}
 .confirm-slot {
   display: grid;
   grid-template-rows: 0fr;
@@ -62,7 +71,7 @@
 }
 .access-tab.is-current { order: -1; color: var(--ink); padding-block: 0; }
 .access-tab:hover:not(.is-current), .access-preview__btn:hover, .env-switch:hover { color: var(--accent); }
-.access-console__title { font: 3.3rem/1.1 var(--font-display); }
+.access-console__title { font: 3.3rem/1.1 var(--font-roster); }
 :lang(en) .access-console__title { font-size: 2.35rem; }
 
 .access-field {
@@ -81,14 +90,13 @@
 .access-field::after {
   content: "";
   position: absolute;
-  inset: auto 0 -1px;
+  inset: auto auto -1px 0;
   height: 1px;
   background: currentColor;
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform var(--dur-2) var(--ease);
+  width: 0;
+  transition: width var(--dur-2) var(--ease);
 }
-.access-field:focus-within::after { transform: scaleX(1); }
+.access-field:focus-within::after { width: 100%; }
 .access-field input {
   min-width: 0;
   width: 100%;

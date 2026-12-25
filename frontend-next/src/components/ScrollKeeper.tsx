@@ -25,7 +25,9 @@ export function ScrollKeeper() {
       if (allowSave.current) positions.current.set(activeKey.current, window.scrollY);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+    };
   }, []);
 
   useLayoutEffect(() => {
@@ -40,8 +42,7 @@ export function ScrollKeeper() {
 
     allowSave.current = false;
     activeKey.current = location.key;
-    const source = previousPath.current;
-    const samePath = source === location.pathname;
+    const samePath = previousPath.current === location.pathname;
     previousPath.current = location.pathname;
 
     if (navigationType === 'POP') {
@@ -50,17 +51,6 @@ export function ScrollKeeper() {
         window.scrollTo(0, saved);
         const second = requestAnimationFrame(() => {
           window.scrollTo(0, saved);
-          if (location.pathname === '/tokens' && source.startsWith('/tokens/')) {
-            const row = Array.from(document.querySelectorAll<HTMLAnchorElement>('.lexicon-row'))
-              .find(link => link.pathname.endsWith(source));
-            if (row) {
-              row.focus({ preventScroll: true });
-              const rect = row.getBoundingClientRect();
-              const header = document.querySelector('.site-header')?.getBoundingClientRect().bottom ?? 0;
-              if (rect.bottom <= header || rect.top >= innerHeight) row.scrollIntoView({ block: 'center' });
-              row.dataset.returned = 'true';
-            }
-          }
           allowSave.current = true;
           positions.current.set(location.key, window.scrollY);
         });

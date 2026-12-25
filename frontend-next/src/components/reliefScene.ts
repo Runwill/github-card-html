@@ -43,10 +43,28 @@ export function createScene(canvas: HTMLCanvasElement, login: boolean, invalidat
     stamps.clear();
   }
 
+  const motifPath = (person?: Person) => {
+    const key = person ? person.position + (person.dominator ? '_君主' : '') : '三兔';
+    return motifs['../assets/' + key + '.png'];
+  };
+
+  async function prepare(person?: Person) {
+    const path = motifPath(person);
+    if (!path || decoded.has(path)) return;
+    const source = new Image();
+    source.src = path;
+    requested.add(path);
+    try {
+      await source.decode();
+      decoded.set(path, source);
+    } catch {
+      // The text and slab remain usable when an optional print cannot decode.
+    }
+  }
+
   // Tint only the original transparent print. A missing ordinary emblem must never imply sovereignty.
   function stamp(person?: Person) {
-    const key = person ? person.position + (person.dominator ? '_君主' : '') : '三兔';
-    const path = motifs['../assets/' + key + '.png'];
+    const path = motifPath(person);
     if (!path) return;
     const image = decoded.get(path);
     if (!image) {
@@ -265,5 +283,5 @@ export function createScene(canvas: HTMLCanvasElement, login: boolean, invalidat
     }
   }
 
-  return { draw, resize, recolor, anchor, stride: () => span * scale };
+  return { draw, resize, recolor, prepare, anchor, stride: () => span * scale };
 }

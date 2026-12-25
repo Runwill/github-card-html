@@ -84,6 +84,79 @@ async function noOverflow(page, label) {
   assert.ok(metrics.body <= metrics.viewport + 1, `${label}: body width ${metrics.body} > ${metrics.viewport}`);
 }
 
+async function assertMotionEndStable(page, label, track, checkTravel = false) {
+  const motions = await page.evaluateHandle(() => document.body.getAnimations({ subtree: true })
+    .filter(a => Number.isFinite(a.effect?.getComputedTiming().endTime) && a.playState !== 'finished')
+    .map(a => {
+      a.pause();
+      return { animation: a, end: a.effect.getComputedTiming().endTime, elapsed: a.currentTime || 0 };
+    }));
+  try {
+    const ends = await motions.evaluate((items, selector) => {
+      const origin = Math.max(0, ...items.map(item => item.elapsed));
+      for (const item of items) {
+        item.offset = origin - item.elapsed;
+        item.at = Math.round((item.end + item.offset) * 1000) / 1000;
+      }
+      const steps = items.filter(item => selector && item.animation.effect.target?.closest(selector));
+      if (selector && !steps.length) throw new Error('No active motion in ' + selector);
+      const times = steps.map(item => item.at);
+      if (items.length) times.push(Math.max(...items.map(item => item.at)));
+      return [...new Set(times)].sort((a, b) => a - b);
+    }, track);
+    // A glyph can sit on one pixel for several frames before it crosses the last pixel.
+    if (checkTravel) await motions.evaluate(items => {
+      const targets = ['[aria-pressed=true] .leaf-face', '.catalog-row[aria-current] span', '.catalog-field > span', '.catalog-cite a'];
+      const nodes = targets.map(selector => document.querySelector(selector));
+      const positions = [];
+      const stop = Math.max(...items.map(item => item.at));
+      for (let t = 0; t <= stop + 16; t += 16) {
+        for (const { animation, offset, end } of items) {
+          animation.currentTime = Math.max(0, Math.min(end, t - offset));
+        }
+        positions.push(nodes.map(node => node.getBoundingClientRect().top));
+      }
+      for (const [i, name] of targets.entries()) {
+        const remaining = positions.map(row => Math.abs(row[i] - positions.at(-1)[i]));
+        const lastPixel = remaining.findIndex(d => d <= 1);
+        const settled = remaining.findIndex(d => d === 0);
+        if (remaining[0] < 2 || settled - lastPixel > 3) {
+          throw new Error(name + ': expected continuous travel through the final pixel: ' + remaining);
+        }
+      }
+    });
+    for (const at of ends) {
+      // Freeze concurrent tracks at this boundary. Only release the tracks ending here.
+      const frame = async complete => {
+        await motions.evaluate(async (items, { at, complete }) => {
+          for (const { animation, at: stop, offset } of items) {
+            if (animation.playState === 'finished') continue;
+            if (stop < at || (complete && stop === at)) animation.finish();
+            else animation.currentTime = Math.max(0, at - offset - 1);
+          }
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        }, { at, complete });
+        return (await page.screenshot()).toString('base64');
+      };
+      const lastMotion = await frame(false);
+      const completed = await frame(true);
+      const stable = await page.evaluate(async frames => {
+        const pixels = await Promise.all(frames.map(async source => {
+          const image = new Image();
+          image.src = 'data:image/png;base64,' + source;
+          await image.decode();
+          const canvas = new OffscreenCanvas(image.width, image.height);
+          const context = canvas.getContext('2d');
+          context.drawImage(image, 0, 0);
+          return context.getImageData(0, 0, image.width, image.height).data;
+        }));
+        return pixels[0].every((value, index) => Math.abs(value - pixels[1][index]) <= 6);
+      }, [lastMotion, completed]);
+      assert.ok(stable, `${label}: visible change at ${at}ms between last motion and completed frame`);
+    }
+  } finally { await motions.dispose(); }
+}
+
 async function activeNavVisible(page, label) {
   await page.waitForFunction(() => {
     const nav = document.querySelector('.work-nav');
@@ -149,9 +222,7 @@ function fakeJwt(expiryOffset = 3600) {
 async function testAuthAndApi(browser) {
   const { context, page, errors } = await openPage(browser);
   const token = fakeJwt();
-  let detailAuth = '';
   let registered = false;
-  let forceUnauthorized = false;
   let failSwitch = false;
 
   await page.route('**/api/**', async (route) => {
@@ -177,43 +248,6 @@ async function testAuthAndApi(browser) {
     if (endpoint === '/register' && method === 'POST') {
       registered = true;
       return json(201, { message: '注册成功，待审核' });
-    }
-    if (endpoint === '/tokens/detail') {
-      detailAuth = request.headers().authorization || '';
-      if (forceUnauthorized) return json(401, { message: '登录已过期' });
-      return json(200, {
-        collection: parsed.searchParams.get('collection'),
-        id: parsed.searchParams.get('id'),
-        token: { _id: parsed.searchParams.get('id'), cn: '询问', en: 'ask', color: '#e6a0de', py: 'xun wen xw' },
-        semantic: {
-          label: '询问',
-          key: 'ask',
-          targetType: 'term',
-          peers: [{ collection: 'term-fixed', id: parsed.searchParams.get('id'), label: '询问', current: true }],
-        },
-        logs: {
-          token: [{
-            type: 'update',
-            path: 'cn',
-            username: 'p1tester',
-            createdAt: new Date().toISOString(),
-            from: '问',
-            value: '询问',
-          }],
-          related: [],
-        },
-        related: {
-          status: 'matched',
-          matches: [{
-            heading: { type: 'text', text: '时机' },
-            nodes: [{ kind: 'text', text: '一次程序引用。' }, { kind: 'element', tag: 'ask', children: [] }],
-            path: '0.1',
-          }, {
-            html: '文'.repeat(350) + '<if><roleDefault></roleDefault></if>',
-          }],
-          logs: [],
-        },
-      });
     }
     if (endpoint === '/skill' && failSwitch) return json(200, null);
     if (endpoint === '/character') return json(200, sample.character.map((person, i) =>
@@ -315,33 +349,6 @@ async function testAuthAndApi(browser) {
     assert.equal(await page.locator('.account-name').innerText(), 'p1tester');
     assert.ok(await page.locator('.specimen').count() > 0);
 
-    await page.goto(urlFor('tokens/term-fixed/' + termId), { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('.specimen-file h1');
-    assert.equal(await page.locator('.specimen-file h1').innerText(), '询问');
-    assert.equal(detailAuth.startsWith('Bearer '), true, 'token detail request should carry the session token');
-    await page.waitForSelector('.record-match [data-term="ask"]');
-    assert.ok((await page.locator('.record-match__body').nth(1).innerText()).length > 350);
-    const inner = page.locator('.record-match [data-term="if"] [data-term="roleDefault"]');
-    await inner.hover();
-    await page.getByRole('tab', { name: /程序引用/ }).press('ArrowRight');
-    assert.equal(await page.locator('[role="tab"]:focus').getAttribute('id'), 'record-tab-logs');
-    await page.waitForSelector('.log-row');
-    assert.match(await page.locator('.log-row').first().innerText(), /update/i);
-    await page.getByRole('tab', { name: /同内容词元/ }).click();
-    assert.equal(await page.locator('.peer-row.is-current').count(), 1);
-
-    forceUnauthorized = true;
-    await page.goto(urlFor('tokens/term-fixed/' + termId), { waitUntil: 'domcontentloaded' });
-    await page.waitForURL((target) => target.pathname.endsWith('/login'));
-    assert.equal(await page.evaluate(() => localStorage.getItem('token')), null);
-    forceUnauthorized = false;
-    await page.getByLabel('用户名').fill('p1tester');
-    await page.getByLabel('密码', { exact: true }).fill('p1-test-pass');
-    await page.getByRole('button', { name: '进入' }).click();
-    await page.waitForURL((target) => target.pathname.endsWith('/tokens/term-fixed/' + termId));
-    await page.waitForSelector('.specimen-file h1');
-    assert.equal(await page.locator('.specimen-file h1').innerText(), '询问');
-
     await page.getByRole('button', { name: '退出' }).click();
     await page.waitForURL((target) => target.pathname.endsWith('/login'));
     assert.equal(await page.evaluate(() => localStorage.getItem('token')), null);
@@ -363,7 +370,7 @@ async function testAuthAndApi(browser) {
     assert.equal((await page.locator('.access-console__title').innerText()).replace(/\s/g, ''), '登录');
 
     assert.deepEqual(errors.filter((entry) => !entry.includes('401 (Unauthorized)')), []);
-    console.log('ok - login, session, real-shaped API loading, token detail, expiry, logout, register');
+    console.log('ok - login, session, real-shaped API loading, logout, register');
   } finally {
     await context.close();
   }
@@ -491,6 +498,16 @@ async function testSubjectsAndPreferences(browser) {
   }
 }
 
+async function openDetail(context, action) {
+  const pending = context.waitForEvent('page');
+  await action();
+  const detail = await pending;
+  await detail.waitForURL(url => url.pathname === '/token_detail.html', { waitUntil: 'commit' });
+  const params = new URL(detail.url()).searchParams;
+  await detail.close();
+  return params;
+}
+
 async function testNestedTokens(browser) {
   const { context, page, errors } = await openPage(browser, { reducedMotion: 'reduce', hasTouch: true });
   try {
@@ -554,10 +571,10 @@ async function testNestedTokens(browser) {
     const detail = async (target, key, action = el => el.click()) => {
       const collection = key === '狐鸣' ? 'skill' : 'term-fixed';
       const id = sample[collection].find(item => (item.en || item.name) === key)._id;
-      await action(target);
-      await page.waitForURL(urlFor('tokens/' + collection + '/' + id));
-      await page.goBack();
-      await body.waitFor();
+      const params = await openDetail(context, () => action(target));
+      assert.equal(params.get('collection'), collection);
+      assert.equal(params.get('id'), id);
+      assert.equal(params.get('sourcePanel'), 'panel_character');
       assert.equal(page.url(), urlFor('roster'));
     };
     await detail(skill, '狐鸣');
@@ -620,6 +637,21 @@ async function testSearchReaderAndRecords(browser) {
     );
     await saveShot(page, 'manual');
     assert.equal(await page.locator('.chapter-slips button').count(), 13);
+    const dial = page.getByRole('slider');
+    await dial.press('End');
+    await page.waitForFunction(() => document.querySelector('.dial-number')?.textContent === '257');
+    await dial.press('Home');
+    await page.waitForFunction(() => Number(document.querySelector('.dial-number')?.textContent) <= 2);
+    const pointer = await page.locator('.dial-cursor').boundingBox();
+    const x = pointer.x + pointer.width, y = pointer.y;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - 100, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForFunction(() => Number(document.querySelector('.dial-number')?.textContent) > 5);
+    await dial.press('ArrowDown');
+    await page.waitForFunction(() => document.querySelector('.dial-number')?.textContent
+      === document.querySelector('.chapter-dial canvas').getAttribute('aria-valuenow').padStart(3, '0'));
     await page.locator('.index-rail .reading-tabs button').nth(1).click();
     await page.waitForFunction(() => document.querySelector('.chapter-slips [aria-current]')?.textContent === '局流程');
     await page.locator('.chapter-slips button').nth(1).click();
@@ -641,44 +673,11 @@ async function testSearchReaderAndRecords(browser) {
     await link.evaluate((element) => element.scrollIntoView({ block: 'center' }));
     await page.waitForTimeout(200);
     const before = await page.evaluate(() => window.scrollY);
-    await link.evaluate((element) => element.click());
-    await page.waitForURL((target) => target.pathname.includes('/tokens/'));
-    await page.waitForSelector('.specimen-file h1');
-    assert.ok((await page.locator('.specimen-file h1').innerText()).length > 0);
-    await saveShot(page, 'record');
-    await page.getByRole('tab', { name: /改动记录/ }).click();
-    assert.equal(await page.getByRole('tab', { name: /改动记录/ }).getAttribute('aria-selected'), 'true');
-    await page.getByRole('tab', { name: /同内容词元/ }).click();
-    assert.equal(await page.getByRole('tab', { name: /同内容词元/ }).getAttribute('aria-selected'), 'true');
-    await page.locator('.record-back').click();
-    await page.waitForURL((target) => target.pathname.endsWith('/rules'));
+    const manual = await openDetail(context, () => link.evaluate(element => element.click()));
+    assert.equal(manual.get('sourcePanel'), 'panel_term');
     await page.waitForFunction((expected) => Math.abs(window.scrollY - expected) <= 2, before);
     assert.equal(await page.evaluate(() => document.querySelectorAll('button button').length), 0);
 
-    await page.goto(urlFor('tokens'), { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('.lexicon-row');
-    const preview = page.locator('.lexicon-row').nth(7);
-    await preview.hover();
-    await page.waitForFunction(() => document.querySelector('.inscription strong')?.textContent === '若作用域');
-    const face = await page.locator('.inscription__face').boundingBox();
-    await preview.click();
-    await page.waitForSelector('.record-match h3 a');
-    assert.deepEqual(await page.locator('.inscription__face').boundingBox(), face);
-    assert.equal(await page.locator('.record-match h3 a').first().innerText(), '若……');
-    await page.locator('.record-back').click();
-    await page.waitForSelector('.lexicon-row:nth-child(8):focus');
-    await page.locator('.lexicon-more button').click();
-    const hundred = page.locator('.lexicon-row').nth(99);
-    await hundred.evaluate(row => row.scrollIntoView({ block: 'end' }));
-    const readingPosition = await page.evaluate(() => window.scrollY);
-    await hundred.click();
-    await page.waitForSelector('.specimen-file h1');
-    assert.ok(await page.locator('.specimen-file').evaluate(file =>
-      file.querySelector('h1').getBoundingClientRect().bottom <= file.getBoundingClientRect().bottom + 1));
-    await page.locator('.record-back').click();
-    await page.waitForSelector('.lexicon-row:nth-child(100):focus');
-    assert.ok(Math.abs(await page.evaluate(() => window.scrollY) - readingPosition) <= 1);
-    assert.equal(await page.locator('.lexicon-row').count(), 160);
     const entry = page.locator('.tool-btn--search');
     const origin = await entry.boundingBox();
     await entry.click();
@@ -694,21 +693,87 @@ async function testSearchReaderAndRecords(browser) {
     await page.keyboard.press('Enter');
     await page.waitForSelector('.query-layer', { state: 'detached' });
     assert.deepEqual(await entry.boundingBox(), origin);
-    await page.locator('.lexicon-search__field input').fill('作用域');
-    await page.waitForURL((target) => target.searchParams.get('q') === '作用域');
-    await page.waitForFunction(() => document.querySelector('.lexicon-row')?.textContent.includes('作用域'));
-    assert.match(await page.locator('.lexicon-row').first().innerText(), /作用域/);
-    await page.locator('.lexicon-row').first().click();
-    await page.waitForURL((target) => target.pathname.includes('/tokens/term-'));
-    await page.locator('.record-back').click();
-    await page.waitForURL((target) => target.pathname.endsWith('/tokens') && target.searchParams.get('q') === '作用域');
-    await page.waitForFunction(() => document.querySelector('.lexicon-search__field input')?.value === '作用域');
+    await entry.click();
+    await page.locator('.query-field input').fill('询问');
+    const result = page.locator('.query-row').filter({ hasText: 'ask' }).first();
+    const params = await openDetail(context, () => result.click());
+    assert.equal(params.get('id'), termId);
+    assert.equal(params.get('collection'), 'term-fixed');
+    const nav = page.locator('.work-link[href$="/tokens"]');
+    await nav.click();
+    await page.waitForSelector('.catalog-row');
+    for (const [path, destination] of [
+      ['?openPanel=panel_tokens', '/index.html'],
+      ['tokens/term-fixed/' + termId, '/token_detail.html'],
+    ]) {
+      const tab = await context.newPage();
+      await tab.goto(urlFor(path), { waitUntil: 'commit' });
+      await tab.waitForURL(url => url.pathname === destination, { waitUntil: 'commit' });
+      const query = new URL(tab.url()).searchParams;
+      if (destination === '/index.html') assert.equal(query.get('openPanel'), 'panel_tokens');
+      else assert.equal(query.get('id'), termId);
+      await tab.close();
+    }
 
     assert.deepEqual(errors, []);
-    console.log('ok - global search, TOC, manual term link, record return, lexicon state');
+    console.log('ok - global search, TOC, manual position and legacy token destinations');
   } finally {
     await context.close();
   }
+}
+
+async function testCrossPageMotion(browser) {
+  const { context, page, errors } = await openPage(browser, { viewport: { width: 1004, height: 840 }, deviceScaleFactor: 1.25 });
+  const routes = [
+    ['login', '.access-console', 'login'],
+    ['roster', '.specimen', 'roster'],
+    ['rules', '.chapter:not(.chapter--root)', 'rules'],
+    ['tokens', '.catalog-row', 'tokens'],
+  ];
+  try {
+    await page.goto(urlFor('login'), { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.access-page[data-scene-ready="true"] .access-console');
+    await page.evaluate(() => document.fonts.ready);
+    await assertMotionEndStable(page, 'login');
+    const username = page.locator('#access-username');
+    for (const action of ['blur', 'focus']) {
+      await username[action]();
+      assert.ok(await username.evaluate(input => input.closest('.access-field').getAnimations({ subtree: true })
+        .some(animation => animation.effect.pseudoElement === '::after')), 'login underline: ' + action);
+      await assertMotionEndStable(page, 'login underline: ' + action);
+    }
+
+    // Pointer tilt continues on the canvas clock while the entrance is paused.
+    await page.getByRole('button', { name: '离线样本预览' }).press('Enter');
+    await page.waitForURL((target) => target.pathname.endsWith('/roster'));
+    await page.waitForSelector('.specimen');
+    await assertMotionEndStable(page, 'roster');
+
+    for (const [route, selector, label] of routes.slice(2)) {
+      await page.goto(urlFor(route), { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector(selector);
+      await page.evaluate(() => document.fonts.ready);
+      await assertMotionEndStable(page, label, route === 'tokens' ? '.catalog' : undefined);
+      if (route === 'tokens') {
+        const dynamic = page.locator('.catalog-leaves button').nth(2);
+        await dynamic.hover();
+        await assertMotionEndStable(page, 'category hover', '.leaf-face');
+        await dynamic.click();
+        await page.locator('.catalog-word h2').filter({ hasText: '等同于作用域' }).waitFor();
+        await page.locator('.catalog-source p').waitFor();
+        await assertMotionEndStable(page, 'category selected', '.catalog', true);
+        await page.locator('.catalog-row').nth(1).click();
+        await page.locator('.catalog-row[aria-current]').filter({ hasText: '向上取整' }).waitFor();
+        await assertMotionEndStable(page, 'record selection', '.catalog');
+        await page.locator('.catalog-leaves button').nth(1).click();
+        await page.locator('.catalog-leaves button[aria-pressed="true"]').filter({ hasText: '固定词元' }).waitFor();
+        await assertMotionEndStable(page, 'switch between categories', '.catalog');
+      }
+    }
+
+    assert.deepEqual(errors, []);
+    console.log('ok - cross-page motion end stability');
+  } finally { await context.close(); }
 }
 
 async function testMobileIndex(browser) {
@@ -738,9 +803,7 @@ async function testMobileIndex(browser) {
     await page.waitForFunction(() => !document.querySelector('.index-rail.is-open'));
     assert.equal(await page.evaluate(() => document.body.style.overflow), '');
 
-    await page.goto(urlFor('tokens'), { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('.lexicon-row');
-    await activeNavVisible(page, 'mobile tokens');
+    await page.locator('.work-link[href$="/tokens"]').waitFor();
 
     assert.deepEqual(errors, []);
     console.log('ok - mobile index drawer, scroll lock, active workspace link');
@@ -749,13 +812,128 @@ async function testMobileIndex(browser) {
   }
 }
 
+async function testCatalog(browser) {
+  const { context, page, errors } = await openPage(browser, { reducedMotion: 'reduce' });
+  const search = page.locator('.catalog input[type=search]');
+  const nested = page.getByRole('button', { name: '编辑 part.0.cn' });
+  const input = page.locator('.catalog-field form input');
+  const submit = page.locator('.catalog-field [type=submit]');
+  try {
+    await enterPreview(page);
+    await page.locator('.work-link[href$="/tokens"]').click();
+    await page.locator('.catalog-leaves button').nth(2).click();
+    await search.fill('dtyzyy');
+    await nested.click();
+    await input.fill('临时值');
+    page.once('dialog', dialog => dialog.dismiss());
+    await page.locator('.catalog-refresh').click();
+    assert.equal(await input.inputValue(), '临时值');
+    await input.press('Escape');
+    assert.equal(await nested.innerText(), '等同于');
+    await nested.click();
+    await input.fill('试改');
+    await submit.click();
+    assert.equal(await nested.innerText(), '试改');
+    await page.setViewportSize({ width: 320, height: 675 });
+    await page.locator('.catalog-row').first().click();
+    await noOverflow(page, 'editor');
+    const firstLabel = page.locator('.catalog-field').filter({ has: nested }).locator(':scope > span');
+    assert.ok(await firstLabel.evaluate(el => el.clientHeight - parseFloat(getComputedStyle(el).paddingBlockStart) -
+      parseFloat(getComputedStyle(el).paddingBlockEnd) <= parseFloat(getComputedStyle(el).lineHeight) + 1));
+    await nested.click();
+    await noOverflow(page, 'nested edit');
+    await input.press('Escape');
+    await page.locator('.catalog-return').click();
+    assert.equal(await search.inputValue(), 'dtyzyy');
+    await page.locator('.catalog-refresh').click();
+    await page.locator('.catalog-row').first().click();
+    assert.equal(await nested.innerText(), '等同于');
+    await page.evaluate(() => localStorage.setItem('lang', 'en'));
+    await page.goto(urlFor('tokens'));
+    await page.waitForSelector('.catalog-row');
+    await noOverflow(page, 'narrow English token filters');
+    assert.ok(await page.locator('.catalog-leaves button').last().evaluate(el => el.getBoundingClientRect().right <= innerWidth));
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+
+  const admin = await openPage(browser);
+  const tab = admin.page;
+  const data = structuredClone(sample);
+  const writes = [];
+  let readBack = false;
+  await tab.route('**/api/**', async route => {
+    const req = route.request();
+    const key = new URL(req.url()).pathname.replace(/^\/api\//, '');
+    if (key === 'tokens/update') {
+      const body = req.postDataJSON();
+      writes.push({ body, client: req.headers()['x-client-id'], method: req.method() });
+      if (writes.length === 1) return route.fulfill({ status: 409, json: { message: '未更新' } });
+      if (writes.length === 2) return route.fulfill({ json: { success: true } });
+      data['term-fixed'][0].cn = body.value;
+      return route.fulfill({ json: { success: true } });
+    }
+    if (key === 'term-fixed' && writes.length >= 3) readBack = true;
+    return route.fulfill({ json: data[key] || [] });
+  });
+  try {
+    await tab.addInitScript(token => {
+      localStorage.setItem('username', 'catalog-test');
+      localStorage.setItem('token', token);
+      if (!localStorage.getItem('role')) localStorage.setItem('role', 'admin');
+    }, fakeJwt());
+    await tab.goto(urlFor('tokens?type=term-fixed&q=询问'));
+    await tab.locator('.catalog-word h2 button').click();
+    const name = tab.locator('.catalog-field form input');
+    await name.fill('新名称');
+    const save = tab.locator('.catalog-field [type=submit]');
+    await save.click();
+    await tab.locator('form [role=alert]').filter({ hasText: '保存失败' }).waitFor();
+    assert.equal(await name.inputValue(), '新名称');
+    await save.click();
+    await tab.locator('form [role=alert]').filter({ hasText: '无法核对' }).waitFor();
+    assert.equal(await name.inputValue(), '新名称');
+    await save.click();
+    await tab.locator('.catalog [role=status]').filter({ hasText: '已保存' }).waitFor();
+    assert.deepEqual(writes[2].body, { collection: 'term-fixed', id: termId, path: 'cn', value: '新名称', valueType: 'string' });
+    assert.equal(writes[2].method, 'POST');
+    assert.ok(writes[2].client && readBack);
+    assert.equal(await tab.locator('.catalog-row[aria-current] span').innerText(), '新名称');
+    assert.equal(await tab.locator('.catalog-word h2 button').innerText(), '新名称');
+    await tab.evaluate(() => localStorage.setItem('role', 'user'));
+    await tab.reload();
+    await tab.locator('.catalog-tools').getByText('只读').waitFor();
+    await tab.locator('.catalog input[type=search]').fill('ask');
+    await tab.locator('.catalog-row').first().click();
+    await tab.locator('.catalog-cite a').waitFor();
+    const passage = tab.locator('.catalog-source p');
+    const start = await passage.innerText();
+    await tab.getByRole('button', { name: '下一处' }).click();
+    assert.notEqual(await passage.innerText(), start);
+    assert.equal(await tab.locator('.catalog-source mark').innerText(), await tab.locator('.catalog-word h2').innerText());
+    const source = await tab.locator('.catalog-cite a').getAttribute('href');
+    await tab.locator('.catalog-cite a').click();
+    await tab.waitForURL(url => url.pathname.endsWith('/rules') && url.searchParams.get('at') === new URL(source, base).searchParams.get('at'));
+    await tab.goBack();
+    await tab.locator('.catalog-row').first().waitFor();
+    assert.equal(await tab.locator('.catalog input[type=search]').inputValue(), 'ask');
+    assert.equal(await tab.locator('.catalog-editor [data-path], .catalog-editor input, .catalog-editor form').count(), 0);
+    assert.equal(await tab.locator('.catalog-editor').getByText('编辑').count(), 0);
+    assert.equal(writes.length, 3);
+    assert.deepEqual(admin.errors.filter(error => !error.includes('409')), []);
+    console.log('ok - token filters, local edits, cancellation, failed writes, verification and access');
+  } finally {
+    await admin.context.close();
+  }
+}
+
 async function testViewportMatrix(browser) {
   const sizes = [[320, 675], [371, 675], [675, 371], [1180, 692], [1180, 734], [1872, 1086], [1912, 948]];
   const routes = [
     ['roster', '.specimen'],
     ['rules', '.chapter:not(.chapter--root)'],
-    ['tokens', '.lexicon-row'],
-    ['tokens/term-fixed/' + termId, '.specimen-file h1'],
+    ['tokens', '.catalog-row'],
   ];
   try {
     for (const [width, height] of sizes) {
@@ -783,7 +961,6 @@ async function testViewportMatrix(browser) {
             assert.ok(await page.locator('.specimen').count() >= 2);
             await assertPainted(page, label + ' roster');
           }
-          if (route === 'tokens') assert.ok(await page.locator('.lexicon-row').count() > 0);
         }
 
         await login.goto(urlFor('login'), { waitUntil: 'domcontentloaded' });
@@ -809,10 +986,12 @@ async function testViewportMatrix(browser) {
   await ensureServer();
   const browser = await chromium.launch({ executablePath: executablePath(), headless: true });
   try {
+    await testCatalog(browser);
     await testNestedTokens(browser);
     await testAuthAndApi(browser);
     await testSubjectsAndPreferences(browser);
     await testSearchReaderAndRecords(browser);
+    await testCrossPageMotion(browser);
     await testMobileIndex(browser);
     await testViewportMatrix(browser);
     console.log('browser checks passed');

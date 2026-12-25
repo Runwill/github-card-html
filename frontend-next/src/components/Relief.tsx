@@ -66,11 +66,10 @@ export function Relief({ people, index = 0, onSelect, register, direction = 0 }:
         reduce.matches || Math.abs(to - from) < .0005 ? to : to + (from - to) * Math.exp(-dt / ms);
       const targetTilt = reduce.matches ? 0 : pointer + (state.current.register ? .7 : 0);
       const delay = activeAt + 2500 - time;
-      const resting = !reduce.matches && !drag && delay <= 0;
-      idle = approach(idle, resting ? 1 : 0, resting ? 800 : 280);
+      const resting = !login && !reduce.matches && !drag && delay <= 0;
+      idle = login ? 0 : approach(idle, resting ? 1 : 0, resting ? 800 : 280);
       phase += dt * .00087 * idle;
       if (!drag) position = approach(position, destination, 95);
-      lift = approach(lift, swap ? 0 : 1, swap ? 65 : 135);
       if (swap && lift < .16) {
         items = state.current.people;
         position = destination = state.current.index;
@@ -86,7 +85,9 @@ export function Relief({ people, index = 0, onSelect, register, direction = 0 }:
         else lifts.delete(i);
       }
       if (reduce.matches) entrance?.finish();
-      const progress = entrance ? Math.min(1, Number(entrance.currentTime) / duration) : 1;
+      const rawProgress = entrance ? Math.min(1, Number(entrance.currentTime) / duration) : 1;
+      const progress = rawProgress >= .92 ? 1 : rawProgress / .92;
+      lift = login && progress >= 1 ? 1 : approach(lift, swap ? 0 : 1, swap ? 65 : 135);
       scene.draw(position, items ?? [], targets.children, tilt, lift, idle, phase, lifts, destination, swap, progress);
       if (progress < 1 || (!drag && position !== destination) || lift !== 1 || tilt !== targetTilt || moving || idle > 0 || resting) {
         request();
@@ -140,8 +141,19 @@ export function Relief({ people, index = 0, onSelect, register, direction = 0 }:
       ], { duration, easing: 'cubic-bezier(.32,0,.18,1)' });
       entrance.onfinish = () => { delete el.dataset.entering; };
     }
-    paint(performance.now());
-    void document.fonts.ready.then(request);
+    const prepared = scene.prepare(login ? undefined : items?.[position]);
+    if (login) {
+      void prepared.then(() => {
+        if (disposed) return;
+        el.closest('.access-page')?.setAttribute('data-scene-ready', 'true');
+        paint(performance.now());
+        void document.fonts.ready.then(request);
+      });
+    } else {
+      paint(performance.now());
+      void prepared.then(() => { if (!disposed) request(); });
+      void document.fonts.ready.then(request);
+    }
 
     const down = (e: PointerEvent) => {
       suppress.current = false;
@@ -222,6 +234,7 @@ export function Relief({ people, index = 0, onSelect, register, direction = 0 }:
     reduce.addEventListener('change', request);
     return () => {
       if (origin && login) origin.current = { ...scene.anchor(), tilt, lift, phase, idle };
+      if (login) el.closest('.access-page')?.removeAttribute('data-scene-ready');
       entrance?.cancel();
       disposed = true;
       sync.current = null;

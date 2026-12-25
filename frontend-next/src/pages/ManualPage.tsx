@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
+import { ChapterDial } from '../components/ChapterDial';
 import { Icon } from '../components/Icon';
 import { NodeView, PlainNodes } from '../components/NodeView';
 import { ErrorView, LoadingView } from '../components/PageState';
@@ -59,19 +60,17 @@ const IndexRail = memo(function IndexRail({
     <aside className={`index-rail${open ? ' is-open' : ''}`} id="manual-index"
       aria-label={t('rules.toc')} role={open ? 'dialog' : undefined} aria-modal={open || undefined}>
       <div className="index-rail__head">
-        <h1 className="page-title">{t('nav.term')}</h1>
+        <div className="reading-tabs" role="group" aria-label={t('rules.tocSections')}>
+          {roots.map(row => (
+            <button type="button" key={row.key} aria-pressed={root === row} onClick={() => {
+              setQuery('');
+              choose(row);
+            }}>{row.chapter.text}</button>
+          ))}
+        </div>
         <button type="button" className="icon-button index-rail__close" onClick={onClose} aria-label={t('rules.tocClose')}>
           <Icon name="x" size={18} />
         </button>
-        <label className="index-rail__search subject-search">
-          <Icon name="search" size={15} />
-          <input type="search" value={query} placeholder={t('rules.searchPlaceholder')}
-            aria-label={t('rules.search')} autoComplete="off" spellCheck={false}
-            onChange={event => setQuery(event.target.value)} />
-          {query && <button type="button" className="subject-search__clear" onClick={() => setQuery('')} aria-label={t('roster.filter.clear')}>
-            <Icon name="x" size={14} />
-          </button>}
-        </label>
       </div>
       <nav className="index-rail__list" aria-label={t('rules.toc')}>
         {needle ? (
@@ -85,28 +84,32 @@ const IndexRail = memo(function IndexRail({
             {!rows.length && <p>{t('rules.noResult')}</p>}
           </div>
         ) : (
-          <div className="chapter-slips" key={root?.key}>
-            {rows.map((row, i) => (
-              <button key={row.key} className="index-row" type="button"
-                aria-current={row.key === activeId || (i === 0 && position <= (root?.index ?? -1)) ? 'location' : undefined}
-                onClick={() => choose(row)}>
-                <span className="jade-leaf">{row.chapter.text}</span>
-              </button>
-            ))}
-          </div>
+          <>
+            {chapters.length > 0 && <ChapterDial chapters={chapters} count={rows.length} />}
+            <div className="chapter-slips" key={root?.key}>
+              {rows.map((row, i) => (
+                <button key={row.key} className="index-row" type="button"
+                  aria-current={row.key === activeId || (i === 0 && position <= (root?.index ?? -1)) ? 'location' : undefined}
+                  onClick={() => choose(row)}>
+                  <span>{row.chapter.text}</span>
+                </button>
+              ))}
+            </div>
+          </>
         )}
       </nav>
-      <div className="reading-tabs" role="group" aria-label={t('rules.tocSections')}>
-        {roots.map(row => (
-          <button type="button" key={row.key} aria-pressed={root === row} onClick={() => {
-            setQuery('');
-            choose(row);
-          }}>{row.chapter.text}</button>
-        ))}
-      </div>
+      <label className="index-rail__search subject-search">
+        <Icon name="search" size={15} />
+        <input type="search" value={query} placeholder={t('rules.searchPlaceholder')}
+          aria-label={t('rules.search')} autoComplete="off" spellCheck={false}
+          onChange={event => setQuery(event.target.value)} />
+        {query && <button type="button" className="subject-search__clear" onClick={() => setQuery('')} aria-label={t('roster.filter.clear')}>
+          <Icon name="x" size={14} />
+        </button>}
+      </label>
       <div className="reading-meta">
         <span className={sample ? 'is-offline' : undefined}>{t(sample ? 'source.sample' : 'source.connected')}</span>
-        <span>{t('rules.sectionCount', { count: needle ? rows.length : chapters.length })}</span>
+        <span>{!needle && <><span className="dial-number" /> / </>}{t('rules.sectionCount', { count: needle ? rows.length : chapters.length })}</span>
       </div>
     </aside>
   );
@@ -123,7 +126,7 @@ const ManualArticle = memo(function ManualArticle({
     <article className="manual-article">
       {chapters.map((chapter, index) => {
         const idValue = chapter.srcId ?? String(index);
-        const Heading = `h${Math.min(4, Math.max(2, chapter.level + 1))}` as 'h2' | 'h3' | 'h4';
+        const Heading = `h${Math.min(4, chapter.level)}` as 'h1' | 'h2' | 'h3' | 'h4';
         const isRootHeading = index === 0 && chapter.level === 1 && chapter.body.length === 0;
         return (
           <section
@@ -132,7 +135,7 @@ const ManualArticle = memo(function ManualArticle({
             className={`chapter chapter--level-${Math.min(4, chapter.level)}${isRootHeading ? ' chapter--root' : ''}${targetId !== null && String(targetId) === idValue ? ' is-targeted' : ''}`}
           >
             <div className="chapter__head">
-              <Heading className="chapter__title"><NodeView node={chapter.node} /></Heading>
+              <Heading className="chapter__title" data-long={chapter.text.length > 6 || undefined}><NodeView node={chapter.node} /></Heading>
             </div>
             {chapter.body.length ? (
               <div className="chapter__body">
@@ -169,7 +172,7 @@ export function ManualPage() {
     document.body.style.overflow = 'hidden';
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Tab') {
-        const controls = document.querySelectorAll<HTMLElement>('#manual-index :is(button,input)');
+        const controls = document.querySelectorAll<HTMLElement>('#manual-index :is(button,input,[role="slider"])');
         const first = controls[0], last = controls[controls.length - 1];
         if (event.shiftKey && document.activeElement === first || !event.shiftKey && document.activeElement === last) {
           event.preventDefault();
@@ -235,7 +238,7 @@ export function ManualPage() {
     const update = () => {
       frame = 0;
       const header = document.querySelector<HTMLElement>('.site-header')?.offsetHeight ?? 0;
-      const threshold = header + 70;
+      const threshold = header + 32 + (toggleRef.current?.offsetHeight ?? 0);
       const sections = document.querySelectorAll<HTMLElement>(
         '.chapter--level-1:not(.chapter--root), .chapter--level-2',
       );
@@ -282,6 +285,7 @@ export function ManualPage() {
           aria-controls="manual-index"
           onClick={() => setIndexOpen((value) => !value)}
         >
+          <span>{t('nav.term')}</span>
           <Icon name="menu" size={17} />
           {indexOpen ? t('rules.tocClose') : t('rules.tocOpen')}
         </button>

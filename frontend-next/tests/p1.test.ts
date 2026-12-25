@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compileAtlas, loadSampleAtlas, fold, plain, sampleSources } from '../src/lib/library.ts';
-import { buildSampleTokenDetail, labelOf, resolveMatch, textFromUnknown } from '../src/lib/tokenDetail.ts';
+import { tokenDetailUrl } from '../src/lib/tokenDetail.ts';
 
 test('sample atlas compiles to the roster, skill order, and 257-section manual', () => {
   const db = loadSampleAtlas();
@@ -63,46 +63,12 @@ test('only the designated skill on each sovereign resolves the full dominatorSki
   assert.deepEqual(marked, [['陈胜/吴广', '狐鸣', '君主技', term._id], ['姚重华', '允中', '君主技', term._id]]);
 });
 
-test('references use token identity even when the heading is an alias', () => {
-  const data = loadSampleAtlas();
-  const term = data.terms.find(item => item.cn === '若作用域')!;
-  const matches = buildSampleTokenDetail(data, term.collection, term._id)!.related!.matches!;
-  assert.ok(matches.length > 12);
-  const first = data.chapters.find(chapter => chapter.text === '若……')!;
-  assert.equal(matches[0].chapterId, first.srcId);
-  assert.equal(resolveMatch(data, matches[0]), first.body);
-});
-
-test('detail references resolve AST, single nodes and complete HTML fragments with nested links', () => {
-  const data = loadSampleAtlas();
-  const node = { kind: 'element', tag: 'ask', children: [] };
-  for (const match of [{ node }, { nodes: [node] }, { sourceHtml: '<ask></ask>' }]) {
-    const [resolved] = resolveMatch(data, match);
-    assert.equal(resolved.token?.en, 'ask');
-    assert.equal(plain(resolved), '询问');
-  }
-  const text = '文'.repeat(350);
-  const [start, outer] = resolveMatch(data, { markup: text + '<if><roleDefault></roleDefault></if>' });
-  assert.equal(plain(start), text);
-  assert.equal(outer.token?.en, 'if');
-  assert.equal(outer.children?.[0].token?.en, 'roleDefault');
-});
-
-test('sample token detail keeps the production response shape', () => {
-  const db = loadSampleAtlas();
-  const term = db.terms.find((item) => item.cn === '询问');
-  assert.ok(term);
-  const detail = buildSampleTokenDetail(db, term.collection, String(term._id));
-  assert.ok(detail);
-  assert.equal(labelOf(detail), '询问');
-  assert.equal(detail.semantic?.targetType, 'term');
-  assert.ok((detail.related?.matches?.length ?? 0) > 0);
-  assert.ok(textFromUnknown(detail.related?.matches?.[0]?.heading).length > 0);
-  assert.equal(buildSampleTokenDetail(db, term.collection, '000000000000000000000000'), null);
-  const card = db.raw.cards[0];
-  const cardDetail = buildSampleTokenDetail(db, 'card', String(card._id));
-  assert.ok(cardDetail);
-  assert.equal(cardDetail.related?.status, 'locator-only');
+test('legacy detail receives the original identity and source panel as separate parameters', () => {
+  const url = new URL(tokenDetailUrl('term-fixed', 'a&b#c', 'panel_term'), 'http://localhost');
+  assert.equal(url.pathname, '/token_detail.html');
+  assert.deepEqual(Object.fromEntries(url.searchParams), {
+    collection: 'term-fixed', id: 'a&b#c', sourcePanel: 'panel_term',
+  });
 });
 
 test('invalid panel data is rejected instead of partially compiled', () => {
