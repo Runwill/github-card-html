@@ -5,6 +5,12 @@
   initial-value: 0%;
 }
 
+@property --leaf-rise {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
 .catalog {
   --inset: clamp(1.4rem, 5svh, 4.5rem);
   --leaf-height: clamp(8.6rem, 20svh, 13.5rem);
@@ -16,7 +22,6 @@
   --head: 3rem;
   --label-measure: 6.6rem;
   --word: 4.8rem;
-  --edge: color-mix(in srgb, var(--engraving) 66%, var(--ink));
   display: grid;
   grid-template-columns: minmax(0, 46fr) minmax(0, 46fr);
   gap: 8%;
@@ -58,7 +63,7 @@
   min-height: 2.7rem;
   transition: color var(--dur-2);
 }
-.catalog a:hover, .catalog button:not(:disabled):focus-visible, .catalog-save button:hover,
+.catalog a:hover, .catalog button:not(:disabled, .catalog-leaves button):focus-visible, .catalog-save button:hover,
 .catalog-return:hover, .catalog-cite button:hover, .catalog [role=alert] { color: var(--accent); }
 .catalog a svg, .catalog-return svg, .catalog-cite button svg, .catalog-more svg {
   position: relative;
@@ -70,72 +75,103 @@
 .catalog-cite button:last-child:hover svg { left: .2rem; }
 .catalog-more:hover svg { top: .2rem; }
 
-/* Each stationary hit area owns a sliding leaf. Only the paper, never its type, is skewed. */
+/* The binding unfolds once. Each leaf can still be pulled along its own bevel. */
 .catalog-leaves {
   isolation: isolate;
   display: flex;
   padding: calc(var(--lift) + var(--inset) * .62) 4% calc(var(--inset) * .8 + 1.1rem);
+  --frieze: clamp(1.4rem, calc(var(--leaf-height) * .19), 2.65rem);
+  --hint-ink: color-mix(in srgb, var(--engraving) 54%, transparent);
 }
 .catalog-leaves button {
-  --pull: 0rem;
-  --indent: calc(var(--i) * .2rem);
-  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   min-height: var(--leaf-height);
   flex: 1;
-  color: var(--engraving);
+  --pose: 0;
+  --carving: color-mix(in srgb, var(--engraving) 21%, transparent);
+  --paper: color-mix(in srgb, var(--jade) 68%, var(--canvas));
+  color: var(--ink-soft);
 }
 .leaf-arrival {
+  position: relative;
+  left: 0;
   display: grid;
-  position: absolute;
-  inset: 0;
-  /* Fading the skewed stack changes glyph rasterization on the last frame at 125%. */
-  animation: leaf-in 650ms var(--ease) calc(var(--i) * 52ms) backwards;
   pointer-events: none;
+  z-index: calc(0 - var(--i));
+  /* The near leaves settle first; the free end carries the rest of the unfolding. */
+  animation: leaf-in calc(280ms + var(--i) * 84ms) cubic-bezier(.2, .7, .2, .84) backwards;
 }
 .leaf-face {
+  --leaf-rise: var(--pose);
+  --pull: calc(var(--lift) * var(--leaf-rise));
   position: relative;
+  top: calc(-1 * var(--pull));
+  left: calc(-1 * var(--pull) * tan(var(--tilt)));
   display: grid;
   grid-template-rows: 1fr auto;
-  justify-items: center;
-  align-items: center;
-  gap: .75rem;
-  padding-block: .8rem 1rem;
-  top: calc(var(--indent) - var(--pull));
-  left: calc(var(--pull) * .195);
-  transition: top var(--dur-2) var(--settle), left var(--dur-2) var(--settle), color var(--dur-2);
+  place-items: center;
+  gap: .35rem;
+  padding-block: .8rem calc(var(--frieze) + .65rem);
+  transition: --leaf-rise var(--dur-2) var(--settle), color var(--dur-2);
 }
-.leaf-face::before, .leaf-face::after {
+.leaf-stone {
   position: absolute;
-  content: "";
-  inset: 0 -.16rem;
+  inset: 0 -.5px;
   transform: skewX(var(--tilt));
   z-index: -1;
+  background-color: var(--paper);
+  background-image: linear-gradient(100deg, var(--shade) -28%, transparent 14%),
+    linear-gradient(155deg, color-mix(in srgb, var(--glint) 41%, transparent), transparent 80%);
+  box-shadow: inset 1px 0 var(--glint), inset 0 1px var(--glint), inset -1px 0 var(--shade),
+    0 .09rem var(--jade-edge), 0 .16rem var(--jade-deep),
+    .1rem calc(.36rem + var(--leaf-rise) * .55rem) calc(.58rem + var(--leaf-rise) * .5rem) -.24rem var(--shade);
+  transition: background-color var(--dur-2);
 }
-.leaf-face::before {
-  background: linear-gradient(90deg, var(--jade-edge), var(--jade) 20%, var(--jade-lit) 94%, var(--jade));
-  box-shadow: inset -1px 0 var(--glint), inset 0 1px var(--glint), 0 .12rem var(--jade-edge),
-    0 .19rem var(--jade-deep), -.45rem .55rem .85rem -.45rem var(--shade);
+.leaf-stone::before, .leaf-stone::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 .24rem;
+  height: var(--frieze);
+  mask: url(../assets/folio-cloud.svg) center / 100% 100% no-repeat;
+  background: var(--glint);
 }
-.leaf-face::after {
-  background: linear-gradient(110deg,
-    color-mix(in srgb, var(--edge) var(--catalog-cover), transparent),
-    color-mix(in srgb, var(--engraving) var(--catalog-cover), transparent));
-  transition: --catalog-cover var(--dur-2) var(--ease);
+.leaf-stone::after {
+  margin-bottom: 1px;
+  background: var(--carving);
+  transition: background-color var(--dur-2);
+}
+.leaf-face b, .leaf-face small {
+  animation: leaf-ink 330ms var(--ease) calc(114ms + var(--i) * 35ms) backwards;
 }
 .leaf-face b {
   writing-mode: vertical-rl;
-  font: 1.35rem/1.25 var(--font-index);
+  font: 1.31rem/1.25 var(--font-index);
 }
-.leaf-face small { margin-right: 24%; font: .79rem/1.3 var(--font-mono); }
-.catalog-leaves button:is(:hover,:focus-visible) { --pull: calc(.56 * var(--lift)); }
-.catalog-leaves button[aria-pressed=true] { --pull: var(--lift); }
-.catalog-leaves button[aria-pressed=true] .leaf-face { color: var(--canvas); }
-.catalog-leaves button[aria-pressed=true] .leaf-face::after { --catalog-cover: 100%; }
-.catalog-leaves button[aria-pressed=true]:is(:hover,:focus-visible) { --pull: calc(var(--lift) * 1.21); }
-.catalog-leaves button[aria-pressed]:enabled:active { --pull: .2rem; }
-.catalog-leaves button:active .leaf-face { transition-duration: 95ms; }
-.catalog:lang(en) .leaf-face b { writing-mode: horizontal-tb; font: .81rem/1.25 var(--font-sans); overflow-wrap: anywhere; max-width: 86%; }
+.leaf-face small { margin-right: 13%; font: .79rem/1.3 var(--font-mono); }
+@media (hover: hover) {
+  .catalog-leaves button:where(:enabled):hover { --pose: .46; --carving: var(--hint-ink); color: var(--engraving); }
+  .catalog-leaves button[aria-pressed=true]:hover { --carving: var(--accent); }
+}
+.catalog-leaves button:where(:enabled):focus-visible {
+  --pose: .46;
+  --carving: var(--hint-ink);
+  color: var(--engraving);
+  outline: none;
+}
+.catalog-leaves button:focus-visible .leaf-stone { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
+.catalog-leaves button[aria-pressed=true] {
+  --pose: 1;
+  --paper: color-mix(in srgb, var(--jade-lit) 25%, var(--canvas));
+  --carving: color-mix(in srgb, var(--accent) 80%, transparent);
+  color: var(--accent);
+}
+.catalog-leaves button:enabled:active .leaf-stone {
+  background-color: color-mix(in srgb, var(--jade-edge) 62%, var(--paper));
+  transition-duration: 90ms;
+}
+.catalog:lang(en) .leaf-face b { font: .81rem/1.25 var(--font-sans); overflow-wrap: anywhere; }
 .catalog-results, .catalog-editor {
   min-width: 0;
   min-height: 0;
@@ -358,9 +394,10 @@
 }
 .catalog-source mark { color: var(--accent); background: transparent; }
 @keyframes leaf-in {
-  from { left: calc(var(--i) * -14% - 28%); right: calc(var(--i) * 14% + 28%); top: 1.8rem; bottom: -1.8rem; }
-  93%, to { left: 0; right: 0; top: 0; bottom: 0; }
+  from { left: calc(var(--i) * -78%); }
+  94%, to { left: 0; }
 }
+@keyframes leaf-ink { from { color: transparent; } }
 /* Fade the canvas over each moving item, leaving gaps and scroll areas clear. */
 .catalog-row::after, .catalog-field::after, .catalog-field form::after,
 .catalog-word h2::after, .catalog-source p::after, .catalog-tools::after {
@@ -385,7 +422,6 @@
   .catalog { --head: 2.5rem; --word: 3.75rem; gap: 5%; }
   .catalog-heading { gap: .45rem; }
   .catalog-list { column-gap: .7rem; }
-  .catalog:lang(en) .leaf-face b { writing-mode: vertical-rl; max-height: 8rem; }
 }
 @media (max-width: 800px) {
   .catalog { grid-template-columns: minmax(0, 1fr); --head: 2.15rem; --inset: 1rem; --word: 2.6rem; --lift: 1rem; }
@@ -408,15 +444,13 @@
   .catalog-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .15rem; }
   .catalog-heading .subject-search { grid-area: 2 / 1 / auto / -1; }
   .catalog-leaves { --tilt: -8deg; }
-  .catalog-leaves button { --indent: calc(var(--i) * .13rem); }
-  .leaf-face { padding-block: .55rem .7rem; gap: .43rem; }
-  .catalog:lang(en) .leaf-face b { max-height: none; }
+  .leaf-face { padding-top: .55rem; gap: .3rem; }
   .catalog:lang(en) { --leaf-height: 9.7rem; }
 }
 @media (max-height: 530px) {
   .catalog { --head: 1.85rem; --word: 2.25rem; --inset: .35rem; --lift: .6rem; --leaf-height: 4.1rem; padding-bottom: .2rem; }
-  .catalog-leaves { padding-inline: 2%; }
-  .leaf-face { padding: .42rem; gap: .32rem; }
+  .catalog-leaves { padding-inline: 2%; --frieze: .94rem; }
+  .leaf-face { padding-top: .35rem; gap: .12rem; }
   .catalog:lang(en) .leaf-face { padding-inline: 0; }
   .catalog .leaf-face b, .catalog:lang(en) .leaf-face b { writing-mode: horizontal-tb; font-size: .82rem; }
   .leaf-face small { margin: 0; }
@@ -424,6 +458,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .catalog { --stagger: 0ms; }
-  .catalog .leaf-arrival, .catalog .catalog-field, .catalog .catalog-source { animation: none; }
+  .catalog .leaf-arrival, .leaf-face b, .leaf-face small, .catalog .catalog-field, .catalog .catalog-source { animation: none; }
   .catalog-row:is(:hover,:focus-visible) small { transition-delay: 0ms; }
 }

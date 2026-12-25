@@ -166,6 +166,7 @@ ol {
 }
 
 .page-title {
+  position: relative;
   color: var(--ink);
   font-family: var(--font-roster);
   font-size: 3rem;

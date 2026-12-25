@@ -84,7 +84,7 @@ async function noOverflow(page, label) {
   assert.ok(metrics.body <= metrics.viewport + 1, `${label}: body width ${metrics.body} > ${metrics.viewport}`);
 }
 
-async function assertMotionEndStable(page, label, track, checkTravel = false) {
+async function assertMotionEndStable(page, label, track, travelAxis) {
   const motions = await page.evaluateHandle(() => document.body.getAnimations({ subtree: true })
     .filter(a => Number.isFinite(a.effect?.getComputedTiming().endTime) && a.playState !== 'finished')
     .map(a => {
@@ -104,9 +104,11 @@ async function assertMotionEndStable(page, label, track, checkTravel = false) {
       if (items.length) times.push(Math.max(...items.map(item => item.at)));
       return [...new Set(times)].sort((a, b) => a - b);
     }, track);
-    // A glyph can sit on one pixel for several frames before it crosses the last pixel.
-    if (checkTravel) await motions.evaluate(items => {
-      const targets = ['[aria-pressed=true] .leaf-face', '.catalog-row[aria-current] span', '.catalog-field > span', '.catalog-cite a'];
+    // Sample both the short horizontal entrance paths and vertical selection motion.
+    if (travelAxis) await motions.evaluate((items, axis) => {
+      const targets = axis === 'left'
+        ? ['.catalog-leaves button:nth-child(2) b', '.catalog-leaves button:nth-child(3) b']
+        : ['[aria-pressed=true] .leaf-face', '.catalog-row[aria-current] span', '.catalog-field > span', '.catalog-cite a'];
       const nodes = targets.map(selector => document.querySelector(selector));
       const positions = [];
       const stop = Math.max(...items.map(item => item.at));
@@ -114,7 +116,7 @@ async function assertMotionEndStable(page, label, track, checkTravel = false) {
         for (const { animation, offset, end } of items) {
           animation.currentTime = Math.max(0, Math.min(end, t - offset));
         }
-        positions.push(nodes.map(node => node.getBoundingClientRect().top));
+        positions.push(nodes.map(node => node.getBoundingClientRect()[axis]));
       }
       for (const [i, name] of targets.entries()) {
         const remaining = positions.map(row => Math.abs(row[i] - positions.at(-1)[i]));
@@ -124,7 +126,7 @@ async function assertMotionEndStable(page, label, track, checkTravel = false) {
           throw new Error(name + ': expected continuous travel through the final pixel: ' + remaining);
         }
       }
-    });
+    }, travelAxis);
     for (const at of ends) {
       // Freeze concurrent tracks at this boundary. Only release the tracks ending here.
       const frame = async complete => {
@@ -750,18 +752,30 @@ async function testCrossPageMotion(browser) {
     await assertMotionEndStable(page, 'roster');
 
     for (const [route, selector, label] of routes.slice(2)) {
-      await page.goto(urlFor(route), { waitUntil: 'domcontentloaded' });
+      await page.locator(`.work-link[href$="/${route}"]`).click();
       await page.waitForSelector(selector);
       await page.evaluate(() => document.fonts.ready);
-      await assertMotionEndStable(page, label, route === 'tokens' ? '.catalog' : undefined);
-      if (route === 'tokens') {
+      const enteringCatalog = route === 'tokens';
+      await assertMotionEndStable(page, label, enteringCatalog ? '.catalog' : undefined, enteringCatalog ? 'left' : undefined);
+      if (enteringCatalog) {
         const dynamic = page.locator('.catalog-leaves button').nth(2);
+        const neighbors = () => page.locator('.leaf-face').evaluateAll(faces =>
+          [1, 3].map(i => faces[i].getBoundingClientRect().top));
+        const resting = await neighbors();
+        assert.equal(resting[0], resting[1], 'the selected leaf must leave the others aligned');
         await dynamic.hover();
         await assertMotionEndStable(page, 'category hover', '.leaf-face');
-        await dynamic.click();
+        assert.deepEqual(await neighbors(), resting, 'hover must not pull adjacent leaves');
+        const top = () => dynamic.locator('.leaf-face').evaluate(face => face.getBoundingClientRect().top);
+        const preview = await top();
+        await page.mouse.down();
+        await page.waitForTimeout(125);
+        assert.ok(Math.abs(await top() - preview) < .1, 'press must not undo the preview lift');
+        await page.mouse.up();
         await page.locator('.catalog-word h2').filter({ hasText: '等同于作用域' }).waitFor();
         await page.locator('.catalog-source p').waitFor();
-        await assertMotionEndStable(page, 'category selected', '.catalog', true);
+        await assertMotionEndStable(page, 'category selected', '.catalog', 'top');
+        assert.deepEqual(await neighbors(), resting, 'selection must not pull adjacent leaves');
         await page.locator('.catalog-row').nth(1).click();
         await page.locator('.catalog-row[aria-current]').filter({ hasText: '向上取整' }).waitFor();
         await assertMotionEndStable(page, 'record selection', '.catalog');

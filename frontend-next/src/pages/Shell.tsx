@@ -24,9 +24,10 @@ export function Shell() {
         matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const title = main.current?.querySelector('.page-title');
     if (!title) return;
+    // Keep the heading in the page's paint layer while neighboring sheets unfold.
     const entry = title.animate([
-      { opacity: .35, transform: `translateX(${Math.sign(current - from) * .3}em)` },
-      { opacity: 1, transform: 'none' },
+      { color: 'color-mix(in srgb, var(--ink) 35%, transparent)', left: `${Math.sign(current - from) * .3}em` },
+      { color: 'var(--ink)', left: '0em' },
     ], { duration: 260, easing: getComputedStyle(title).getPropertyValue('--ease') });
     return () => entry.cancel();
   }, [location.pathname, navigationType]);

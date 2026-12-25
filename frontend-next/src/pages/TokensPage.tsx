@@ -321,6 +321,7 @@ export function TokensPage() {
               onClick={() => choose(filter === group ? 'all' : group, query)}>
               <span className="leaf-arrival">
                 <span className="leaf-face">
+                  <span className="leaf-stone" aria-hidden="true" />
                   <b>{group === 'all' ? t('catalog.all') : collectionName(group, lang)}</b>
                   <small>{loading ? '·' : group === 'all' ? matches.length : matches.filter(row => row.group === group).length}</small>
                 </span>
