@@ -156,8 +156,12 @@
 .index-results .index-row:hover { color: var(--accent); }
 .index-results svg { flex: none; }
 .index-toggle, .index-scrim, .index-rail__close { display: none; }
-.manual-article { overflow-wrap: anywhere; animation: page-enter var(--dur-3) var(--ease) both; }
-.manual-article { padding-bottom: 78svh; }
+.manual-article {
+  position: relative;
+  overflow-wrap: anywhere;
+  animation: page-enter var(--dur-3) var(--ease) both;
+  padding-bottom: 78svh;
+}
 .chapter--root .chapter__head { display: none; }
 .chapter + .chapter { margin-top: 1.3rem; }
 .chapter__title { font: 1.38rem/1.5 var(--font-roster); }

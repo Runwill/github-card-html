@@ -3,6 +3,7 @@ import { LegacyEntryRedirect } from './components/LegacyEntryRedirect';
 import { RequireAuth } from './components/RequireAuth';
 import { DataProvider } from './context/DataContext';
 import { RootLayout } from './RootLayout';
+import { CardsPage } from './pages/CardsPage';
 import { AccessPage } from './pages/AccessPage';
 import { TokensPage } from './pages/TokensPage';
 import { ManualPage } from './pages/ManualPage';
@@ -33,6 +34,8 @@ export const router = createBrowserRouter([
           { path: 'roster', element: <SubjectsPage /> },
           { path: 'tokens', element: <TokensPage /> },
           { path: 'rules', element: <ManualPage /> },
+          { path: 'skills', element: <ManualPage key="skills" skills /> },
+          { path: 'cards', element: <CardsPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

@@ -942,11 +942,76 @@ async function testCatalog(browser) {
   }
 }
 
+async function testCollections(browser) {
+  const { context, page, errors } = await openPage(browser, { viewport: { width: 1320, height: 806 } });
+  const nav = route => page.locator(`.work-link[href$="/${route}"]`).click();
+  const index = page.locator('.chapter-slips button');
+  const dial = page.getByRole('slider');
+  const search = page.locator('.index-rail input');
+  const hand = page.locator('.hand-cards button');
+  try {
+    await enterPreview(page);
+    await nav('skills');
+    await page.waitForSelector('.skill-entry');
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(await index.count(), sample.skill.length);
+    assert.equal(await page.locator('.skill-copy').count(), 0);
+    await index.nth(6).click();
+    await page.waitForFunction(() => document.querySelector('.dial-number')?.textContent === '007');
+    await dial.press('End');
+    await page.waitForFunction(() => document.querySelector('.chapter-slips button:last-child[aria-current]'));
+    assert.equal(await dial.getAttribute('aria-valuetext'), await index.last().innerText());
+    await search.fill('chen');
+    await page.waitForFunction(() => document.querySelectorAll('.skill-entry').length === 2);
+    await search.fill('hu ming');
+    await page.waitForFunction(() => document.querySelectorAll('.skill-entry').length === 1);
+    assert.match(await page.locator('.skill-entry').innerText(), /君主技，/);
+    await search.fill('noSuchSkill');
+    await page.locator('.skill-article [role=status]').waitFor();
+    await search.fill('鸿志');
+    await page.locator('.skill-entry .chapter__body [data-term="狐鸣"]').dblclick();
+    await page.locator('.skill-entry.is-targeted h2').filter({ hasText: '狐鸣' }).waitFor();
+    await nav('cards');
+    await hand.first().waitFor();
+    await assertMotionEndStable(page, 'card entrance', '.cards-page');
+    assert.equal(await hand.count(), sample.card.length);
+    assert.match(await page.locator('.card-clauses').innerText(), /造成一点伤害/);
+    const first = page.locator('.hand-face').first();
+    const before = await first.boundingBox();
+    await hand.nth(1).hover();
+    await assertMotionEndStable(page, 'card preview', '.hand-face');
+    assert.deepEqual(await first.boundingBox(), before);
+    await page.locator('.card-clauses [data-term="dodge"]').dblclick();
+    await page.locator('.card-name h2').filter({ hasText: '闪' }).waitFor();
+    assert.match(await page.locator('.card-clauses').innerText(), /抵消之/);
+    await page.locator('.card-reference').click();
+    await page.locator('.card-name h2').filter({ hasText: '杀' }).waitFor();
+    assert.equal(await hand.first().getAttribute('aria-pressed'), 'true');
+    await hand.first().press('End');
+    await page.locator('.card-name h2').filter({ hasText: '普度众生' }).waitFor();
+    assert.match(await page.locator('.card-clauses').innerText(), /回复一点体力/);
+    await page.keyboard.press('/');
+    await page.locator('.query-field input').fill('hu ming');
+    await page.locator('.query-row').filter({ hasText: '狐鸣' }).first().click();
+    await page.locator('.skill-entry.is-targeted').waitFor();
+    await page.setViewportSize({ width: 371, height: 675 });
+    await page.locator('.index-toggle').click();
+    await search.fill('摸牌阶段');
+    await index.filter({ hasText: '泊心' }).first().click();
+    await page.locator('.index-rail.is-open').waitFor({ state: 'detached' });
+    assert.match(await page.locator('.skill-article').innerText(), /泊心/);
+    assert.deepEqual(errors, []);
+    console.log('ok - skill dial, filters, deep links, card rules, hover, keyboard, mobile');
+  } finally { await context.close(); }
+}
+
 async function testViewportMatrix(browser) {
   const sizes = [[320, 675], [371, 675], [675, 371], [1180, 692], [1180, 734], [1872, 1086], [1912, 948]];
   const routes = [
     ['roster', '.specimen'],
     ['rules', '.chapter:not(.chapter--root)'],
+    ['skills', '.skill-entry'],
+    ['cards', '.hand-face'],
     ['tokens', '.catalog-row'],
   ];
   try {
@@ -1007,6 +1072,7 @@ async function testViewportMatrix(browser) {
     await testSearchReaderAndRecords(browser);
     await testCrossPageMotion(browser);
     await testMobileIndex(browser);
+    await testCollections(browser);
     await testViewportMatrix(browser);
     console.log('browser checks passed');
   } finally {

@@ -127,7 +127,7 @@
 .specimen:active, .specimen-rack:active { cursor: grabbing; }
 .rack-foot { display: flex; justify-content: center; }
 .rack-pager { gap: 1.6em; font: .88rem var(--font-mono); }
-.rack-pager .tool-btn { width: 2.75rem; }
+.rack-pager .tool-btn { width: var(--pager-target, 2.75rem); }
 .rack-pager svg { width: 1.5rem; height: 1.5rem; transition: transform var(--dur-2) var(--ease); }
 .rack-pager button:first-child { --step: -.3em; }
 .rack-pager button:last-child { --step: .3em; }

@@ -4,6 +4,11 @@ import type { Chapter } from '../lib/types';
 
 const turn = Math.PI * 2;
 
+function readingInset(section: HTMLElement) {
+  return parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)
+    + parseFloat(getComputedStyle(section).scrollMarginTop) + 1;
+}
+
 // A flat engraved dial. Keep the light fixed while the scale turns with the document.
 function engrave(canvas: HTMLCanvasElement, chapters: Chapter[], radius: number) {
   const size = Math.ceil(2 * radius * Math.min(2.5, Math.max(1.5, devicePixelRatio)));
@@ -49,6 +54,18 @@ function engrave(canvas: HTMLCanvasElement, chapters: Chapter[], radius: number)
     c.restore();
   }
 
+  // Sparse collections still need intermediate marks while dragging between entries.
+  if (chapters.length < 60) {
+    const divisions = Math.ceil(100 / chapters.length);
+    c.save();
+    c.fillStyle = ink;
+    c.globalAlpha = .45;
+    for (let i = 0; i < chapters.length * divisions; i++) {
+      if (i % divisions) c.fillRect(362, -.7, 17, 1.4);
+      c.rotate(turn / (chapters.length * divisions));
+    }
+    c.restore();
+  }
   chapters.forEach((chapter, i) => {
     c.save();
     c.rotate(i * turn / chapters.length);
@@ -61,7 +78,9 @@ function engrave(canvas: HTMLCanvasElement, chapters: Chapter[], radius: number)
   });
 }
 
-export function ChapterDial({ chapters, count }: { chapters: Chapter[]; count: number }) {
+export function ChapterDial({ chapters, count, onPosition }: {
+  chapters: Chapter[]; count: number; onPosition: (index: number) => void;
+}) {
   const { theme, t } = usePreferences();
   const ref = useRef<HTMLCanvasElement>(null);
 
@@ -105,21 +124,26 @@ export function ChapterDial({ chapters, count }: { chapters: Chapter[]; count: n
       dial.style.setProperty('--reading-angle', -position * angle + 'rad');
       dial.setAttribute('aria-valuenow', String(i + 1));
       dial.setAttribute('aria-valuetext', chapters[i].text);
+      onPosition(i);
       container.closest('.index-rail')!.querySelector('.dial-number')!.textContent = String(i + 1).padStart(3, '0');
     };
     const measure = () => {
       radius = dial.offsetWidth / 2;
       if (!radius) return;
       engrave(dial, chapters, radius);
-      const top = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)
-        + parseFloat(getComputedStyle(sections[0]).scrollMarginTop);
-      stops = sections.map(el => Math.max(0, el.getBoundingClientRect().top + scrollY - top - 1));
+      // A transformed article can be mid-entrance when the observer first runs.
+      const inset = readingInset(sections[0]);
+      let origin = 0;
+      for (let parent: HTMLElement | null = article; parent; parent = parent.offsetParent as HTMLElement | null) {
+        origin += parent.offsetTop;
+      }
+      stops = sections.map(el => Math.max(0, origin + el.offsetTop - inset));
       update();
     };
     const seek = (step: number) => {
       const value = Math.max(0, Math.min(step, stops.length - 1));
       const i = Math.floor(value);
-      window.scrollTo(0, stops[i] + ((stops[i + 1] ?? stops[i]) - stops[i]) * (value - i));
+      window.scrollTo(0, Math.ceil(stops[i] + ((stops[i + 1] ?? stops[i]) - stops[i]) * (value - i)));
     };
     const down = (e: PointerEvent) => {
       if (e.button || !e.isPrimary) return;
@@ -127,7 +151,8 @@ export function ChapterDial({ chapters, count }: { chapters: Chapter[]; count: n
       start = { y: e.clientY, step: position };
     };
     const move = (e: PointerEvent) => {
-      if (start && dial.hasPointerCapture(e.pointerId)) seek(start.step + (start.y - e.clientY) / (radius * angle));
+      const stepSize = Math.min(radius * angle, radius / 5);
+      if (start && dial.hasPointerCapture(e.pointerId) && stepSize) seek(start.step + (start.y - e.clientY) / stepSize);
     };
     const up = () => { start = null; };
     const key = (e: KeyboardEvent) => {
@@ -159,7 +184,7 @@ export function ChapterDial({ chapters, count }: { chapters: Chapter[]; count: n
       dial.removeEventListener('lostpointercapture', up);
       dial.removeEventListener('keydown', key);
     };
-  }, [chapters, theme]);
+  }, [chapters, theme, onPosition]);
 
   return (
     <div className="chapter-dial">

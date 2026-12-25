@@ -13,8 +13,8 @@ interface WorkItem {
 
 const WORK_ITEMS: WorkItem[] = [
   { id: 'term', key: 'nav.term', to: '/rules' },
-  { id: 'skill', key: 'nav.skill', legacyPanel: 'panel_skill' },
-  { id: 'card', key: 'nav.card', legacyPanel: 'panel_card' },
+  { id: 'skill', key: 'nav.skill', to: '/skills' },
+  { id: 'card', key: 'nav.card', to: '/cards' },
   { id: 'character', key: 'nav.character', to: '/roster' },
   { id: 'draft', key: 'nav.draft', legacyPanel: 'panel_draft' },
   { id: 'tokens', key: 'nav.tokens', to: '/tokens' },
@@ -23,10 +23,7 @@ const WORK_ITEMS: WorkItem[] = [
 ];
 
 function activeWork(pathname: string): string {
-  if (pathname.startsWith('/tokens')) return 'tokens';
-  if (pathname.startsWith('/rules')) return 'term';
-  if (pathname.startsWith('/roster')) return 'character';
-  return '';
+  return WORK_ITEMS.find(item => item.to === pathname.replace(/\/$/, ''))?.id ?? '';
 }
 
 export function SiteHeader({ onSearch, searchOpen }: { onSearch: () => void; searchOpen: boolean }) {

@@ -96,10 +96,12 @@
     },
     "panel_skill": [
       { "keys": ["搜索框"], "desc": "help.skill.search" },
+      { "keys": ["新版 · 玉环"], "desc": "help.skill.dial" },
       { "keys": ["Ctrl"], "desc": "help.skill.copy" },
       { "keys": ["单击 / 双击标签"], "desc": "help.skill.dynamic" }
     ],
     "panel_card": [
+      { "keys": ["新版 · ← / →"], "desc": "help.card.browse" },
       { "keys": ["单击 / 双击标签"], "desc": "help.card.dynamic" }
     ],
     "panel_character": [

@@ -8,7 +8,7 @@ import { collectionName, type Chapter } from '../lib/types';
 import { tokenDetailUrl } from '../lib/tokenDetail';
 import { Icon } from './Icon';
 
-type GroupId = 'character' | 'chapter' | 'term';
+type GroupId = 'character' | 'chapter' | 'skill' | 'card' | 'term';
 
 interface SearchEntry {
   id: string;
@@ -19,7 +19,7 @@ interface SearchEntry {
   to: string;
 }
 
-const GROUPS: GroupId[] = ['character', 'chapter', 'term'];
+const GROUPS: GroupId[] = ['character', 'skill', 'card', 'chapter', 'term'];
 
 function chapterParent(chapters: Chapter[], index: number, lang: 'zh' | 'en'): string {
   const chapter = chapters[index];
@@ -63,6 +63,23 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
         to: `/roster?character=${encodeURIComponent(String(person.id))}`,
       });
     });
+
+    if (needle) {
+      data.skills.forEach(skill => {
+        const owners = skill.role?.map(role => data.people.find(p => p.id === Number(role.id))?.displayName);
+        add({
+          id: 'skill-' + skill._id, group: 'skill', title: skill.displayName || skill.name,
+          subtitle: owners?.filter(Boolean).join(' · ') || '',
+          keywords: [skill.name, skill.pyLabel, skill.pyLabelAbbr].join(' '),
+          to: '/skills?at=' + encodeURIComponent(skill._id),
+        });
+      });
+      data.cards.forEach(card => add({
+        id: 'card-' + card._id, group: 'card', title: card.cn || card.en, subtitle: card.type || '',
+        keywords: [card.en, card.pyLabel, card.pyAbbr, card.py].join(' '),
+        to: '/cards?at=' + encodeURIComponent(card.en),
+      }));
+    }
 
     data.chapters.forEach((chapter, index) => {
       add({

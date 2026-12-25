@@ -1,0 +1,196 @@
+/* The skill index shares the manual's dial and mobile contents drawer. */
+.skill-heading, .hand-heading, .card-name, .skill-entry header, .skill-owners {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .5em 1.35em;
+  color: var(--ink-soft);
+}
+.skill-heading, .hand-heading { font: 1.14rem/1.4 var(--font-index); }
+.skill-scroll {
+  margin-left: var(--dial-reach);
+  padding: .3rem .6rem 1rem 0;
+  grid-auto-rows: auto;
+  align-content: start;
+  overflow: hidden auto;
+  pointer-events: auto;
+}
+.skill-scroll .index-row { margin: 0; max-width: 100%; min-height: 2.8rem; --leader: 1.65rem; }
+.skill-entry header { position: relative; }
+.skill-entry h2 { color: var(--ink); font: 2.1rem/1.25 var(--font-roster); }
+.skill-owners { gap: .25em 1em; font: 1.05rem/1.6 var(--font-index); color: var(--engraving); }
+.skill-owners small { padding-inline-start: .4em; font: .78em var(--font-mono); }
+.skill-article .skill-entry { padding-block: 0; }
+.skill-article .skill-entry + .skill-entry { margin-top: 2.35rem; }
+.skill-article .chapter__body { margin-top: .65rem; }
+.skill-copy {
+  margin-left: auto;
+  font: .85rem/2 var(--font-sans);
+  color: var(--accent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-1);
+}
+.skill-article[data-control=true] .skill-entry:hover .skill-copy, .skill-copy:is(:focus-visible,[data-result]) {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .skill-copy { opacity: 1; pointer-events: auto; }
+}
+@media (max-width: 980px) {
+  .skill-heading .page-title, .skill-entry h2 { font-size: 1.7rem; }
+  .skill-article .skill-entry + .skill-entry { margin-top: 1.6rem; }
+}
+
+/* Fixed hit slots with a shared fan pivot. Only the paper inside a slot lifts. */
+.cards-page {
+  --hand-height: clamp(17rem, 40svh, 25rem);
+  --spread: 6deg;
+  --draw: 2.1rem;
+  --card-ink: var(--engraving);
+  --lead: clamp(3.5rem, 12svh, 9rem);
+}
+.hand { min-width: 0; }
+.hand-cards {
+  display: flex;
+  position: relative;
+  isolation: isolate;
+  padding: calc(var(--lead) + var(--draw)) 10% max(2.65rem, calc(var(--lead) * .72));
+}
+.hand-cards:has(button:nth-child(4)) {
+  overflow: auto hidden;
+  scrollbar-width: thin;
+}
+.hand-cards button {
+  --angle: 0deg;
+  --offset: 0rem;
+  --lift: 0rem;
+  --sheet: var(--jade);
+  --print: var(--card-ink);
+  position: relative;
+  height: var(--hand-height);
+  min-width: 29%;
+  flex: 1;
+  outline-offset: -.25em;
+}
+.hand-cards button:first-child:not(:only-child) { --angle: calc(-1 * var(--spread)); --offset: 1rem; }
+.hand-cards button:last-child:not(:only-child) { --angle: var(--spread); --offset: 1rem; }
+.hand-deal, .hand-face {
+  position: absolute;
+  pointer-events: none;
+}
+.hand-deal {
+  inset: 0;
+  animation: deal calc(380ms + var(--slot) * 85ms) cubic-bezier(.2,.7,.2,.86) backwards;
+}
+.hand-face {
+  display: grid;
+  place-items: center;
+  padding-bottom: calc(var(--hand-height) * .12);
+  inset-inline: -8%;
+  height: 100%;
+  rotate: var(--angle);
+  top: calc(var(--offset) - var(--lift));
+  color: var(--print);
+  background: linear-gradient(135deg, var(--glint) -50%, transparent 60%), var(--sheet);
+  border-radius: .3rem;
+  box-shadow: inset 1px 1px var(--glint), inset -1px -1px var(--shade),
+    .05rem .13rem var(--jade-edge), .12rem .24rem var(--jade-deep),
+    -.55rem .9rem 1.6rem -.5rem var(--shade);
+  transition: top 240ms cubic-bezier(.22,.68,.32,.86), color var(--dur-2), background-color var(--dur-2);
+}
+.hand-face::before, .hand-face::after {
+  position: absolute;
+  content: "";
+  inset: .58rem;
+  border: 1px solid color-mix(in srgb, currentColor 39%, transparent);
+  border-radius: .15rem;
+}
+.hand-face::after { inset: .78rem; border-color: var(--glint); }
+.hand-title {
+  writing-mode: vertical-rl;
+  font: 2.5rem/1.2 var(--font-roster);
+  max-height: 75%;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px var(--glint);
+}
+.hand-mark {
+  position: absolute;
+  bottom: 9%;
+  width: 68%;
+  aspect-ratio: 144/52;
+  background: color-mix(in srgb, currentColor 44%, transparent);
+  mask: url(../assets/folio-cloud.svg) center / contain no-repeat;
+}
+@media (hover: hover) {
+  .hand-cards button:where(:hover) { --lift: calc(var(--draw) * .42); --print: var(--ink); }
+}
+.hand-cards button:where(:focus-visible) { --lift: calc(var(--draw) * .42); outline: none; }
+.hand-cards button:focus-visible .hand-face { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
+.hand-cards button[aria-pressed=true] {
+  --lift: var(--draw);
+  --sheet: var(--jade-lit);
+  --print: var(--accent);
+}
+.hand-cards button:active { --sheet: var(--jade-edge); }
+@keyframes deal {
+  from { left: calc(var(--slot) * -80%); top: 1.6rem; }
+  94%, to { left: 0; top: 0; }
+}
+.card-reading { min-width: 0; padding-top: var(--lead); overflow-wrap: anywhere; }
+.card-heading {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .5rem;
+  padding-bottom: 1.45rem;
+}
+.card-heading::after {
+  position: absolute;
+  content: "";
+  inset: auto 0 0;
+  height: 1px;
+  background: var(--ink);
+  animation: catalog-rule .58s var(--ease) backwards;
+}
+.card-name { font: 1.18rem/1.5 var(--font-index); color: var(--engraving); }
+.card-name h2 { font: 4rem/1.12 var(--font-roster); color: var(--ink); }
+.card-clauses { font: 1.28rem/1.95 var(--font-index); color: var(--ink-soft); }
+.card-clauses > :is(.manual-indent, div), .card-clauses > div > .manual-indent {
+  margin: 1.65rem 0 0;
+  padding: 0;
+  border: none;
+}
+.card-clauses .manual-padding { color: var(--ink); }
+.card-clauses .manual-indent .manual-indent { border-color: var(--accent); }
+.card-reference { display: flex; gap: .4em; align-items: center; color: var(--engraving); }
+.card-reference:hover { color: var(--accent); }
+.card-name, .card-clauses > * {
+  --turn: 1;
+  position: relative;
+  animation: catalog-turn .46s var(--ease) backwards;
+}
+.card-clauses > :nth-child(2) { animation-delay: 60ms; }
+.card-clauses > :nth-child(3) { animation-delay: 120ms; }
+@media (max-width: 980px) {
+  .cards-page { --lead: 2rem; --hand-height: 13rem; --spread: 4deg; --draw: 1.25rem; }
+  .hand { max-width: 29rem; margin-inline: auto; }
+  .hand-title { font-size: 1.65rem; }
+  .card-reading { max-width: 36rem; margin-inline: auto; }
+  .card-name h2 { font-size: 2.75rem; }
+  .card-clauses { font-size: 1.1rem; }
+}
+@media (max-width: 520px) {
+  .cards-page { --lead: 1.5rem; --hand-height: 10.5rem; --draw: .95rem; }
+  .hand-heading .page-title, .card-name h2 { font-size: 2rem; }
+  .hand-title { font-size: 1.32rem; }
+  .card-name { font-size: 1rem; gap: .5em; }
+  .card-heading .rack-pager { --pager-target: 2rem; }
+  .card-heading { padding-bottom: .85rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hand-deal, .card-name, .card-clauses > * { animation: none; }
+}

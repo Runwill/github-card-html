@@ -2,7 +2,6 @@ import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type MouseEv
 import { useLocation, useNavigate } from 'react-router-dom';
 import { tokenDetailUrl } from '../lib/tokenDetail';
 import { useData } from '../context/DataContext';
-import { usePreferences } from '../context/PreferencesContext';
 import type { ResolvedNode, TokenRef } from '../lib/types';
 
 function classTokens(node: ResolvedNode): string[] {
@@ -65,7 +64,6 @@ function useTokenActions(root: ResolvedNode) {
   const navigate = useNavigate();
   const location = useLocation();
   const { data } = useData();
-  const { theme } = usePreferences();
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), [root, location.key]);
 
@@ -75,13 +73,8 @@ function useTokenActions(root: ResolvedNode) {
         const person = data.people.find(item => item._id === token.id);
         if (person) return navigate(`/roster?character=${person.id}`);
       } else if (token.kind === 'skill' || token.kind === 'card') {
-        if (!data.offline) {
-          const locator = token.kind === 'skill'
-            ? { method: 'class', panelId: 'panel_skill', className: token.en }
-            : { method: 'tag', panelId: 'panel_card', key: token.en };
-          window.location.assign('/index.html?' + new URLSearchParams({ tokenLocator: JSON.stringify(locator), theme }));
-          return;
-        }
+        const key = token.kind === 'skill' ? token.id : token.en;
+        return navigate(`/${token.kind}s?at=${encodeURIComponent(key)}`);
       } else {
         // A termed part shares its owner's detail id, but has its own definition.
         const index = data.chapters.findIndex(chapter => hasDefinition(chapter.node, token.en)
@@ -93,7 +86,8 @@ function useTokenActions(root: ResolvedNode) {
         }
       }
     }
-    window.open(tokenDetailUrl(token.collection, token.id, location.pathname === '/rules' ? 'panel_term' : 'panel_character'), '_blank', 'noopener');
+    const source = { '/rules': 'panel_term', '/skills': 'panel_skill', '/cards': 'panel_card' }[location.pathname];
+    window.open(tokenDetailUrl(token.collection, token.id, source ?? 'panel_character'), '_blank', 'noopener');
   };
 
   return (token: TokenRef) => ({

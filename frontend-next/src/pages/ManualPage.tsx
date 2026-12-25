@@ -3,6 +3,8 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import { ChapterDial } from '../components/ChapterDial';
 import { Icon } from '../components/Icon';
 import { NodeView, PlainNodes } from '../components/NodeView';
+import { SkillArticle, skillChapters } from '../components/SkillArticle';
+import { ERA_KEYS } from '../lib/i18n';
 import { ErrorView, LoadingView } from '../components/PageState';
 import { useData } from '../context/DataContext';
 import { usePreferences } from '../context/PreferencesContext';
@@ -22,32 +24,37 @@ const IndexRail = memo(function IndexRail({
   open,
   onClose,
   initialQuery,
-  activeId,
   sample,
+  skillFilter,
 }: {
   chapters: Chapter[];
   open: boolean;
   onClose: () => void;
   initialQuery: string;
-  activeId: string | null;
   sample: boolean;
+  skillFilter?: { query: string; change: (value: string) => void };
 }) {
   const { t } = usePreferences();
-  const [query, setQuery] = useState(initialQuery);
+  const { data, switchEra, switching } = useData();
+  const [localQuery, setLocalQuery] = useState(initialQuery);
+  const { query, change: setQuery } = skillFilter ?? { query: localQuery, change: setLocalQuery };
   const needle = fold(query);
 
   useEffect(() => {
-    setQuery(initialQuery);
+    setLocalQuery(initialQuery);
   }, [initialQuery]);
 
   const outline = useMemo(() => chapters.map((chapter, index) => ({
     chapter, index, key: chapter.srcId ?? String(index),
   })), [chapters]);
   const roots = outline.filter(row => row.chapter.level === 1);
-  const position = outline.findIndex(row => row.key === activeId);
+  const [reading, setReading] = useState(0);
+  let position = Math.min(reading, outline.length - 1);
+  while (position > 0 && outline[position].chapter.level > 2) position--;
+  const activeId = outline[position]?.key;
   const root = roots.filter(row => row.index <= position).at(-1) ?? roots[0];
   const nextRoot = roots.find(row => row.index > (root?.index ?? -1));
-  const rows = needle
+  const rows = skillFilter ? outline : needle
     ? outline.filter(row => row.chapter.index.includes(needle))
     : outline.filter(row => row.chapter.level === 2 && row.index > (root?.index ?? -1)
       && row.index < (nextRoot?.index ?? chapters.length));
@@ -56,24 +63,43 @@ const IndexRail = memo(function IndexRail({
     if (open) onClose();
   };
 
+  // The full list stays in order, even when more entries exist than fit along the arc.
+  const longIndex = skillFilter && rows.length > 12;
+  useEffect(() => {
+    if (!longIndex) return;
+    const current = document.querySelector<HTMLElement>('.skill-scroll [aria-current]');
+    if (!current) return;
+    const list = current.parentElement!;
+    if (current.offsetTop < list.scrollTop || current.offsetTop + current.offsetHeight > list.scrollTop + list.clientHeight) {
+      list.scrollTop = current.offsetTop - (list.clientHeight - current.offsetHeight) / 2;
+    }
+  }, [longIndex, activeId]);
+
   return (
     <aside className={`index-rail${open ? ' is-open' : ''}`} id="manual-index"
       aria-label={t('rules.toc')} role={open ? 'dialog' : undefined} aria-modal={open || undefined}>
       <div className="index-rail__head">
-        <div className="reading-tabs" role="group" aria-label={t('rules.tocSections')}>
+        {skillFilter && data ? (
+          <div className="skill-heading">
+            <h1 className="page-title">{t('nav.skill')}</h1>
+            {sample ? <span>{t(ERA_KEYS[data.era])}</span> :
+              <button type="button" className="era-button" disabled={switching} aria-label={t('roster.nextEra')}
+                onClick={() => void switchEra((data.era + 1) % ERA_KEYS.length)}>{t(ERA_KEYS[data.era])}</button>}
+          </div>
+        ) : <div className="reading-tabs" role="group" aria-label={t('rules.tocSections')}>
           {roots.map(row => (
             <button type="button" key={row.key} aria-pressed={root === row} onClick={() => {
               setQuery('');
               choose(row);
             }}>{row.chapter.text}</button>
           ))}
-        </div>
+        </div>}
         <button type="button" className="icon-button index-rail__close" onClick={onClose} aria-label={t('rules.tocClose')}>
           <Icon name="x" size={18} />
         </button>
       </div>
       <nav className="index-rail__list" aria-label={t('rules.toc')}>
-        {needle ? (
+        {needle && !skillFilter ? (
           <div className="index-results" key={needle}>
             {rows.map(row => (
               <button key={row.key} className="index-row" type="button" onClick={() => choose(row)}>
@@ -85,8 +111,8 @@ const IndexRail = memo(function IndexRail({
           </div>
         ) : (
           <>
-            {chapters.length > 0 && <ChapterDial chapters={chapters} count={rows.length} />}
-            <div className="chapter-slips" key={root?.key}>
+            {chapters.length > 0 && <ChapterDial chapters={chapters} count={rows.length} onPosition={setReading} />}
+            <div className={longIndex ? 'chapter-slips skill-scroll' : 'chapter-slips'} key={root?.key}>
               {rows.map((row, i) => (
                 <button key={row.key} className="index-row" type="button"
                   aria-current={row.key === activeId || (i === 0 && position <= (root?.index ?? -1)) ? 'location' : undefined}
@@ -100,8 +126,8 @@ const IndexRail = memo(function IndexRail({
       </nav>
       <label className="index-rail__search subject-search">
         <Icon name="search" size={15} />
-        <input type="search" value={query} placeholder={t('rules.searchPlaceholder')}
-          aria-label={t('rules.search')} autoComplete="off" spellCheck={false}
+        <input type="search" value={query} placeholder={t(skillFilter ? 'skills.search' : 'rules.searchPlaceholder')}
+          aria-label={t(skillFilter ? 'skills.search' : 'rules.search')} autoComplete="off" spellCheck={false}
           onChange={event => setQuery(event.target.value)} />
         {query && <button type="button" className="subject-search__clear" onClick={() => setQuery('')} aria-label={t('roster.filter.clear')}>
           <Icon name="x" size={14} />
@@ -109,7 +135,8 @@ const IndexRail = memo(function IndexRail({
       </label>
       <div className="reading-meta">
         <span className={sample ? 'is-offline' : undefined}>{t(sample ? 'source.sample' : 'source.connected')}</span>
-        <span>{!needle && <><span className="dial-number" /> / </>}{t('rules.sectionCount', { count: needle ? rows.length : chapters.length })}</span>
+        <span>{chapters.length > 0 && (!needle || skillFilter) && <><span className="dial-number" /> / </>}
+          {t(skillFilter ? 'skills.count' : 'rules.sectionCount', { count: needle ? rows.length : chapters.length })}</span>
       </div>
     </aside>
   );
@@ -149,22 +176,30 @@ const ManualArticle = memo(function ManualArticle({
   );
 });
 
-export function ManualPage() {
+export function ManualPage({ skills = false }: { skills?: boolean }) {
   const { data, status, source, retry } = useData();
   const { t } = usePreferences();
   const location = useLocation();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const atParam = searchParams.get('at');
   const qParam = searchParams.get('q') ?? '';
+  const entries = useMemo(() => skills && data ? skillChapters(data) : [], [skills, data]);
+  const matches = useMemo(() => {
+    const needle = fold(qParam);
+    return needle ? entries.filter(entry => entry.index.includes(needle)) : entries;
+  }, [entries, qParam]);
+  function filterSkills(value: string) {
+    setSearchParams(value ? { q: value } : {}, { replace: true });
+    window.scrollTo(0, 0);
+  }
   const [indexOpen, setIndexOpen] = useState(false);
   const [targetId, setTargetId] = useState<string | null>(null);
-  const [activeId, setActiveId] = useState<string | null>(null);
   const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    document.title = 'Document丨' + t('nav.term');
-  }, [t]);
+    document.title = 'Document丨' + t(skills ? 'nav.skill' : 'nav.term');
+  }, [skills, t]);
 
   useEffect(() => {
     if (!indexOpen) return;
@@ -229,38 +264,8 @@ export function ManualPage() {
   }, [status, data, atParam, location.key, location.state]);
 
   useEffect(() => {
-    if (qParam && window.innerWidth <= 980) setIndexOpen(true);
-  }, [qParam, location.key]);
-
-  useEffect(() => {
-    if (status !== 'ready' || !data) return;
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const header = document.querySelector<HTMLElement>('.site-header')?.offsetHeight ?? 0;
-      const threshold = header + 32 + (toggleRef.current?.offsetHeight ?? 0);
-      const sections = document.querySelectorAll<HTMLElement>(
-        '.chapter--level-1:not(.chapter--root), .chapter--level-2',
-      );
-      let current: string | null = null;
-      for (const section of sections) {
-        if (section.getBoundingClientRect().top <= threshold) current = section.id.replace(/^chapter-/, '');
-        else break;
-      }
-      setActiveId((value) => (value === current ? value : current));
-    };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll, { passive: true });
-    update();
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
-      if (frame) cancelAnimationFrame(frame);
-    };
-  }, [status, data]);
+    if (!skills && qParam && window.innerWidth <= 980) setIndexOpen(true);
+  }, [skills, qParam, location.key]);
 
   useEffect(() => () => {
     if (highlightTimer.current) clearTimeout(highlightTimer.current);
@@ -275,7 +280,7 @@ export function ManualPage() {
   if (status === 'error' || !data) return <ErrorView onRetry={() => { void retry(); }} />;
 
   return (
-    <div className="page manual-page">
+    <div className={skills ? 'page manual-page skill-page' : 'page manual-page'}>
       <div className="frame">
         <button
           ref={toggleRef}
@@ -285,7 +290,7 @@ export function ManualPage() {
           aria-controls="manual-index"
           onClick={() => setIndexOpen((value) => !value)}
         >
-          <span>{t('nav.term')}</span>
+          <span>{t(skills ? 'nav.skill' : 'nav.term')}</span>
           <Icon name="menu" size={17} />
           {indexOpen ? t('rules.tocClose') : t('rules.tocOpen')}
         </button>
@@ -299,14 +304,15 @@ export function ManualPage() {
         />
         <div className="manual-layout">
           <IndexRail
-            chapters={data.chapters}
+            chapters={skills ? matches : data.chapters}
+            skillFilter={skills ? { query: qParam, change: filterSkills } : undefined}
             open={indexOpen}
             onClose={closeIndex}
             initialQuery={qParam}
             sample={source === 'sample'}
-            activeId={activeId}
           />
-          <ManualArticle chapters={data.chapters} targetId={targetId} />
+          {skills ? <SkillArticle chapters={matches} targetId={targetId} /> :
+            <ManualArticle chapters={data.chapters} targetId={targetId} />}
         </div>
       </div>
     </div>

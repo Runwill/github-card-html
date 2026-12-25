@@ -4,6 +4,8 @@ import { tokenDetailUrl } from '../lib/tokenDetail';
 
 const LEGACY_PANEL_ROUTES: Record<string, string> = {
   panel_term: '/rules',
+  panel_skill: '/skills',
+  panel_card: '/cards',
   panel_character: '/roster',
 };
 
