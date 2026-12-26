@@ -14,7 +14,7 @@ import { ErrorView, LoadingView } from '../components/PageState';
 import { useData } from '../context/DataContext';
 import { usePreferences } from '../context/PreferencesContext';
 import { ERA_KEYS } from '../lib/i18n';
-import { fold } from '../lib/library';
+import { factionLabel, fold } from '../lib/library';
 import type { Person, ResolvedNode } from '../lib/types';
 
 function readStars(): Set<number> {
@@ -43,12 +43,6 @@ function HealthMarks({ current, limit, label, mark, lostMark }: {
       </span>
     </div>
   );
-}
-
-function factionLabel(key: string): string {
-  if (key === '朱雀') return '赤';
-  if (key === '青龙' || key === '青龍') return '青';
-  return key;
 }
 
 export function SubjectsPage() {

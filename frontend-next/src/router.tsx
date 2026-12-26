@@ -13,6 +13,14 @@ import { SubjectsPage } from './pages/SubjectsPage';
 
 const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
 
+// Start the shared camera as soon as navigation commits, before React mounts the long article.
+function followManualRoute(page: HTMLDivElement) {
+  return router.subscribe(({ location }) => {
+    const path = location.pathname.replace(/\/$/, '').split('/').pop();
+    if (path === 'skills' || path === 'rules') page.dataset.camera = path;
+  });
+}
+
 const workspace = (
   <RequireAuth>
     <DataProvider>
@@ -33,8 +41,8 @@ export const router = createBrowserRouter([
         children: [
           { path: 'roster', element: <SubjectsPage /> },
           { path: 'tokens', element: <TokensPage /> },
-          { path: 'rules', element: <ManualPage /> },
-          { path: 'skills', element: <ManualPage key="skills" skills /> },
+          { path: 'rules', element: <ManualPage ref={followManualRoute} /> },
+          { path: 'skills', element: <ManualPage ref={followManualRoute} skills /> },
           { path: 'cards', element: <CardsPage /> },
         ],
       },

@@ -401,7 +401,7 @@
 /* Fade the canvas over each moving item, leaving gaps and scroll areas clear. */
 .catalog-row::after, .catalog-field::after, .catalog-field form::after,
 .catalog-word h2::after, .catalog-source p::after, .catalog-tools::after,
-.card-name::after, .card-clauses > *::after {
+.hand-types::after, .card-name::after, .card-clauses > *::after {
   content: "";
   position: absolute;
   inset: 0;

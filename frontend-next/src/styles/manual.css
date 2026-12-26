@@ -15,7 +15,7 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto auto;
 }
-.index-rail__head { display: flex; justify-content: space-between; align-items: center; }
+.index-rail__head { display: flex; justify-content: space-between; align-items: center; min-height: 3rem; }
 .index-rail__head .reading-tabs { gap: 2rem; }
 .index-rail__head button[aria-pressed] { position: relative; }
 .index-rail__head button[aria-pressed]::before {
@@ -31,6 +31,16 @@
 .index-rail__head button[aria-pressed=true]::before { transform: scaleX(1); }
 .index-rail__search { font-size: .87rem; }
 .index-rail__list {
+  --dial-radius: max(58cqw, 65cqh);
+  --dial-reach: clamp(36cqw, 100cqw - 11.75rem, 54cqw);
+  /* The program dial bleeds to the viewport edge. Anchor the skill group to the text column. */
+  --seal-field: calc(100cqw - var(--bleed));
+  --seal-gap: 1.35rem;
+  --seal-band: calc(var(--seal-gap) + 2.75rem);
+  --seal-size: max(0px, min(.68 * var(--seal-field), 70cqh, 86cqh - var(--seal-band)));
+  --seal-x: calc(var(--bleed) + .31 * var(--seal-field));
+  --seal-dy: min(clamp(-1.5rem, 8rem - 25cqh, 0px), (100cqh - var(--seal-size)) / 2 - var(--seal-band));
+  --seal-edge: calc(var(--seal-x) + var(--seal-size) / 2);
   min-height: 0;
   position: relative;
   margin: 1.4rem 0 1rem calc(-1 * var(--bleed));
@@ -40,23 +50,27 @@
   position: absolute;
   inset: 0;
   overflow: clip;
-  mask-image: linear-gradient(transparent, black 21%, black 79%, transparent);
-  animation: draw-dial .75s var(--ease) both;
+  --journey: 680ms cubic-bezier(.26, .07, .23, 1);
+  mask-image: linear-gradient(transparent, black 12%, black 88%, transparent);
+  transition: opacity var(--dur-2);
+  animation: draw-dial .75s var(--ease) backwards;
 }
 @keyframes draw-dial {
   from { opacity: 0; translate: -5% 0; }
   to { opacity: 1; translate: 0 0; }
 }
-.chapter-dial::before, .chapter-dial canvas {
+.index-rail__list[data-searching=true] .chapter-dial { opacity: 0; }
+.dial-stone {
   position: absolute;
   width: calc(2 * var(--dial-radius));
   aspect-ratio: 1;
   top: calc(50% - var(--dial-radius));
   left: calc(var(--dial-reach) - 2 * var(--dial-radius));
   border-radius: 50%;
-}
-.chapter-dial::before {
-  content: "";
+  /* Keep the carved edge and masked imprint at the same raster scale when motion ends. */
+  will-change: transform;
+  transform: translate(0, 0) scale(1);
+  transition: transform var(--journey);
   background:
     radial-gradient(closest-side, var(--canvas) 34%, var(--shade) 37%, var(--jade-deep) 38%, var(--jade-edge) 39%,
       var(--glint) 40%, transparent 42%, transparent 74%, var(--glint) 76%, var(--shade) 77%, transparent 79%,
@@ -65,14 +79,54 @@
   box-shadow: .2rem .25rem var(--jade-edge), .4rem .55rem var(--jade-deep), .8rem 1.25rem 1.8rem -.45rem var(--shade);
 }
 .chapter-dial canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  transform: rotate(0deg);
   rotate: var(--reading-angle, 0rad);
-  transition: rotate var(--dur-2) var(--ease);
+  transition: transform var(--journey), rotate var(--dur-2) var(--ease), opacity .28s var(--ease);
   touch-action: none;
   cursor: grab;
 }
-.chapter-dial canvas:active { transition: none; cursor: grabbing; }
+.dial-ticks { pointer-events: none; }
+.dial-stone:has(:active) canvas { transition: none; cursor: grabbing; }
+.skill-page .chapter-dial { pointer-events: none; }
+[data-camera=skills] .dial-stone {
+  transform: translate(calc(var(--seal-x) - var(--dial-reach) + var(--dial-radius)), var(--seal-dy))
+    scale(calc(var(--seal-size) / (2 * var(--dial-radius))));
+}
+[data-camera=skills] .dial-stone canvas { transform: rotate(34deg); }
+[data-camera=skills] .dial-ticks, [data-camera=skills] .dial-cursor { opacity: 0; transition-delay: 0s; }
+.dial-imprint {
+  position: absolute;
+  inset: 35%;
+  pointer-events: none;
+  mask: linear-gradient(116deg, black 30%, transparent 70%) 100% 100% / 400% 400% no-repeat;
+  transition: mask-position .16s ease-in;
+}
+[data-camera=skills] .dial-imprint {
+  mask-position: 0 0;
+  transition: mask-position .54s cubic-bezier(.37, .12, .37, .91) .24s;
+  @starting-style { mask-position: 100% 100%; }
+}
+.dial-imprint i {
+  position: absolute;
+  inset: 0;
+  background: var(--engraving);
+  mask: center / contain no-repeat;
+  opacity: 0;
+  will-change: transform;
+  transition: opacity .14s;
+}
+.dial-imprint [data-active=true] {
+  opacity: .88;
+  transition: opacity .23s ease-in-out .04s;
+}
 .dial-cursor {
   position: absolute;
+  transition: opacity var(--dur-2) .3s;
   top: 50%;
   right: calc(100% - var(--dial-reach) + var(--dial-radius) * .15);
   width: calc(.44 * var(--dial-radius));
@@ -97,6 +151,15 @@
   height: 100%;
   grid-auto-rows: minmax(0, 1fr);
   pointer-events: none;
+  transition: opacity .1s;
+}
+.manual-page:not(.skill-page) .chapter-slips {
+  animation: trace-row .36s cubic-bezier(.22, .58, .35, 1) .3s backwards;
+}
+[data-camera=rules].skill-page :is(.skill-seals, .chapter-slips),
+[data-camera=skills]:not(.skill-page) .chapter-slips {
+  opacity: 0;
+  pointer-events: none;
 }
 .chapter-slips .index-row {
   --leader: 2.45rem;
@@ -108,7 +171,7 @@
   font: 1.18rem/1.35 var(--font-index);
   color: var(--ink-soft);
   transition: color var(--dur-2);
-  animation: trace-row var(--dur-3) var(--ease) both;
+  animation: read-in var(--dur-3) var(--ease) backwards;
 }
 .chapter-slips span {
   position: relative;
@@ -118,7 +181,7 @@
   transform-origin: left center;
 }
 @keyframes trace-row {
-  from { opacity: 0; translate: -.8em 0; }
+  from { opacity: 0; translate: max(2rem, (var(--seal-edge) - var(--dial-reach)) / 3) 0; }
   to { opacity: 1; translate: 0 0; }
 }
 .chapter-slips span::before {
@@ -159,8 +222,12 @@
 .manual-article {
   position: relative;
   overflow-wrap: anywhere;
-  animation: page-enter var(--dur-3) var(--ease) both;
-  padding-bottom: 78svh;
+  animation: read-in .42s var(--ease) .1s backwards;
+  padding-bottom: max(78svh, calc(100svh - var(--site-header-h) - 1.75rem));
+}
+@keyframes read-in {
+  from { opacity: 0; translate: 0 .65rem; }
+  to { opacity: 1; translate: 0 0; }
 }
 .chapter--root .chapter__head { display: none; }
 .chapter + .chapter { margin-top: 1.3rem; }
@@ -245,7 +312,12 @@
   .index-toggle span { margin-right: auto; font: 1.12rem var(--font-roster); }
   .index-rail__head { gap: .45rem; }
   .index-rail__search { grid-row: 2; }
-  .index-rail__list { margin-block: .5rem; }
+  .index-rail__list {
+    --seal-size: max(0px, min(61cqw, 73cqh, 86cqh - var(--seal-band)));
+    --seal-x: min(34.5cqw, max(8rem, var(--seal-size) / 2 + 4.5cqw));
+    --seal-dy: min(0px, (100cqh - var(--seal-size)) / 2 - var(--seal-band));
+    margin-block: .5rem;
+  }
   .index-rail__head .reading-tabs { gap: 1.3rem; }
   .chapter { scroll-margin-top: 2.75rem; }
   .chapter--level-2 .chapter__title { font-size: 1.8rem; }

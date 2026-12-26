@@ -7,15 +7,95 @@
   color: var(--ink-soft);
 }
 .skill-heading, .hand-heading { font: 1.14rem/1.4 var(--font-index); }
-.skill-scroll {
-  margin-left: var(--dial-reach);
+.skill-seals {
+  position: absolute;
+  top: calc(50% + var(--seal-dy) + var(--seal-size) / 2 + var(--seal-gap));
+  left: var(--seal-x);
+  translate: -50% 0;
+  display: flex;
+  justify-content: safe center;
+  width: min(2 * var(--seal-x), max(17rem, var(--seal-size)));
+  gap: 1em;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  transition: opacity .1s;
+  animation: read-seals .34s var(--ease) .44s backwards;
+}
+@keyframes read-seals {
+  from { opacity: 0; translate: -50% .35em; }
+  to { opacity: 1; translate: -50% 0; }
+}
+:is(.skill-seals, .hand-types) button {
+  flex: none;
+  position: relative;
+  min-width: min(2.55rem, 18.5%);
+  min-height: 2.75rem;
+  color: var(--ink-mute);
+  font: 1.24rem/1.25 var(--font-index);
+  transition: color var(--dur-2);
+}
+:is(.skill-seals, .hand-types) button::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: .45em;
+  width: 1px;
+  background: currentColor;
+  transform-origin: top;
+  scale: 1 0;
+  transition: scale .28s var(--ease);
+}
+:is(.skill-seals, .hand-types) button:is(:hover, :focus-visible) { color: var(--ink); }
+:is(.skill-seals, .hand-types) button:is(:hover, :focus-visible)::before { scale: 1 .55; }
+:is(.skill-seals, .hand-types) button[aria-pressed=true] { color: var(--accent); }
+:is(.skill-seals, .hand-types) button[aria-pressed=true]::before { scale: 1 1; }
+:is(.skill-seals, .hand-types) button:active { color: var(--engraving); }
+:is(.skill-seals, .hand-types) button:focus-visible { outline-offset: -.2em; }
+.skill-page .chapter-slips {
+  margin-left: calc(var(--seal-edge) + max(.85rem, .2 * var(--seal-field) - 4.5rem));
+  align-content: center;
+  grid-auto-rows: minmax(0, min(3.2rem, 10%));
+}
+@media (min-width: 981px) {
+  .skill-page .chapter-slips:not(.skill-scroll) { padding-bottom: calc(-2 * var(--seal-dy)); }
+}
+.skill-page .chapter-slips .index-row {
+  margin: 0;
+  max-width: 100%;
+  --leader: 1.7rem;
+  animation-delay: .13s;
+}
+.skill-page .chapter-slips .index-row[aria-current] span { translate: .5em 0; scale: 1.1; }
+.skill-page .chapter-slips .index-row[aria-current] span::before { width: 1.05em; }
+.skill-page .chapter-slips > p { font-size: .88rem; color: var(--ink-soft); }
+@container (width < 28rem) or (height < 21rem) {
+  .skill-seals { gap: .2rem; }
+  .skill-seals button { font-size: 1.04rem; }
+}
+.skill-page .skill-scroll {
   padding: .3rem .6rem 1rem 0;
   grid-auto-rows: auto;
   align-content: start;
   overflow: hidden auto;
   pointer-events: auto;
 }
-.skill-scroll .index-row { margin: 0; max-width: 100%; min-height: 2.8rem; --leader: 1.65rem; }
+.skill-scroll .index-row { min-height: 2.8rem; }
+@container (height < 27rem) or (width < 28rem) {
+  .skill-page .chapter-slips {
+    align-content: safe center;
+    grid-auto-rows: auto;
+    overflow: hidden auto;
+    pointer-events: auto;
+  }
+  .skill-page .chapter-slips .index-row { min-height: 2.75rem; --leader: 1.3rem; }
+  .skill-page .chapter-slips .index-row[aria-current] span { translate: .15em 0; scale: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skill-seals, .manual-page:not(.skill-page) .chapter-slips, .chapter-slips .index-row { animation: none; }
+  .chapter-dial, .manual-article { animation: none; }
+  .dial-stone, .chapter-dial canvas, .dial-cursor, .chapter-dial .dial-imprint, .dial-imprint i { transition-property: none; }
+}
 .skill-entry header { position: relative; }
 .skill-entry h2 { color: var(--ink); font: 2.1rem/1.25 var(--font-roster); }
 .skill-owners { gap: .25em 1em; font: 1.05rem/1.6 var(--font-index); color: var(--engraving); }
@@ -43,45 +123,115 @@
   .skill-article .skill-entry + .skill-entry { margin-top: 1.6rem; }
 }
 
-/* Fixed hit slots with a shared fan pivot. Only the paper inside a slot lifts. */
+/* The hit slots stay fixed; only the jade faces lift. */
 .cards-page {
   --hand-height: clamp(17rem, 40svh, 25rem);
   --spread: 6deg;
   --draw: 2.1rem;
-  --card-ink: var(--engraving);
   --lead: clamp(3.5rem, 12svh, 9rem);
 }
+/* Dark jade catches light along the bevel and recesses rather than across the entire face. */
+:is([data-theme="elegant"], [data-theme="dark"]) .cards-page {
+  --hand-rest: color-mix(in srgb, var(--jade) 41%, var(--jade-edge));
+  --hand-raised: var(--jade);
+  --hand-light:
+    linear-gradient(153deg, transparent, color-mix(in srgb, var(--glint) 22%, transparent) 14%, transparent 34% 77%,
+      color-mix(in srgb, var(--jade-lit) 16%, transparent) 108%),
+    linear-gradient(147deg, color-mix(in srgb, var(--jade-lit) 84%, transparent) -7%, transparent 40%,
+      color-mix(in srgb, var(--jade-deep) 15%, transparent) 73%, color-mix(in srgb, var(--jade-deep) 54%, transparent) 103%),
+    linear-gradient(73deg, color-mix(in srgb, var(--jade-edge) 56%, transparent), transparent 49%,
+      color-mix(in srgb, var(--jade-deep) 18%, transparent));
+  --hand-bevel: inset 1px 1px 1px var(--glint), inset -1px -1px 1px var(--shade),
+    inset .15rem .15rem .28rem -.11rem color-mix(in srgb, var(--glint) 48%, transparent),
+    inset -.18rem -.22rem .27rem -.13rem var(--shade);
+  --hand-groove: color-mix(in srgb, var(--shade) 65%, transparent);
+  --hand-lip: 0 1px color-mix(in srgb, var(--glint) 80%, transparent), inset 0 1px var(--glint);
+  --hand-letter: 0 .026em .025em color-mix(in srgb, var(--shade) 56%, transparent);
+  --hand-carving: drop-shadow(.3px .85px .2px color-mix(in srgb, var(--glint) 58%, transparent))
+    drop-shadow(.1px -.95px .2px var(--shade));
+  --hand-cloud: color-mix(in srgb, currentColor 14%, var(--jade-edge));
+}
 .hand { min-width: 0; }
-.hand-cards {
+.hand-stage { position: relative; }
+.hand-stage > .tool-btn, .hand-stage > p {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 1;
+}
+.hand-stage > .tool-btn { width: 10%; min-height: 2.75rem; }
+.hand-stage > .tool-btn:last-child { right: 0; }
+.hand-stage > p {
+  width: 100%;
+  text-align: center;
+  color: var(--ink-mute);
+  animation: leaf-ink 190ms ease 155ms backwards;
+}
+.hand-find { font-size: .87rem; }
+.hand-types {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 min(5%, 1.6rem);
+  margin-bottom: .6rem;
+  position: relative;
+  --rise: .65rem;
+  animation: catalog-rise .34s var(--ease) .32s backwards, catalog-reveal .34s var(--ease) .32s backwards;
+}
+@property --hand-tilt {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --hand-show {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+.hand-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: var(--hand-height);
   position: relative;
   isolation: isolate;
-  padding: calc(var(--lead) + var(--draw)) 10% max(2.65rem, calc(var(--lead) * .72));
-}
-.hand-cards:has(button:nth-child(4)) {
-  overflow: auto hidden;
-  scrollbar-width: thin;
+  padding: calc(var(--lead) * .73 + var(--draw)) 10% clamp(2.55rem, 6svh, 3.4rem);
 }
 .hand-cards button {
-  --angle: 0deg;
-  --offset: 0rem;
+  --slide: 360ms linear(0, .032 8%, .15 17%, .36 26%, .55 35%, .715 45%, .83 55%, .912 66%, .967 78%, .992 88%, 1 96%, 1);
+  grid-area: 1 / 2;
+  left: calc(var(--seat) * 100%);
+  top: calc((1 - var(--hand-show)) * var(--draw) * .7);
+  /* Keep the same glyph rasterization when a short reversal reaches full opacity. */
+  filter: opacity(var(--hand-show));
+  transition: left var(--slide), --hand-tilt var(--slide), --hand-show var(--reveal);
+  --reveal: calc(365ms + var(--slot) * 30ms) linear(0, 0 18%, .045 25%, .29 34%, .59 45%, .81 58%, .944 73%, .989 86%, 1 96%, 1);
   --lift: 0rem;
-  --sheet: var(--jade);
-  --print: var(--card-ink);
+  --sheet: var(--hand-rest, var(--jade));
+  --print: var(--engraving);
   position: relative;
   height: var(--hand-height);
-  min-width: 29%;
-  flex: 1;
+  min-width: 0;
   outline-offset: -.25em;
 }
-.hand-cards button:first-child:not(:only-child) { --angle: calc(-1 * var(--spread)); --offset: 1rem; }
-.hand-cards button:last-child:not(:only-child) { --angle: var(--spread); --offset: 1rem; }
+.hand-cards button[inert] {
+  --hand-show: 0;
+  --reveal: 165ms ease-in;
+}
+@starting-style {
+  .hand-cards button:not([data-deal]) { --hand-show: 0; }
+}
 .hand-deal, .hand-face {
   position: absolute;
   pointer-events: none;
 }
 .hand-deal {
-  inset: 0;
+  left: calc((var(--hand-show) - 1) * var(--hand-tilt) * 18%);
+  top: 0;
+  margin-top: calc(abs(var(--hand-tilt)) * 1rem);
+  width: 100%;
+  height: 100%;
+}
+.hand-cards [data-deal] .hand-deal {
   animation: deal calc(380ms + var(--slot) * 85ms) cubic-bezier(.2,.7,.2,.86) backwards;
 }
 .hand-face {
@@ -90,12 +240,12 @@
   padding-bottom: calc(var(--hand-height) * .12);
   inset-inline: -8%;
   height: 100%;
-  rotate: var(--angle);
-  top: calc(var(--offset) - var(--lift));
+  rotate: calc(var(--hand-tilt) * var(--spread));
+  top: calc(-1 * var(--lift));
   color: var(--print);
-  background: linear-gradient(135deg, var(--glint) -50%, transparent 60%), var(--sheet);
+  background: var(--hand-light, linear-gradient(135deg, var(--glint) -50%, transparent 60%)), var(--sheet);
   border-radius: .3rem;
-  box-shadow: inset 1px 1px var(--glint), inset -1px -1px var(--shade),
+  box-shadow: var(--hand-bevel, inset 1px 1px var(--glint), inset -1px -1px var(--shade)),
     .05rem .13rem var(--jade-edge), .12rem .24rem var(--jade-deep),
     -.55rem .9rem 1.6rem -.5rem var(--shade);
   transition: top 240ms cubic-bezier(.22,.68,.32,.86), color var(--dur-2), background-color var(--dur-2);
@@ -104,23 +254,30 @@
   position: absolute;
   content: "";
   inset: .58rem;
-  border: 1px solid color-mix(in srgb, currentColor 39%, transparent);
+  border: 1px solid var(--hand-groove, color-mix(in srgb, currentColor 39%, transparent));
+  box-shadow: var(--hand-lip, none);
   border-radius: .15rem;
 }
-.hand-face::after { inset: .78rem; border-color: var(--glint); }
+.hand-face::after { inset: .78rem; border-color: var(--hand-groove, var(--glint)); }
 .hand-title {
   writing-mode: vertical-rl;
-  font: 2.5rem/1.2 var(--font-roster);
+  font: min(var(--title-size, 2.5rem), calc(var(--hand-height) * .62 / var(--letters))) / 1.2 var(--font-roster);
   max-height: 75%;
   overflow-wrap: anywhere;
-  text-shadow: 0 1px var(--glint);
+  text-shadow: var(--hand-letter, 0 1px var(--glint));
 }
 .hand-mark {
   position: absolute;
   bottom: 9%;
   width: 68%;
   aspect-ratio: 144/52;
-  background: color-mix(in srgb, currentColor 44%, transparent);
+  filter: var(--hand-carving, none);
+}
+.hand-mark::before {
+  content: "";
+  display: block;
+  height: 100%;
+  background: var(--hand-cloud, color-mix(in srgb, currentColor 44%, transparent));
   mask: url(../assets/folio-cloud.svg) center / contain no-repeat;
 }
 @media (hover: hover) {
@@ -130,7 +287,7 @@
 .hand-cards button:focus-visible .hand-face { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
 .hand-cards button[aria-pressed=true] {
   --lift: var(--draw);
-  --sheet: var(--jade-lit);
+  --sheet: var(--hand-raised, var(--jade-lit));
   --print: var(--accent);
 }
 .hand-cards button:active { --sheet: var(--jade-edge); }
@@ -178,7 +335,7 @@
 @media (max-width: 980px) {
   .cards-page { --lead: 2rem; --hand-height: 13rem; --spread: 4deg; --draw: 1.25rem; }
   .hand { max-width: 29rem; margin-inline: auto; }
-  .hand-title { font-size: 1.65rem; }
+  .hand-title { --title-size: 1.65rem; }
   .card-reading { max-width: 36rem; margin-inline: auto; }
   .card-name h2 { font-size: 2.75rem; }
   .card-clauses { font-size: 1.1rem; }
@@ -186,11 +343,14 @@
 @media (max-width: 520px) {
   .cards-page { --lead: 1.5rem; --hand-height: 10.5rem; --draw: .95rem; }
   .hand-heading .page-title, .card-name h2 { font-size: 2rem; }
-  .hand-title { font-size: 1.32rem; }
+  .hand-types button { font-size: 1.04rem; }
+  .hand-title { --title-size: 1.32rem; }
   .card-name { font-size: 1rem; gap: .5em; }
   .card-heading .rack-pager { --pager-target: 2rem; }
   .card-heading { padding-bottom: .85rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hand-deal, .card-name, .card-clauses > * { animation: none; }
+  .hand-cards [data-deal] .hand-deal, .hand-stage > p, .hand-types, .card-name, .card-clauses > * { animation: none; }
+  .hand-cards, .hand-cards button, .hand-cards span,
+  .hand-face::before, .hand-face::after, .hand-mark::before { transition-property: none; }
 }

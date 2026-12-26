@@ -3,6 +3,8 @@ import { usePreferences } from '../context/PreferencesContext';
 import type { Chapter } from '../lib/types';
 
 const turn = Math.PI * 2;
+const marks = import.meta.glob('../assets/*.png', { eager: true, import: 'default' }) as Record<string, string>;
+const seals = { 赤: '朱雀', 青: '青龙', 白虎: '白虎_君主', 玄武: '玄武_君主' };
 
 function readingInset(section: HTMLElement) {
   return parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)
@@ -10,7 +12,7 @@ function readingInset(section: HTMLElement) {
 }
 
 // A flat engraved dial. Keep the light fixed while the scale turns with the document.
-function engrave(canvas: HTMLCanvasElement, chapters: Chapter[], radius: number) {
+function engrave(canvas: HTMLCanvasElement, radius: number, chapters?: Chapter[]) {
   const size = Math.ceil(2 * radius * Math.min(2.5, Math.max(1.5, devicePixelRatio)));
   canvas.width = canvas.height = size;
   const c = canvas.getContext('2d')!;
@@ -19,39 +21,42 @@ function engrave(canvas: HTMLCanvasElement, chapters: Chapter[], radius: number)
   const style = getComputedStyle(canvas);
   const color = (name: string) => style.getPropertyValue('--' + name).trim();
   const ink = color('engraving'), gleam = color('glint'), shade = color('shade');
-  const circle = (r: number, width: number, fill: string) => {
-    c.strokeStyle = fill;
-    c.lineWidth = width;
-    c.beginPath();
-    c.arc(0, 0, r, 0, turn);
-    c.stroke();
-  };
+  if (!chapters) {
+    const circle = (r: number, width: number, fill: string) => {
+      c.strokeStyle = fill;
+      c.lineWidth = width;
+      c.beginPath();
+      c.arc(0, 0, r, 0, turn);
+      c.stroke();
+    };
 
-  for (const r of [168, 177, 298, 307, 326, 390, 396]) {
-    circle(r - 1, 1.6, shade);
-    circle(r + 1, 2, gleam);
-  }
-  // Stagger the carved grain across adjacent tracks.
-  const sprout = new Path2D('M-3.5 -10 C-4 -5 5 -6 5 0 A5 5 0 1 1 -2 -4 C2 -5 4 1 0 2');
-  for (let row = 0; row < 5; row++) {
-    const r = 190 + row * 24;
-    const count = Math.round(turn * r / 27);
-    c.save();
-    c.globalAlpha = .68;
-    for (let i = 0; i < count; i++) {
-      c.rotate(turn / count);
+    for (const r of [168, 177, 298, 307, 326, 390, 396]) {
+      circle(r - 1, 1.6, shade);
+      circle(r + 1, 2, gleam);
+    }
+    // Stagger the carved grain across adjacent tracks.
+    const sprout = new Path2D('M-3.5 -10 C-4 -5 5 -6 5 0 A5 5 0 1 1 -2 -4 C2 -5 4 1 0 2');
+    for (let row = 0; row < 5; row++) {
+      const r = 190 + row * 24;
+      const count = Math.round(turn * r / 27);
       c.save();
-      c.translate(r, 0);
-      c.rotate(-.8);
-      c.lineWidth = 2.4;
-      c.strokeStyle = shade;
-      c.stroke(sprout);
-      c.translate(-1.6, 1.3);
-      c.strokeStyle = gleam;
-      c.stroke(sprout);
+      c.globalAlpha = .68;
+      for (let i = 0; i < count; i++) {
+        c.rotate(turn / count);
+        c.save();
+        c.translate(r, 0);
+        c.rotate(-.8);
+        c.lineWidth = 2.4;
+        c.strokeStyle = shade;
+        c.stroke(sprout);
+        c.translate(-1.6, 1.3);
+        c.strokeStyle = gleam;
+        c.stroke(sprout);
+        c.restore();
+      }
       c.restore();
     }
-    c.restore();
+    return;
   }
 
   // Sparse collections still need intermediate marks while dragging between entries.
@@ -78,42 +83,61 @@ function engrave(canvas: HTMLCanvasElement, chapters: Chapter[], radius: number)
   });
 }
 
-export function ChapterDial({ chapters, count, onPosition }: {
-  chapters: Chapter[]; count: number; onPosition: (index: number) => void;
+export function ChapterDial({ chapters, scale, skills, searching, count, emblem, onPosition, onRest }: {
+  chapters: Chapter[]; scale: Chapter[]; skills: boolean; searching: boolean;
+  count: number; emblem: string; onPosition: (index: number) => void;
+  onRest: (index: number) => void;
 }) {
   const { theme, t } = usePreferences();
   const ref = useRef<HTMLCanvasElement>(null);
+  const ticks = useRef<HTMLCanvasElement>(null);
+  const rotation = useRef(0);
+  const painted = useRef<{ radius: number; scale: Chapter[]; theme: string } | null>(null);
 
   useLayoutEffect(() => {
-    const rail = ref.current!.parentElement!.parentElement!;
+    const dial = ref.current!;
+    const rail = dial.closest<HTMLElement>('.index-rail__list')!;
     const observer = new ResizeObserver(() => {
-      const w = rail.clientWidth, h = rail.clientHeight;
-      const radius = Math.max(.58 * w, h * .65);
-      const reach = Math.min(w * .54, Math.max(w * .36, w - 188));
-      rail.style.setProperty('--dial-radius', radius + 'px');
-      rail.style.setProperty('--dial-reach', reach + 'px');
-      rail.querySelectorAll<HTMLElement>('.index-row').forEach(item => {
+      const radius = dial.offsetWidth / 2;
+      const h = rail.clientHeight;
+      const last = painted.current;
+      if (radius && (radius !== last?.radius || theme !== last.theme || scale !== last.scale)) {
+        painted.current = { radius, scale, theme };
+        engrave(dial, radius);
+        engrave(ticks.current!, radius, scale);
+      }
+      if (skills || searching) return;
+      rail.querySelectorAll<HTMLElement>('.chapter-slips .index-row').forEach(item => {
         const y = item.offsetTop + item.offsetHeight / 2 - h / 2;
         item.style.setProperty('--bend', Math.sqrt(Math.max(0, radius ** 2 - y ** 2)) - radius + 'px');
       });
     });
     observer.observe(rail);
     return () => observer.disconnect();
-  }, [count]);
+  }, [count, scale, theme, skills, searching]);
 
   useLayoutEffect(() => {
     const dial = ref.current!;
     const container = dial.parentElement!;
+    if (skills) {
+      dial.removeAttribute('aria-valuenow');
+      dial.removeAttribute('aria-valuetext');
+    }
+    if (!chapters.length) return;
     const article = document.querySelector<HTMLElement>('.manual-article')!;
     const sections = Array.from(article.querySelectorAll<HTMLElement>('.chapter'));
     let stops: number[] = [];
     let frame = 0;
+    let restTimer = 0;
+    let resting = -1;
     let position = 0;
     let radius = 0;
     let start: { y: number; step: number } | null = null;
     const angle = turn / chapters.length;
+    let base: number | undefined;
     const update = () => {
       frame = 0;
+      if (!stops.length) return;
       const y = window.scrollY;
       let i = 0;
       while (i + 1 < stops.length && stops[i + 1] <= y) i++;
@@ -121,16 +145,29 @@ export function ChapterDial({ chapters, count, onPosition }: {
       if (atPageEnd) i = stops.length - 1;
       const length = (stops[i + 1] ?? stops[i]) - stops[i];
       position = i + (length > 0 ? Math.max(0, (y - stops[i]) / length) : 0);
-      dial.style.setProperty('--reading-angle', -position * angle + 'rad');
-      dial.setAttribute('aria-valuenow', String(i + 1));
-      dial.setAttribute('aria-valuetext', chapters[i].text);
+      if (!skills) {
+        // On return take the nearest equivalent turn, then track the whole document continuously.
+        base ??= Math.round((rotation.current + position * angle) / turn) * turn;
+        rotation.current = base - position * angle;
+        container.style.setProperty('--reading-angle', rotation.current + 'rad');
+        dial.setAttribute('aria-valuenow', String(i + 1));
+        dial.setAttribute('aria-valuetext', chapters[i].text);
+      }
       onPosition(i);
-      container.closest('.index-rail')!.querySelector('.dial-number')!.textContent = String(i + 1).padStart(3, '0');
+      if (skills) {
+        // The index tracks every stop. Only the first measurement and a pause change the imprint.
+        window.clearTimeout(restTimer);
+        const rest = () => {
+          resting = i;
+          onRest(i);
+        };
+        if (resting < 0) rest();
+        else if (resting !== i) restTimer = window.setTimeout(rest, 140);
+      }
     };
     const measure = () => {
       radius = dial.offsetWidth / 2;
       if (!radius) return;
-      engrave(dial, chapters, radius);
       // A transformed article can be mid-entrance when the observer first runs.
       const inset = readingInset(sections[0]);
       let origin = 0;
@@ -171,26 +208,39 @@ export function ChapterDial({ chapters, count, onPosition }: {
     observer.observe(dial);
     observer.observe(article);
     window.addEventListener('scroll', scroll, { passive: true });
-    dial.addEventListener('pointerdown', down);
-    dial.addEventListener('pointermove', move);
-    dial.addEventListener('lostpointercapture', up);
-    dial.addEventListener('keydown', key);
+    if (!skills) {
+      dial.addEventListener('pointerdown', down);
+      dial.addEventListener('pointermove', move);
+      dial.addEventListener('lostpointercapture', up);
+      dial.addEventListener('keydown', key);
+    }
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
+      window.clearTimeout(restTimer);
       window.removeEventListener('scroll', scroll);
       dial.removeEventListener('pointerdown', down);
       dial.removeEventListener('pointermove', move);
       dial.removeEventListener('lostpointercapture', up);
       dial.removeEventListener('keydown', key);
     };
-  }, [chapters, theme, onPosition]);
+  }, [chapters, skills, onPosition, onRest]);
 
   return (
-    <div className="chapter-dial">
-      <canvas ref={ref} tabIndex={0} role="slider" aria-label={t('rules.toc')}
-        aria-orientation="vertical" aria-valuemin={1} aria-valuemax={chapters.length} />
-      <div className="dial-cursor" aria-hidden="true"></div>
+    <div className="chapter-dial" inert={searching}>
+      <div className="dial-stone">
+        <canvas ref={ref} aria-hidden={skills || undefined} {...(!skills && {
+          tabIndex: 0, role: 'slider', 'aria-label': t('rules.toc'), 'aria-orientation': 'vertical' as const,
+          'aria-valuemin': 1, 'aria-valuemax': chapters.length,
+        })} />
+        <canvas className="dial-ticks" ref={ticks} aria-hidden="true" />
+        <div className="dial-imprint" aria-hidden="true">
+          {Object.entries(seals).map(([key, name]) => (
+            <i key={key} data-active={key === emblem} style={{ maskImage: 'url(' + marks['../assets/' + name + '.png'] + ')' }} />
+          ))}
+        </div>
+      </div>
+      <div className="dial-cursor" aria-hidden="true" />
     </div>
   );
 }

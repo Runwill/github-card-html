@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type RefCallback, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { ChapterDial } from '../components/ChapterDial';
 import { Icon } from '../components/Icon';
@@ -19,6 +19,31 @@ function jumpToChapter(chapter: Chapter, index: number): void {
   target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
 }
 
+interface SkillFilter {
+  query: string;
+  change: (query: string, faction?: string) => void;
+  faction: string;
+  factions: string[];
+  entries: ReturnType<typeof skillChapters>;
+}
+
+function SkillSeals({ filter, onPreview }: { filter: SkillFilter; onPreview: (key: string) => void }) {
+  const { t } = usePreferences();
+  const { factions, faction, change, query } = filter;
+  return <div className="skill-seals" role="group" aria-label={t('roster.faction')}>
+    {['', ...factions].map(key => (
+      <button key={key} type="button" aria-pressed={key === faction}
+        onPointerEnter={e => { if (e.pointerType === 'mouse') onPreview(key); }}
+        onPointerLeave={() => onPreview('')}
+        onFocus={e => { if (e.target.matches(':focus-visible')) onPreview(key); }}
+        onBlur={() => onPreview('')}
+        onClick={() => change(query, key)}>
+        {key || t('catalog.all')}
+      </button>
+    ))}
+  </div>;
+}
+
 const IndexRail = memo(function IndexRail({
   chapters,
   open,
@@ -32,23 +57,31 @@ const IndexRail = memo(function IndexRail({
   onClose: () => void;
   initialQuery: string;
   sample: boolean;
-  skillFilter?: { query: string; change: (value: string) => void };
+  skillFilter?: SkillFilter;
 }) {
   const { t } = usePreferences();
+  const skills = !!skillFilter;
   const { data, switchEra, switching } = useData();
   const [localQuery, setLocalQuery] = useState(initialQuery);
+  const [preview, setPreview] = useState('');
   const { query, change: setQuery } = skillFilter ?? { query: localQuery, change: setLocalQuery };
   const needle = fold(query);
+  const searching = !!needle && !skills;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setLocalQuery(initialQuery);
-  }, [initialQuery]);
+    setPreview('');
+  }, [skills, initialQuery]);
 
   const outline = useMemo(() => chapters.map((chapter, index) => ({
     chapter, index, key: chapter.srcId ?? String(index),
   })), [chapters]);
   const roots = outline.filter(row => row.chapter.level === 1);
   const [reading, setReading] = useState(0);
+  const [resting, setResting] = useState(0);
+  useLayoutEffect(() => setResting(0), [chapters]);
+  const positions = skillFilter?.entries[resting]?.positions;
+  const emblem = preview || skillFilter?.faction || (positions?.length === 1 ? positions[0] : '');
   let position = Math.min(reading, outline.length - 1);
   while (position > 0 && outline[position].chapter.level > 2) position--;
   const activeId = outline[position]?.key;
@@ -63,17 +96,17 @@ const IndexRail = memo(function IndexRail({
     if (open) onClose();
   };
 
-  // The full list stays in order, even when more entries exist than fit along the arc.
-  const longIndex = skillFilter && rows.length > 12;
+  // Keep the reading position visible when the directory needs its own scroll area.
+  const longIndex = skills && rows.length > 10;
   useEffect(() => {
-    if (!longIndex) return;
-    const current = document.querySelector<HTMLElement>('.skill-scroll [aria-current]');
+    if (!skills) return;
+    const current = document.querySelector<HTMLElement>('.skill-page .chapter-slips [aria-current]');
     if (!current) return;
     const list = current.parentElement!;
-    if (current.offsetTop < list.scrollTop || current.offsetTop + current.offsetHeight > list.scrollTop + list.clientHeight) {
+    if (list.scrollHeight > list.clientHeight && (current.offsetTop < list.scrollTop || current.offsetTop + current.offsetHeight > list.scrollTop + list.clientHeight)) {
       list.scrollTop = current.offsetTop - (list.clientHeight - current.offsetHeight) / 2;
     }
-  }, [longIndex, activeId]);
+  }, [skills, activeId, open]);
 
   return (
     <aside className={`index-rail${open ? ' is-open' : ''}`} id="manual-index"
@@ -98,8 +131,11 @@ const IndexRail = memo(function IndexRail({
           <Icon name="x" size={18} />
         </button>
       </div>
-      <nav className="index-rail__list" aria-label={t('rules.toc')}>
-        {needle && !skillFilter ? (
+      <nav className="index-rail__list" aria-label={t('rules.toc')} data-searching={searching}>
+        {data && <ChapterDial searching={searching} chapters={chapters} scale={data.chapters} count={rows.length}
+          skills={skills} emblem={emblem} onPosition={setReading} onRest={setResting} />}
+        {skillFilter && <SkillSeals filter={skillFilter} onPreview={setPreview} />}
+        {searching ? (
           <div className="index-results" key={needle}>
             {rows.map(row => (
               <button key={row.key} className="index-row" type="button" onClick={() => choose(row)}>
@@ -110,18 +146,16 @@ const IndexRail = memo(function IndexRail({
             {!rows.length && <p>{t('rules.noResult')}</p>}
           </div>
         ) : (
-          <>
-            {chapters.length > 0 && <ChapterDial chapters={chapters} count={rows.length} onPosition={setReading} />}
-            <div className={longIndex ? 'chapter-slips skill-scroll' : 'chapter-slips'} key={root?.key}>
-              {rows.map((row, i) => (
-                <button key={row.key} className="index-row" type="button"
-                  aria-current={row.key === activeId || (i === 0 && position <= (root?.index ?? -1)) ? 'location' : undefined}
-                  onClick={() => choose(row)}>
-                  <span>{row.chapter.text}</span>
-                </button>
-              ))}
-            </div>
-          </>
+          <div className={longIndex ? 'chapter-slips skill-scroll' : 'chapter-slips'} key={skills ? 'skills' : 'rules'}>
+            {rows.map((row, i) => (
+              <button key={row.key} className="index-row" type="button"
+                aria-current={row.key === activeId || (i === 0 && position <= (root?.index ?? -1)) ? 'location' : undefined}
+                onClick={() => choose(row)}>
+                <span>{row.chapter.text}</span>
+              </button>
+            ))}
+            {!rows.length && <p role="status">{t('catalog.none')}</p>}
+          </div>
         )}
       </nav>
       <label className="index-rail__search subject-search">
@@ -135,7 +169,7 @@ const IndexRail = memo(function IndexRail({
       </label>
       <div className="reading-meta">
         <span className={sample ? 'is-offline' : undefined}>{t(sample ? 'source.sample' : 'source.connected')}</span>
-        <span>{chapters.length > 0 && (!needle || skillFilter) && <><span className="dial-number" /> / </>}
+        <span>{chapters.length > 0 && !needle && !skills && <><span className="dial-number">{String(reading + 1).padStart(3, '0')}</span> / </>}
           {t(skillFilter ? 'skills.count' : 'rules.sectionCount', { count: needle ? rows.length : chapters.length })}</span>
       </div>
     </aside>
@@ -176,7 +210,7 @@ const ManualArticle = memo(function ManualArticle({
   );
 });
 
-export function ManualPage({ skills = false }: { skills?: boolean }) {
+export function ManualPage({ skills = false, ref }: { skills?: boolean; ref: RefCallback<HTMLDivElement> }) {
   const { data, status, source, retry } = useData();
   const { t } = usePreferences();
   const location = useLocation();
@@ -184,18 +218,26 @@ export function ManualPage({ skills = false }: { skills?: boolean }) {
   const atParam = searchParams.get('at');
   const qParam = searchParams.get('q') ?? '';
   const entries = useMemo(() => skills && data ? skillChapters(data) : [], [skills, data]);
+  const factions = useMemo(() => [...new Set(entries.flatMap(entry => entry.positions))], [entries]);
+  const factionParam = searchParams.get('position') ?? '';
+  const faction = factions.includes(factionParam) ? factionParam : '';
   const matches = useMemo(() => {
     const needle = fold(qParam);
-    return needle ? entries.filter(entry => entry.index.includes(needle)) : entries;
-  }, [entries, qParam]);
-  function filterSkills(value: string) {
-    setSearchParams(value ? { q: value } : {}, { replace: true });
+    return entries.filter(entry => entry.index.includes(needle) && (!faction || entry.positions.includes(faction)));
+  }, [entries, qParam, faction]);
+  function filterSkills(value: string, position = faction) {
+    setSearchParams({ ...(value && { q: value }), ...(position && { position }) }, { replace: true });
     window.scrollTo(0, 0);
   }
   const [indexOpen, setIndexOpen] = useState(false);
   const [targetId, setTargetId] = useState<string | null>(null);
   const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
+
+  useLayoutEffect(() => {
+    setIndexOpen(false);
+    setTargetId(null);
+  }, [skills]);
 
   useEffect(() => {
     document.title = 'Document丨' + t(skills ? 'nav.skill' : 'nav.term');
@@ -207,7 +249,7 @@ export function ManualPage({ skills = false }: { skills?: boolean }) {
     document.body.style.overflow = 'hidden';
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Tab') {
-        const controls = document.querySelectorAll<HTMLElement>('#manual-index :is(button,input,[role="slider"])');
+        const controls = document.querySelectorAll<HTMLElement>('#manual-index :is(button,input,[role="slider"]):not([inert] *)');
         const first = controls[0], last = controls[controls.length - 1];
         if (event.shiftKey && document.activeElement === first || !event.shiftKey && document.activeElement === last) {
           event.preventDefault();
@@ -280,7 +322,7 @@ export function ManualPage({ skills = false }: { skills?: boolean }) {
   if (status === 'error' || !data) return <ErrorView onRetry={() => { void retry(); }} />;
 
   return (
-    <div className={skills ? 'page manual-page skill-page' : 'page manual-page'}>
+    <div ref={ref} data-camera={skills ? 'skills' : 'rules'} className={skills ? 'page manual-page skill-page' : 'page manual-page'}>
       <div className="frame">
         <button
           ref={toggleRef}
@@ -305,7 +347,7 @@ export function ManualPage({ skills = false }: { skills?: boolean }) {
         <div className="manual-layout">
           <IndexRail
             chapters={skills ? matches : data.chapters}
-            skillFilter={skills ? { query: qParam, change: filterSkills } : undefined}
+            skillFilter={skills ? { query: qParam, change: filterSkills, factions, faction, entries: matches } : undefined}
             open={indexOpen}
             onClose={closeIndex}
             initialQuery={qParam}

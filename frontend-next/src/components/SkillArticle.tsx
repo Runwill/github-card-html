@@ -1,11 +1,12 @@
 import { memo, useEffect, useState } from 'react';
 import { usePreferences } from '../context/PreferencesContext';
 import { useAuth } from '../context/AuthContext';
-import { fold, plain } from '../lib/library';
+import { factionLabel, fold, plain } from '../lib/library';
 import type { AtlasData, Chapter, Person, RawSkillRole, ResolvedNode } from '../lib/types';
 import { NodeView } from './NodeView';
 
 interface SkillChapter extends Chapter {
+  positions: string[];
   owners: { person: Person; role: RawSkillRole }[];
   sovereign: ResolvedNode | undefined;
   marker: ResolvedNode | undefined;
@@ -28,6 +29,7 @@ export function skillChapters(data: AtlasData): SkillChapter[] {
     return {
       level: 2, srcId: skill._id, key: skill.name, text: skill.displayName || skill.name,
       node: skill.nameTree, body: [skill.tree], owners, sovereign, marker, index,
+      positions: [...new Set(owners.map(({ person }) => factionLabel(person.position || '其他')))],
     };
   });
 }

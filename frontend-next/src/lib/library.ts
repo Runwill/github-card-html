@@ -48,6 +48,12 @@ export function plain(node: ResolvedNode | undefined | null): string {
   return (node.children ?? []).map(plain).join('');
 }
 
+export function factionLabel(key: string): string {
+  if (key === '朱雀') return '赤';
+  if (key === '青龙' || key === '青龍') return '青';
+  return key;
+}
+
 export function fold(text: unknown): string {
   return String(text ?? '').toLowerCase().replace(/\s+/g, '');
 }

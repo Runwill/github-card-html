@@ -104,6 +104,38 @@ async function assertMotionEndStable(page, label, track, travelAxis) {
       if (items.length) times.push(Math.max(...items.map(item => item.at)));
       return [...new Set(times)].sort((a, b) => a - b);
     }, track);
+    if (track === '.dial-stone') await motions.evaluate(items => {
+      const stone = document.querySelector('.dial-stone');
+      const controls = document.querySelector('.skill-seals');
+      const motion = items.find(item => item.animation.effect.target === stone);
+      const imprint = stone.querySelector('.dial-imprint');
+      const mark = imprint.querySelector('[data-active=true]');
+      const reveal = [];
+      for (let t = 0; t < motion.at; t += 16) {
+        for (const { animation, offset, end } of items) animation.currentTime = Math.max(0, Math.min(end, t - offset));
+        if (getComputedStyle(mark).scale !== 'none') throw new Error('Imprint scales independently of the jade');
+        reveal.push(parseFloat(getComputedStyle(imprint).maskPosition));
+        if (+getComputedStyle(controls).opacity > .05 && controls.getBoundingClientRect().top < stone.getBoundingClientRect().bottom) {
+          throw new Error('Skill filters crossed the moving jade');
+        }
+      }
+      if (reveal[0] !== 100 || reveal.at(-1) >= 25 || !reveal.some(v => v > 30 && v < 70)) {
+        throw new Error('Expected a gradual imprint reveal as the jade settles');
+      }
+    });
+    if (track === '.cards-page') await motions.evaluate(items => {
+      const deals = items.filter(({ animation }) => animation.animationName === 'deal');
+      if (deals.length !== 3) throw new Error('Missing hand motion');
+      for (const { animation, end } of deals) {
+        const face = animation.effect.target.firstElementChild;
+        const frames = [0, .4, .8, .99].map(at => {
+          animation.currentTime = at * end;
+          return face.getBoundingClientRect();
+        });
+        if (frames.some(r => Math.abs(r.width - frames[0].width) > .01 || Math.abs(r.height - frames[0].height) > .01)
+          || frames[0].y === frames.at(-1).y) throw new Error('Cards must move without stretching');
+      }
+    });
     // Sample both the short horizontal entrance paths and vertical selection motion.
     if (travelAxis) await motions.evaluate((items, axis) => {
       const targets = axis === 'left'
@@ -252,6 +284,9 @@ async function testAuthAndApi(browser) {
       return json(201, { message: '注册成功，待审核' });
     }
     if (endpoint === '/skill' && failSwitch) return json(200, null);
+    if (endpoint === '/card') return json(200, [...sample.card, ...Array.from({ length: 97 }, (_, i) => ({
+      _id: 'custom-' + i, en: 'demoCard' + i, cn: '试牌' + i, type: i % 2 ? '装备牌' : '装备',
+    }))]);
     if (endpoint === '/character') return json(200, sample.character.map((person, i) =>
       i === 0 ? { ...person, health: 4, healthLimit: 5 } : person));
     const key = endpoint.replace(/^\//, '').split('?')[0];
@@ -350,6 +385,43 @@ async function testAuthAndApi(browser) {
     await page.waitForSelector('.account-name');
     assert.equal(await page.locator('.account-name').innerText(), 'p1tester');
     assert.ok(await page.locator('.specimen').count() > 0);
+    const hand = page.locator('.hand-cards button:not([inert])');
+    await page.locator('.work-link[href$="/cards"]').click();
+    await hand.first().waitFor();
+    assert.equal(await hand.count(), 3);
+    const w = await hand.first().evaluate(el => el.offsetWidth);
+    await page.getByRole('button', { name: '下一组牌' }).click();
+    await page.locator('.card-name h2').filter({ hasText: /^试牌0$/ }).waitFor();
+    await hand.first().press('End');
+    await page.waitForFunction(() => document.activeElement?.textContent === '试牌96');
+    assert.equal(await hand.count(), 1);
+    assert.equal(await hand.first().evaluate(el => el.offsetWidth), w);
+    await page.keyboard.press('ArrowRight');
+    await page.waitForFunction(() => document.activeElement?.textContent === '杀');
+    const types = page.getByRole('group', { name: '牌的类型' });
+    const category = name => types.getByRole('button', { name, exact: true });
+    assert.deepEqual(await types.locator('button').allTextContents(), ['全部', '基本牌', '锦囊牌', '装备牌']);
+    await category('基本牌').click();
+    await page.waitForFunction(() => document.querySelectorAll('.hand-cards button:not([inert])').length === 2);
+    assert.deepEqual(await hand.allTextContents(), ['杀', '闪']);
+    await category('装备牌').press('Enter');
+    await page.locator('.card-name h2').filter({ hasText: /^试牌0$/ }).waitFor();
+    assert.match(await page.locator('.hand .reading-meta').innerText(), /01 \/ 97 张/);
+    await hand.first().press('PageDown');
+    await page.locator('.card-name h2').filter({ hasText: /^试牌3$/ }).waitFor();
+    assert.equal(await category('装备牌').getAttribute('aria-pressed'), 'true');
+    await category('锦囊牌').click();
+    await page.locator('.hand-find input').fill('pdzs');
+    await page.locator('.card-name h2').filter({ hasText: '普度众生' }).waitFor();
+    await page.locator('.hand-find input').fill('shan');
+    await page.locator('.hand-stage [role=status]').waitFor();
+    await category('全部').click();
+    await page.locator('.card-name h2').filter({ hasText: '闪' }).waitFor();
+    assert.equal(await page.locator('.hand-find input').inputValue(), 'shan');
+    await page.locator('.card-reference').click();
+    await page.locator('.card-name h2').filter({ hasText: '杀' }).waitFor();
+    await page.locator('.work-link[href$="/roster"]').click();
+    await page.waitForSelector('.specimen');
 
     await page.getByRole('button', { name: '退出' }).click();
     await page.waitForURL((target) => target.pathname.endsWith('/login'));
@@ -951,23 +1023,115 @@ async function testCollections(browser) {
   const hand = page.locator('.hand-cards button');
   try {
     await enterPreview(page);
-    await nav('skills');
+    await nav('rules');
+    await page.waitForSelector('.chapter-dial canvas');
+    const stone = await page.locator('.dial-stone').elementHandle();
+    const center = () => stone.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    });
+    await dial.press('End');
+    await page.waitForFunction(() => document.querySelector('.dial-number')?.textContent === '257');
+    await page.waitForTimeout(820);
+    const origin = await center();
+    // Observe the order of route and article changes without assuming a fixed frame rate.
+    const turn = async route => {
+      const events = await stone.evaluateHandle(el => {
+        const manual = el.closest('.manual-page');
+        const order = [];
+        const observer = new MutationObserver(records => {
+          for (const record of records) {
+            if (record.attributeName === 'data-camera') order.push(manual.dataset.camera);
+            if ([...record.addedNodes].some(node => node.matches?.('.manual-article'))) {
+              order.push('article');
+              observer.disconnect();
+            }
+          }
+        });
+        observer.observe(manual, { subtree: true, childList: true, attributeFilter: ['data-camera'] });
+        return order;
+      });
+      await nav(route);
+      await page.waitForFunction(order => order.includes('article'), events);
+      assert.equal(await events.evaluate(order => order[0]), route);
+      await events.dispose();
+    };
+    await turn('skills');
     await page.waitForSelector('.skill-entry');
     await page.evaluate(() => document.fonts.ready);
     assert.equal(await index.count(), sample.skill.length);
     assert.equal(await page.locator('.skill-copy').count(), 0);
+    assert.equal(await dial.count(), 0);
+    await page.waitForFunction(x => {
+      const r = document.querySelector('.dial-stone').getBoundingClientRect();
+      return r.x + r.width / 2 > x + 20;
+    }, origin.x);
+    const mid = await center();
+    assert.ok(Math.abs(mid.y - origin.y) < 2, 'shared object slipped vertically');
+    await turn('rules');
+    await dial.waitFor();
+    assert.equal(await stone.evaluate(el => el.isConnected), true);
+    await page.waitForTimeout(820);
+    assert.ok(Math.abs((await center()).x - origin.x) < 2, 'interrupted turn missed its origin');
+    await turn('skills');
+    await assertMotionEndStable(page, 'jade and imprint', '.dial-stone');
+    assert.ok((await center()).x > mid.x + 20, 'no intermediate pose');
+    assert.equal(await stone.evaluate(el => el === document.querySelector('.dial-stone')), true);
+    const activeSeal = page.locator('.dial-imprint [data-active=true]');
+    const firstSeal = await activeSeal.evaluate(el => el.style.maskImage);
+    assert.ok(firstSeal && !firstSeal.includes('undefined'));
+    const changes = await page.locator('.dial-imprint').evaluateHandle(el => {
+      const marks = [];
+      const observer = new MutationObserver(() => marks.push(el.querySelector('[data-active=true]')?.style.maskImage));
+      observer.observe(el, { subtree: true, attributeFilter: ['data-active'] });
+      return { marks, observer };
+    });
+    // Cross a different faction and turn back while the directory is still following the scroll.
+    for (const i of [1, 0]) {
+      await page.locator('.skill-entry').nth(i).evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
+      await page.waitForFunction(i => document.querySelectorAll('.chapter-slips button')[i].hasAttribute('aria-current'), i);
+    }
+    await page.waitForTimeout(220);
+    assert.deepEqual(await changes.evaluate(state => state.marks), []);
     await index.nth(6).click();
-    await page.waitForFunction(() => document.querySelector('.dial-number')?.textContent === '007');
-    await dial.press('End');
-    await page.waitForFunction(() => document.querySelector('.chapter-slips button:last-child[aria-current]'));
-    assert.equal(await dial.getAttribute('aria-valuetext'), await index.last().innerText());
+    await page.waitForFunction(() => document.querySelector('.chapter-slips button:nth-child(7)[aria-current]'));
+    await page.waitForFunction(first => {
+      const mark = document.querySelector('.dial-imprint [data-active=true]');
+      return mark && mark.style.maskImage !== first && +getComputedStyle(mark).opacity >= .87;
+    }, firstSeal);
+    const position = name => page.locator('.skill-seals').getByRole('button', { name, exact: true });
+    const readingSeal = await activeSeal.evaluate(el => el.style.maskImage);
+    assert.notEqual(readingSeal, firstSeal);
+    assert.deepEqual(await changes.evaluate(({ marks, observer }) => {
+      observer.disconnect();
+      return marks;
+    }), [readingSeal]);
+    await changes.dispose();
+    await position('赤').hover();
+    await assertMotionEndStable(page, 'imprint preview', '.dial-imprint');
+    assert.equal(await activeSeal.evaluate(el => el.style.maskImage), firstSeal);
+    assert.equal(await position('全部').getAttribute('aria-pressed'), 'true');
+    assert.equal(await index.count(), sample.skill.length);
+    await page.mouse.move(0, 0);
+    assert.equal(await activeSeal.evaluate(el => el.style.maskImage), readingSeal);
+    await position('全部').press('Tab');
+    assert.equal(await activeSeal.evaluate(el => el.style.maskImage), firstSeal);
+    await search.focus();
+    assert.equal(await activeSeal.evaluate(el => el.style.maskImage), readingSeal);
+    await position('赤').click();
+    await page.waitForFunction(() => document.querySelectorAll('.skill-entry').length === 3);
     await search.fill('chen');
+    await page.waitForFunction(() => document.querySelectorAll('.skill-entry').length === 2);
+    await position('青').click();
+    await page.locator('.skill-article [role=status]').waitFor();
+    await position('全部').click();
     await page.waitForFunction(() => document.querySelectorAll('.skill-entry').length === 2);
     await search.fill('hu ming');
     await page.waitForFunction(() => document.querySelectorAll('.skill-entry').length === 1);
     assert.match(await page.locator('.skill-entry').innerText(), /君主技，/);
     await search.fill('noSuchSkill');
     await page.locator('.skill-article [role=status]').waitFor();
+    assert.equal(await activeSeal.count(), 0);
     await search.fill('鸿志');
     await page.locator('.skill-entry .chapter__body [data-term="狐鸣"]').dblclick();
     await page.locator('.skill-entry.is-targeted h2').filter({ hasText: '狐鸣' }).waitFor();
@@ -975,6 +1139,50 @@ async function testCollections(browser) {
     await hand.first().waitFor();
     await assertMotionEndStable(page, 'card entrance', '.cards-page');
     assert.equal(await hand.count(), sample.card.length);
+    const filters = page.locator('.hand-types');
+    await page.evaluate(() => {
+      const deck = document.querySelector('.hand-cards');
+      const [all, basic] = document.querySelectorAll('.hand-types button');
+      const original = [...deck.children];
+      const pose = button => {
+        const face = button.querySelector('.hand-face');
+        const r = face.getBoundingClientRect();
+        return [r.x + r.width / 2, r.y + r.height / 2, parseFloat(getComputedStyle(face).rotate), +getComputedStyle(button).getPropertyValue('--hand-show')];
+      };
+      const change = filter => {
+        const before = original.map(pose);
+        filter.click();
+        original.forEach((el, i) => {
+          if (el.parentElement !== deck || pose(el).some((value, j) => Math.abs(value - before[i][j]) > .05)) {
+            throw new Error('Card jumped at filter change: ' + el.textContent);
+          }
+        });
+        if (deck.getAnimations({ subtree: true }).some(a => a.animationName === 'deal')) throw new Error('Dealt twice');
+      };
+      const start = pose(original[1]);
+      change(basic);
+      for (const a of deck.getAnimations({ subtree: true })) { a.pause(); a.currentTime = 100; }
+      const [x, , tilt] = pose(original[1]);
+      const alpha = pose(original[2])[3];
+      if (!(x > start[0] && x < start[0] + original[1].offsetWidth / 2 && tilt > 0
+        && original[2].inert && alpha > 0 && alpha < 1)) throw new Error('Missing card switch motion');
+      original[2].focus();
+      if (document.activeElement === original[2]) throw new Error('Exiting card took focus');
+      change(all);
+    });
+    await assertMotionEndStable(page, 'reverse card filter', '.hand-cards');
+    assert.equal(await hand.evaluateAll(nodes => nodes.filter(n => !n.inert).length), sample.card.length);
+    for (const label of ['基本牌', '锦囊牌', '全部']) {
+      await filters.getByRole('button', { name: label }).click();
+      await assertMotionEndStable(page, 'filter ' + label, '.hand-cards');
+      assert.equal(await page.locator('.hand-cards [inert]').count(), 0);
+    }
+    await filters.getByRole('button', { name: '装备牌' }).click();
+    await page.locator('.hand-stage [role=status]').filter({ hasText: '暂无牌面' }).waitFor();
+    assert.equal(await page.locator('.card-reading').count(), 0);
+    await filters.getByRole('button', { name: '全部' }).click();
+    await hand.first().waitFor();
+    await assertMotionEndStable(page, 'return from empty card type', '.hand-cards');
     assert.match(await page.locator('.card-clauses').innerText(), /造成一点伤害/);
     const first = page.locator('.hand-face').first();
     const before = await first.boundingBox();
@@ -1001,7 +1209,7 @@ async function testCollections(browser) {
     await page.locator('.index-rail.is-open').waitFor({ state: 'detached' });
     assert.match(await page.locator('.skill-article').innerText(), /泊心/);
     assert.deepEqual(errors, []);
-    console.log('ok - skill dial, filters, deep links, card rules, hover, keyboard, mobile');
+    console.log('ok - shared jade motion, skill positions, filters, deep links, card rules, hover, keyboard, mobile');
   } finally { await context.close(); }
 }
 
@@ -1036,6 +1244,42 @@ async function testViewportMatrix(browser) {
           await noOverflow(page, `${label} ${route}`);
           await activeNavVisible(page, `${label} ${route}`);
           if (route === 'rules') assert.equal(await page.locator('.chapter').count(), 257);
+          if (route === 'skills') {
+            if (width <= 980) await page.locator('.index-toggle').click();
+            await page.locator('.skill-seals').waitFor();
+            const space = await page.locator('.skill-seals').evaluate(el => {
+              const r = el.getBoundingClientRect();
+              const box = selector => document.querySelector(selector).getBoundingClientRect();
+              const stone = box('.dial-stone');
+              const search = box('.index-rail__search');
+              const name = box('.chapter-slips button span');
+              const imprint = getComputedStyle(document.querySelector('.dial-imprint'));
+              return {
+                clear: r.top > stone.bottom && r.bottom <= el.parentElement.getBoundingClientRect().bottom + 1,
+                centered: Math.abs(r.left + r.width / 2 - stone.left - stone.width / 2) < 1,
+                aligned: Math.abs(stone.left - search.left) < search.width * .1,
+                separated: stone.right < name.left && box('.skill-article').left - name.right < search.width * .45,
+                visible: getComputedStyle(el).opacity === '1' && getComputedStyle(document.querySelector('.chapter-dial')).opacity === '1',
+                revealed: imprint.transitionProperty === 'none' && parseFloat(imprint.maskPosition) === 0,
+              };
+            });
+            assert.ok(space.clear && space.centered && space.visible && space.revealed, label + ': skill filters');
+            if (width > 980) assert.ok(space.aligned && space.separated, label + ': skill column balance');
+          }
+          if (route === 'cards') {
+            const bounds = await page.locator('.hand-types').evaluate(el => {
+              const bottom = Math.max(...Array.from(document.querySelectorAll('.hand-face'), face => face.getBoundingClientRect().bottom));
+              const row = el.getBoundingClientRect();
+              return row.top > bottom && row.bottom <= document.querySelector('.hand-find').getBoundingClientRect().top
+                && [...el.children].every(button => button.offsetTop === el.firstElementChild.offsetTop);
+            });
+            assert.ok(bounds, label + ': card categories should stay in one row below the fan');
+            await page.locator('.hand-types button').nth(1).click();
+            await page.waitForFunction(() => document.querySelectorAll('.hand-cards button').length === 2);
+            const tracks = await page.locator('.hand-cards').evaluate(el => el.getAnimations({ subtree: true })
+              .map(a => [a.effect.target.className, a.transitionProperty || a.animationName, a.effect.getComputedTiming().endTime]));
+            assert.deepEqual(tracks, [], label + ': card filter with reduced motion');
+          }
           if (route === 'roster') {
             assert.ok(await page.locator('.specimen').count() >= 2);
             await assertPainted(page, label + ' roster');
