@@ -469,11 +469,12 @@ async function testSubjectsAndPreferences(browser) {
     assert.equal(await page.locator('.dossier h2').getAttribute('class'), 'is-dominator');
     await page.waitForSelector('.faction-tab.is-current', { state: 'visible', timeout: 1500 });
     assert.equal(await page.locator('.faction-tab.is-current').innerText(), '赤\n02');
-    const production = await page.locator('a[href*="openPanel=panel_draft"]').getAttribute('href');
+    assert.equal(await page.locator('.work-link[href$="/draft"]').count(), 1);
+    const production = await page.locator('a[href*="openPanel=panel_permissions"]').getAttribute('href');
     const destination = new URL(production, base);
     const response = await page.request.get(destination.href, { maxRedirects: 0 });
     assert.equal(response.status(), 200);
-    assert.equal(new URL(response.url()).searchParams.get('openPanel'), 'panel_draft');
+    assert.equal(new URL(response.url()).searchParams.get('openPanel'), 'panel_permissions');
     assert.match(await response.text(), /function\/main_entry\.js/);
     assert.equal(await page.title(), 'Document丨将池');
 
@@ -1213,6 +1214,189 @@ async function testCollections(browser) {
   } finally { await context.close(); }
 }
 
+async function testDraft(browser) {
+  const { page, context, errors } = await openPage(browser);
+  try {
+    await enterPreview(page);
+    const view = name => page.locator('.draft-views').getByRole('button', { name, exact: true }).click();
+    const action = name => page.locator('.draft-tree').getByRole('button', { name, exact: true }).first().click();
+    const source = page.locator('#draft-source');
+    const nodes = page.locator('.draft-node');
+    const tree = () => page.evaluate(() => JSON.parse(localStorage.getItem('cardEditorTreeStructure')));
+    const preview = page.locator('.draft-proof .draft-preview');
+    const raw = '<ask class="irreplaceable">甲</ask>乙';
+    await page.evaluate(text => localStorage.setItem('draftBlockContent', text), raw);
+    await page.locator('.work-link[href$="/draft"]').click();
+    await source.waitFor();
+    await assertMotionEndStable(page, 'draft entrance', '.draft-sheet');
+    const divider = page.getByRole('separator', { name: '调整原文与预览比例' });
+    const initial = await source.boundingBox();
+    await divider.press('ArrowDown');
+    assert.ok((await source.boundingBox()).height < initial.height);
+    await divider.press('Enter');
+    assert.equal((await source.boundingBox()).height, initial.height);
+    assert.equal(await source.inputValue(), raw);
+    await page.locator('.draft-preview [data-term="ask"]').waitFor();
+    const nested = String.raw`<ask class=\"irreplaceable\">甲<you></you>乙</ask>和<you></you>`;
+    await source.fill(nested);
+    const you = page.locator('.draft-preview [data-term="you"]');
+    await you.last().waitFor();
+    await source.press('Home');
+    await source.press('ArrowRight');
+    await page.locator('.draft-preview .is-current[data-term="ask"]').waitFor();
+    await source.evaluate((el, i) => el.setSelectionRange(i, i), nested.indexOf('<you>') + 1);
+    await source.press('ArrowRight');
+    assert.ok(await you.first().evaluate(el => el.classList.contains('is-current')));
+    await you.last().hover();
+    assert.equal(await page.locator('.draft-input mark').innerText(), '<you></you>');
+    assert.equal(await page.locator('.draft-input mark').evaluate(el => el.previousSibling.textContent.length), nested.lastIndexOf('<you>'));
+    assert.equal(await source.evaluate(el => document.activeElement === el && el.selectionStart), nested.indexOf('<you>') + 2);
+    await source.fill((nested + '\n').repeat(50));
+    await page.waitForFunction(() => document.querySelectorAll('.draft-preview [data-term="you"]').length === 100);
+    await source.press('Control+End');
+    assert.equal(await page.locator('.draft-preview .is-current').count(), 0);
+    await source.press('ArrowLeft');
+    await source.press('ArrowLeft');
+    assert.ok(await you.last().evaluate(el => el.classList.contains('is-current')));
+    await page.waitForFunction(() => {
+      const input = document.querySelector('#draft-source');
+      return input.scrollTop > 0 && input.scrollTop === input.previousElementSibling.scrollTop;
+    });
+    assert.ok(await page.locator('.draft-preview').evaluate(el => el.scrollTop > 0 && el.scrollHeight > el.clientHeight));
+    assert.equal((await source.boundingBox()).height, initial.height);
+    await source.fill('');
+    await assertMotionEndStable(page, 'draft types', '.draft-type');
+    const starters = page.locator('.draft-type button');
+    assert.equal(await starters.count(), 6);
+    for (const button of await starters.all()) {
+      const label = await button.getAttribute('aria-label');
+      await button.click();
+      assert.equal((await page.locator('.draft-preview').textContent()).replace(/，$/, ''), label);
+      assert.ok(await source.evaluate(el => el === document.activeElement && el.selectionStart === el.value.length));
+      assert.equal(await tree(), null);
+      await source.fill('');
+      assert.equal(await page.evaluate(() => localStorage.getItem('draftBlockContent')), '');
+    }
+    await page.reload();
+    assert.equal(await source.inputValue(), '');
+    await source.fill(raw);
+    assert.deepEqual(await page.locator('.draft-views button').allTextContents(), ['编辑', '关系图']);
+    assert.ok(await page.locator('.draft-tree').isVisible());
+    assert.equal(await tree(), null);
+    await action('导入原文');
+    assert.equal(await nodes.count(), 3);
+    assert.equal(await preview.textContent(), '甲乙');
+    assert.equal(await preview.locator('[data-term="ask"]').textContent(), '甲');
+    await source.focus();
+    await source.press('End');
+    await source.press('z');
+    await source.press('Control+z');
+    assert.equal(await source.inputValue(), raw);
+    assert.equal(await nodes.count(), 3);
+    await nodes.last().click();
+    await nodes.first().click();
+    await page.keyboard.press('z');
+    const edit = page.locator('.draft-node input');
+    await edit.fill('临时');
+    assert.equal(await preview.textContent(), '甲临时乙');
+    assert.equal((await tree()).nodes[0].children[1].text, '');
+    await edit.press('Escape');
+    assert.equal(await preview.textContent(), '甲乙');
+    await action('编辑');
+    await edit.fill('新增');
+    assert.equal(await preview.locator('.is-current').textContent(), '新增');
+    await edit.press('Enter');
+    assert.equal((await tree()).nodes[0].children[1].text, '新增');
+    await page.keyboard.press('Control+z');
+    assert.equal((await tree()).nodes[0].children[1].text, '');
+    assert.equal(await preview.textContent(), '甲乙');
+    await page.keyboard.press('Control+y');
+    assert.equal(await preview.textContent(), '甲新增乙');
+    assert.equal((await tree()).nodes[0].children[1].text, '新增');
+    await nodes.first().click();
+    const value = page.locator('.draft-attr input').last();
+    await value.fill('original');
+    assert.equal(await preview.textContent(), '询问乙');
+    await value.press('Escape');
+    assert.equal(await preview.textContent(), '甲新增乙');
+    await value.fill('original');
+    await value.press('Enter');
+    const name = page.getByRole('textbox', { name: '属性名' });
+    await name.fill('onclick');
+    await name.press('Enter');
+    assert.equal(await name.inputValue(), 'class');
+    await name.fill('title');
+    await name.press('Enter');
+    assert.equal((await tree()).nodes[0].attrs.title, 'original');
+    await page.keyboard.press('f');
+    const search = page.locator('.draft-library input');
+    assert.ok(await search.evaluate(el => document.activeElement === el));
+    await search.fill('xunwen');
+    const ask = page.locator('.draft-entries [data-entry="询问"]');
+    await ask.click();
+    assert.equal((await tree()).nodes[0].children.at(-1).tag, 'ask');
+    await page.keyboard.press('q');
+    await page.keyboard.press('Delete');
+    assert.equal((await tree()).nodes.length, 2);
+    const from = await nodes.last().boundingBox();
+    const to = await nodes.first().boundingBox();
+    await page.mouse.move(from.x + 40, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + 40, to.y + to.height / 2, { steps: 8 });
+    await page.mouse.up();
+    assert.equal((await tree()).nodes[0].children.at(-1).text, '乙');
+    assert.equal((await tree()).nodes.length, 1);
+    assert.equal(await preview.textContent(), '询问');
+    assert.equal(await page.evaluate(() => localStorage.getItem('draftBlockContent')), raw);
+    await view('关系图');
+    const canvas = page.locator('.draft-map canvas');
+    assert.ok(await canvas.evaluate(el => el.getContext('2d').getImageData(0, 0, el.width, el.height).data.some(v => v)));
+    await page.locator('#relation-graph-mode').click();
+    assert.equal(await page.locator('#relation-graph-mode').innerText(), '嵌套');
+    await page.locator('#relation-graph-search').fill('询问');
+    await page.locator('.draft-neighbours').waitFor();
+    await view('编辑');
+    assert.equal(await preview.textContent(), '询问');
+    assert.equal(await source.inputValue(), raw);
+    await source.fill('原文独立');
+    await page.waitForFunction(() => document.querySelector('.draft-preview').textContent === '原文独立');
+    await page.reload();
+    assert.equal(await source.inputValue(), '原文独立');
+    assert.equal(await preview.textContent(), '原文独立');
+    assert.equal(await nodes.count(), 5);
+    await nodes.first().click();
+    assert.equal(await preview.textContent(), '询问');
+    page.once('dialog', d => d.dismiss());
+    await action('写回原文');
+    assert.equal(await source.inputValue(), '原文独立');
+    page.once('dialog', d => d.accept());
+    await action('写回原文');
+    await source.waitFor();
+    assert.ok((await source.inputValue()).includes(String.raw`title=\"original\"`));
+    await page.goto(urlFor('?openPanel=panel_draft'));
+    await source.waitFor();
+    assert.match(await source.inputValue(), /新增/);
+    const rule = '<tickLimit class_name="irreplaceable"><when><whenHead></whenHead>一名<roleDefault></roleDefault>'
+      + '<whenEnteringDying></whenEnteringDying></when></tickLimit>，<draw><drawer class_name="irreplaceable">'
+      + '<you></you></drawer><drawHead></drawHead><drawQuantity class_name="irreplaceable">两张</drawQuantity><drawEnd></drawEnd></draw>。';
+    const sentence = '当一名角色陷入濒死时，你摸两张牌。';
+    await source.fill(rule);
+    await page.waitForFunction(text => document.querySelector('.draft-writing .draft-preview').textContent === text, sentence);
+    page.once('dialog', d => d.accept());
+    await action('导入原文');
+    assert.equal(await preview.textContent(), sentence);
+    assert.equal((await tree()).nodes[0].attrs.class_name, 'irreplaceable');
+    assert.equal(await preview.locator('[data-term="you"]').textContent(), '你');
+    await source.fill('');
+    await page.reload();
+    await source.waitFor();
+    assert.equal(await source.inputValue(), '');
+    assert.equal(await preview.textContent(), sentence);
+    assert.deepEqual(errors, []);
+    console.log('ok - draft preview, independent local tree, shortcuts, drag, attributes, relation graph and output');
+  } finally { await context.close(); }
+}
+
 async function testViewportMatrix(browser) {
   const sizes = [[320, 675], [371, 675], [675, 371], [1180, 692], [1180, 734], [1872, 1086], [1912, 948]];
   const routes = [
@@ -1221,6 +1405,7 @@ async function testViewportMatrix(browser) {
     ['skills', '.skill-entry'],
     ['cards', '.hand-face'],
     ['tokens', '.catalog-row'],
+    ['draft', '#draft-source'],
   ];
   try {
     for (const [width, height] of sizes) {
@@ -1243,6 +1428,27 @@ async function testViewportMatrix(browser) {
           await page.waitForTimeout(180);
           await noOverflow(page, `${label} ${route}`);
           await activeNavVisible(page, `${label} ${route}`);
+          if (route === 'draft') {
+            for (const name of ['编辑', '关系图']) {
+              await page.locator('.draft-views').getByText(name, { exact: true }).click();
+              await noOverflow(page, label + ' ' + name);
+              const overflow = await page.locator('.draft-sheet:visible').evaluate(el => el.scrollWidth - el.clientWidth);
+              assert.ok(overflow <= 1, label + ' draft controls clipped: ' + overflow);
+              if (name === '编辑') {
+                await page.locator('.draft-empty button').click();
+                const edit = page.locator('.draft-node input');
+                await edit.fill('同屏预览');
+                await edit.evaluate(el => el.scrollIntoView({ block: 'center' }));
+                const result = page.locator('.draft-proof .is-current');
+                assert.equal(await result.textContent(), '同屏预览');
+                for (const target of [result, edit]) assert.ok(await target.evaluate(el => {
+                  const box = el.getBoundingClientRect();
+                  return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+                }), label + ' edit or preview obstructed');
+                await edit.press('Enter');
+              }
+            }
+          }
           if (route === 'rules') assert.equal(await page.locator('.chapter').count(), 257);
           if (route === 'skills') {
             if (width <= 980) await page.locator('.index-toggle').click();
@@ -1309,6 +1515,7 @@ async function testViewportMatrix(browser) {
   await ensureServer();
   const browser = await chromium.launch({ executablePath: executablePath(), headless: true });
   try {
+    await testDraft(browser);
     await testCatalog(browser);
     await testNestedTokens(browser);
     await testAuthAndApi(browser);

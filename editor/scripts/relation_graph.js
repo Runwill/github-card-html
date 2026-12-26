@@ -1,4 +1,9 @@
 var ns = window.CardEditor = window.CardEditor || {};
+
+// The production panel lives for the document lifetime; routed views own a disposable graph.
+function createRelationGraph(translate) {
+var events = new AbortController();
+var reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 var minLinkPercent = 10;
 var maxLinkPercent = 100;
 var state = {
@@ -44,10 +49,12 @@ var state = {
 var modes = ['combined', 'nested', 'adjacent'];
 
 function t(key, params) {
+  if (translate) return translate(key, params || {});
   return window.t ? window.t(key, params || {}) : key;
 }
 
 function byId(id) {
+  if (state.root && id !== 'draft-relations-view') return state.root.querySelector('#' + id);
   return document.getElementById(id);
 }
 
@@ -284,7 +291,8 @@ function animateNodePositions(fromPositions) {
   var hasMovement = items.some(function (item) {
     return Math.abs(item.fromX - item.toX) > 0.2 || Math.abs(item.fromY - item.toY) > 0.2;
   });
-  if (!hasMovement) {
+  if (!hasMovement || reduced?.matches) {
+    cancelLayoutAnimation();
     draw();
     return;
   }
@@ -486,7 +494,7 @@ function updateVisuals(targets) {
   var time = now();
   var delta = state.lastVisualTime ? Math.max(0, Math.min(80, time - state.lastVisualTime)) : 16;
   state.lastVisualTime = time;
-  var mix = 1 - Math.exp(-delta / 120);
+  var mix = reduced?.matches ? 1 : 1 - Math.exp(-delta / 120);
   var active = false;
   var seen = {};
   state.nodes.forEach(function (node) {
@@ -800,7 +808,7 @@ function animateViewportTo(targetPanX, targetPanY) {
   cancelViewportAnimation();
   var fromPanX = state.panX;
   var fromPanY = state.panY;
-  if (Math.abs(fromPanX - targetPanX) < 0.5 && Math.abs(fromPanY - targetPanY) < 0.5) {
+  if (reduced?.matches || (Math.abs(fromPanX - targetPanX) < 0.5 && Math.abs(fromPanY - targetPanY) < 0.5)) {
     state.panX = targetPanX;
     state.panY = targetPanY;
     draw();
@@ -939,17 +947,18 @@ function onWheel(event) {
 }
 
 function bindControls() {
-  if (state.modeButton) state.modeButton.addEventListener('click', cycleMode);
-  if (state.density) state.density.addEventListener('input', function () { setDensity(state.density.value); });
-  if (state.reset) state.reset.addEventListener('click', resetView);
-  if (state.search) state.search.addEventListener('input', function () { updateSearch(state.search.value); });
+  var signal = events.signal;
+  if (state.modeButton) state.modeButton.addEventListener('click', cycleMode, { signal });
+  if (state.density) state.density.addEventListener('input', function () { setDensity(state.density.value); }, { signal });
+  if (state.reset) state.reset.addEventListener('click', resetView, { signal });
+  if (state.search) state.search.addEventListener('input', function () { updateSearch(state.search.value); }, { signal });
   if (state.canvas) {
-    state.canvas.addEventListener('pointerdown', onPointerDown);
-    state.canvas.addEventListener('pointermove', onPointerMove);
-    state.canvas.addEventListener('pointerup', onPointerUp);
-    state.canvas.addEventListener('pointercancel', onPointerUp);
-    state.canvas.addEventListener('pointerleave', onPointerLeave);
-    state.canvas.addEventListener('wheel', onWheel, { passive: false });
+    state.canvas.addEventListener('pointerdown', onPointerDown, { signal });
+    state.canvas.addEventListener('pointermove', onPointerMove, { signal });
+    state.canvas.addEventListener('pointerup', onPointerUp, { signal });
+    state.canvas.addEventListener('pointercancel', onPointerUp, { signal });
+    state.canvas.addEventListener('pointerleave', onPointerLeave, { signal });
+    state.canvas.addEventListener('wheel', onWheel, { passive: false, signal });
   }
   if (state.detail) {
     state.detail.addEventListener('click', function (event) {
@@ -957,13 +966,13 @@ function bindControls() {
       if (!item) return;
       var node = state.nodes[Number(item.dataset.nodeIndex)];
       if (node) setSelected(node, true);
-    });
+    }, { signal });
   }
   window.addEventListener('resize', function () {
     if (!state.root || state.root.hidden) return;
     resizeCanvas();
     draw();
-  });
+  }, { signal });
   window.addEventListener('i18n:changed', function () {
     updateModeButton();
     updateScaleBadge();
@@ -971,7 +980,7 @@ function bindControls() {
     updateStatus();
     renderDetail();
     draw();
-  });
+  }, { signal });
 }
 
 function mount(root) {
@@ -1025,7 +1034,20 @@ function activate() {
   else draw();
 }
 
-ns.RelationGraph = {
+function destroy() {
+  events.abort();
+  cancelLayoutAnimation();
+  cancelVisualAnimation();
+  cancelViewportAnimation();
+  if (state.root) delete state.root.dataset.relationGraphMounted;
+}
+
+return {
+  destroy: destroy,
   update: update,
   activate: activate
 };
+}
+
+ns.createRelationGraph = createRelationGraph;
+ns.RelationGraph = createRelationGraph();

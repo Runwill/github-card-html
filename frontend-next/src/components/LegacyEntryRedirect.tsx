@@ -7,6 +7,7 @@ const LEGACY_PANEL_ROUTES: Record<string, string> = {
   panel_skill: '/skills',
   panel_card: '/cards',
   panel_character: '/roster',
+  panel_draft: '/draft',
 };
 
 export function LegacyEntryRedirect() {

@@ -44,6 +44,7 @@ export const router = createBrowserRouter([
           { path: 'rules', element: <ManualPage ref={followManualRoute} /> },
           { path: 'skills', element: <ManualPage ref={followManualRoute} skills /> },
           { path: 'cards', element: <CardsPage /> },
+          { path: 'draft', lazy: () => import('./pages/DraftPage') },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

@@ -10,7 +10,7 @@
  *   replace/{character_name,skill_name,card_name,term}.js
  *   replace/utils.js runTextReplacers：character → skill → card → term-dynamic → term-fixed，2 轮
  *   replace/term.js pronounCheck；button/replace.js 与 button/hide.js 的切换
- * 与旧站唯一的有意偏差：`replace` 不是字符串时视为缺省（旧站会显示字面量 "true"）。
+ * 非字符串 replace 视为缺省；兼容旧稿里的 class_name 属性。
  */
 const ArchiveResolve = (function () {
   "use strict";
@@ -30,6 +30,11 @@ const ArchiveResolve = (function () {
 
   /* ---------- 节点模型：{type:'el'|'text', tag, attrs, children, parent, flags, srcId, token} ---------- */
   function el(tag, attrs, children) {
+    // HTML fragments and imported ASTs meet here. Keep the stored draft attributes intact.
+    if (attrs?.class_name) {
+      attrs = { ...attrs, class: [attrs.class, attrs.class_name].filter(Boolean).join(" ") };
+      delete attrs.class_name;
+    }
     const node = { type: "el", tag: tag, attrs: attrs || {}, children: [], parent: null, flags: {}, srcId: null, token: null };
     setChildren(node, children || []);
     return node;
@@ -87,7 +92,7 @@ const ArchiveResolve = (function () {
     return attrs;
   }
   /* 把 html 串按 HTML 树构建规则（自定义标签部分）写进 stack 顶端 */
-  function feed(html, stack) {
+  function feed(html, stack, offset) {
     TOKEN_RE.lastIndex = 0;
     let match;
     while ((match = TOKEN_RE.exec(html))) {
@@ -97,7 +102,15 @@ const ArchiveResolve = (function () {
       if (match[1]) {
         const name = match[1].toLowerCase();
         for (let i = stack.length - 1; i >= 1; i--) {
-          if (stack[i].tag === name) { stack.length = i; break; }
+          if (stack[i].tag === name) {
+            if (offset) {
+              for (let j = i; j < stack.length; j++) {
+                stack[j].range[1] = offset(j === i ? TOKEN_RE.lastIndex : match.index);
+              }
+            }
+            stack.length = i;
+            break;
+          }
           if (SPECIAL_TAGS.has(stack[i].tag)) break; /* 无法跨越 special 元素：忽略此结束标签 */
         }
         continue;
@@ -105,6 +118,7 @@ const ArchiveResolve = (function () {
       if (match[2]) {
         const name = match[2].toLowerCase();
         const node = el(name, parseAttrs(match[3] || ""));
+        if (offset) node.range = [offset(match.index), offset(VOID_TAGS.has(name) ? TOKEN_RE.lastIndex : html.length)];
         node.parent = top;
         top.children.push(node);
         /* 非 void 元素上的自闭合 "/>" 在 HTML 中被忽略，元素保持打开 */
@@ -116,9 +130,9 @@ const ArchiveResolve = (function () {
       top.children.push(t);
     }
   }
-  function parseFragment(html) {
+  function parseFragment(html, offset) {
     const container = el("#fragment");
-    feed(String(html), [container]);
+    feed(String(html), [container], offset);
     return container.children.slice();
   }
   /* decompress：pre + 原内容 + suf 重新解析；原内容是平衡的序列化结果，直接以节点形式插回槽位 */

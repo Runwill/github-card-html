@@ -445,7 +445,7 @@ function syncProgramSelectionHighlight() {
 function programEntryResults(input, source) {
   var query = (input && input.value || '').trim().toLowerCase();
   if (!query) return [];
-  return matchingEntries(query, 16, source);
+  return ns.Data.matchingEntries(state.entries, query, 16, source);
 }
 
 function firstTokenTextParent(nodes) {
@@ -1020,53 +1020,8 @@ function renderNode(node, depth) {
 function renderPalette() {
   if (!els.palette) return;
   var query = (els.search && els.search.value || '').trim().toLowerCase();
-  var results = matchingEntries(query);
+  var results = ns.Data.matchingEntries(state.entries, query);
   els.palette.replaceChildren.apply(els.palette, results.map(function (entry) { return renderEntryButton(entry, 'palette'); }));
-}
-
-function continuousMatchRank(values, query, groupRank, asciiOnly) {
-  var best = Infinity;
-  (values || []).forEach(function (value) {
-    var candidate = String(value || '').toLowerCase();
-    if (asciiOnly) candidate = candidate.replace(/[^a-z0-9]/g, '');
-    if (!candidate || !query) return;
-    var matchRank = candidate === query ? 0 : candidate.indexOf(query) === 0 ? 10 : candidate.indexOf(query) !== -1 ? 20 : Infinity;
-    best = Math.min(best, matchRank + groupRank);
-  });
-  return best;
-}
-
-function entrySearchRank(entry, query) {
-  var normalized = String(query || '').trim().toLowerCase().replace(/\s+/g, ' ');
-  if (!normalized) return 0;
-  var index = entry.searchIndex || {};
-  var rank = Math.min(
-    continuousMatchRank(index.names, normalized, 0, false),
-    continuousMatchRank(index.english, normalized, 1, false)
-  );
-  var asciiQuery = /^[a-z0-9\s_-]+$/i.test(normalized) ? normalized.replace(/[^a-z0-9]/g, '') : '';
-  if (asciiQuery) {
-    rank = Math.min(
-      rank,
-      continuousMatchRank(index.pinyin, asciiQuery, 2, true),
-      continuousMatchRank(index.initials, asciiQuery, 3, true)
-    );
-  }
-  if (rank !== Infinity) return rank;
-  return String(entry.searchText || '').indexOf(normalized) !== -1 ? 29 : Infinity;
-}
-
-function matchingEntries(query, limit, source) {
-  var normalized = String(query || '').trim().toLowerCase();
-  var scored = state.entries.map(function (entry, index) {
-    return { entry: entry, index: index, rank: entrySearchRank(entry, normalized) };
-  }).filter(function (item) {
-    return (!source || item.entry.source === source) && item.rank !== Infinity;
-  }).sort(function (a, b) {
-    return a.rank - b.rank || a.index - b.index;
-  });
-  var results = scored.map(function (item) { return item.entry; });
-  return limit ? results.slice(0, limit) : results;
 }
 
 function renderEntryButton(entry, area) {

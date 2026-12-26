@@ -392,6 +392,8 @@
   padding: 0;
 }
 
+.term-link.term-bold { font-weight: bold; }
+
 .term-link,
 .term-part {
   transition: background-color var(--dur-1) var(--ease);

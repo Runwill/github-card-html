@@ -1,6 +1,8 @@
 import type { ReactNode, SVGProps } from 'react';
 
 export type IconName =
+  | 'copy'
+  | 'undo'
   | 'search'
   | 'x'
   | 'menu'
@@ -17,6 +19,8 @@ export type IconName =
   | 'minus';
 
 const paths: Record<IconName, ReactNode> = {
+  copy: <><rect width="14" height="14" x="8" y="8" rx="2" /><path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2" /></>,
+  undo: <><path d="m9 14-4-4 4-4" /><path d="M5 10h11a5 5 0 0 1 0 10h-1" /></>,
   search: (
     <>
       <circle cx="11" cy="11" r="7" />

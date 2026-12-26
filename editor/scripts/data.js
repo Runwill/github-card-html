@@ -293,6 +293,31 @@ async function loadElementData() {
     skills = data[3] || [];
   }
 
+  return buildElementData(fixed, dynamic, cards, skills, compressedElements, pinyinTable);
+}
+
+function matchingEntries(entries, input, limit, source) {
+  if (source) entries = entries.filter(entry => entry.source === source);
+  const query = String(input || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!query) return limit ? entries.slice(0, limit) : entries;
+  const ascii = /^[a-z0-9\s_-]+$/.test(query) ? query.replace(/[^a-z0-9]/g, '') : '';
+  const results = entries.map(entry => {
+    let rank = (entry.searchText || '').includes(query) ? 29 : Infinity;
+    const { names, english, pinyin, initials } = entry.searchIndex || {};
+    [names, english, pinyin, initials].forEach((values, group) => {
+      const needle = group < 2 ? query : ascii;
+      if (!needle) return;
+      for (const value of values || []) {
+        const text = group < 2 ? value : value.replace(/[^a-z0-9]/g, '');
+        if (text.includes(needle)) rank = Math.min(rank, group + (text === needle ? 0 : text.startsWith(needle) ? 10 : 20));
+      }
+    });
+    return { entry, rank };
+  }).filter(row => Number.isFinite(row.rank)).sort((a, b) => a.rank - b.rank).map(row => row.entry);
+  return limit ? results.slice(0, limit) : results;
+}
+
+function buildElementData(fixed, dynamic, cards, skills, compressedElements, pinyinTable) {
   var bottomElements = Object.assign(
     {},
     transformToBottomElements(fixed, 'fixed'),
@@ -478,6 +503,8 @@ function sourceLabel(source) {
 }
 
 ns.Data = {
+  buildElementData: buildElementData,
+  matchingEntries: matchingEntries,
   loadElementData: loadElementData,
   parseHtmlToNodes: parseHtmlToNodes,
   serializeNodes: serializeNodes,

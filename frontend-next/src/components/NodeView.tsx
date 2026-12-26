@@ -86,7 +86,7 @@ function useTokenActions(root: ResolvedNode) {
         }
       }
     }
-    const source = { '/rules': 'panel_term', '/skills': 'panel_skill', '/cards': 'panel_card' }[location.pathname];
+    const source = { '/rules': 'panel_term', '/skills': 'panel_skill', '/cards': 'panel_card', '/draft': 'panel_draft' }[location.pathname];
     window.open(tokenDetailUrl(token.collection, token.id, source ?? 'panel_character'), '_blank', 'noopener');
   };
 
@@ -127,14 +127,16 @@ function Node({
   node: ResolvedNode;
   block?: boolean;
   inToken?: boolean;
-  variant?: 'bare';
+  variant?: 'bare' | 'draft';
   actions: ReturnType<typeof useTokenActions>;
 }): ReactNode {
-  if (node.type === 'text') return node.text ?? '';
+  const span = variant === 'draft' ? node.srcId : undefined;
+  if (node.type === 'text') return span ? <span data-source={span}>{node.text}</span> : node.text ?? '';
   if (node.hidden) return null;
-  if (node.tag === 'br') return <br />;
+  if (node.tag === 'br') return <br data-source={span} />;
 
   const classes = classTokens(node);
+  const emphasis = classes.includes('bold') || node.tag === 'strong' || node.tag === 'b';
   const token = node.token;
   const tokenValue = Boolean(token?.id && token?.collection);
   const children = (node.children ?? []).map((child, index) => (
@@ -149,8 +151,10 @@ function Node({
         (inToken || variant === 'bare') && 'term-link--bare',
         token.divided && 'is-divided',
         node.isPart && 'term-part',
+        emphasis && 'term-bold',
       ].filter(Boolean).join(' '),
       'data-term': token.en,
+      'data-source': span,
       'data-definition': classes.includes('scroll') || undefined,
       'data-highlight': classes.includes('highlight') || undefined,
       style: { '--term-color': token.color || 'var(--accent)' } as CSSProperties,
@@ -173,21 +177,21 @@ function Node({
       classes.includes('h') ? 'manual-h' : '',
       node.tag === 'padding' ? 'manual-padding' : '',
     ].filter(Boolean).join(' ');
-    return <div className={blockClass}>{children}</div>;
+    return <div data-source={span} className={blockClass}>{children}</div>;
   }
 
-  if (classes.includes('bold') || node.tag === 'strong' || node.tag === 'b') {
-    return <strong className={className || undefined}>{children}</strong>;
+  if (emphasis) {
+    return <strong data-source={span} className={className || undefined}>{children}</strong>;
   }
 
   if (block) {
     return <p className={`manual-line ${className}`.trim()} style={style}>{children}</p>;
   }
 
-  return <span className={className || undefined} data-pronoun-scope={node.tag === 'pronounscope' || undefined} style={style}>{children}</span>;
+  return <span data-source={span} className={className || undefined} data-pronoun-scope={node.tag === 'pronounscope' || undefined} style={style}>{children}</span>;
 }
 
-export function NodeView({ node, block = false, variant }: { node: ResolvedNode; block?: boolean; variant?: 'bare' }) {
+export function NodeView({ node, block = false, variant }: { node: ResolvedNode; block?: boolean; variant?: 'bare' | 'draft' }) {
   const actions = useTokenActions(node);
   return <Node node={node} block={block} variant={variant} actions={actions} />;
 }

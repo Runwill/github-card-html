@@ -16,7 +16,7 @@ const WORK_ITEMS: WorkItem[] = [
   { id: 'skill', key: 'nav.skill', to: '/skills' },
   { id: 'card', key: 'nav.card', to: '/cards' },
   { id: 'character', key: 'nav.character', to: '/roster' },
-  { id: 'draft', key: 'nav.draft', legacyPanel: 'panel_draft' },
+  { id: 'draft', key: 'nav.draft', to: '/draft' },
   { id: 'tokens', key: 'nav.tokens', to: '/tokens' },
   { id: 'permissions', key: 'nav.permissions', legacyPanel: 'panel_permissions' },
   { id: 'game', key: 'nav.game', legacyPanel: 'panel_game' },

@@ -45,6 +45,25 @@ test('roster names resolve as dynamic tokens and display in simplified Chinese',
   assert.ok(person.index.includes(fold('狐鸣')));
 });
 
+test('draft class aliases preserve nested terms and resolve identities without changing stored attributes', () => {
+  const db = loadSampleAtlas();
+  const attrs = { class: 'highlight', class_name: 'irreplaceable' };
+  const draw = '<draw><drawer class_name="irreplaceable"><you></you></drawer><drawHead></drawHead>'
+    + '<drawQuantity class_name="irreplaceable">两张</drawQuantity><drawEnd></drawEnd></draw>';
+  const [condition, action, character, skill, game] = db.resolveContent([
+    { kind: 'element', tag: 'tickLimit', attrs, children: [{ kind: 'element', tag: 'you' }] },
+    draw, '<span class_name="bold characterID2"></span><span class_name="狐鸣"></span><game epithet="1"></game>',
+  ]);
+  assert.equal(plain(condition), '你');
+  assert.equal(condition.children?.[0].token?.en, 'you');
+  assert.equal(condition.attrs?.class, 'highlight irreplaceable');
+  assert.deepEqual(attrs, { class: 'highlight', class_name: 'irreplaceable' });
+  assert.equal(plain(action), '你摸两张牌');
+  assert.equal(plain(character), '陈胜/吴广');
+  assert.equal(skill.token?.collection, 'skill');
+  assert.equal(plain(game), '局');
+});
+
 test('health symbols resolve from dynamic HTML aliases without a visible label', () => {
   const db = loadSampleAtlas();
   assert.equal(plain(db.healthMarkTree), '○');

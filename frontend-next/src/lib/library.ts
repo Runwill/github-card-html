@@ -34,7 +34,7 @@ interface ResolverApi {
   createResolver(sources: Record<string, unknown>): {
     resolve(input: unknown): { root: ResolvedNode };
   };
-  parseFragment(text: string): unknown[];
+  parseFragment(text: string, offset?: (index: number) => number): unknown[];
   outline(root: ResolvedNode): ResolvedHeading[];
   headingLevel(node: ResolvedNode): number | false | null | undefined;
 }
@@ -60,7 +60,17 @@ export function fold(text: unknown): string {
 
 function fragment(node: any): any {
   if (node.type === 'text') return { kind: 'text', text: node.text };
-  return { kind: 'element', tag: node.tag, attrs: node.attrs, children: node.children.map(fragment) };
+  return { kind: 'element', id: node.range?.join(':'), tag: node.tag, attrs: node.attrs, children: node.children.map(fragment) };
+}
+
+// The legacy preview strips escapes. Keep textarea UTF-16 offsets on the original tags only.
+export function draftFragments(source: string) {
+  const offsets: number[] = [];
+  if (source.includes('\\')) {
+    for (let i = 0; i < source.length; i++) if (source[i] !== '\\') offsets.push(i);
+    offsets.push(source.length);
+  }
+  return R.parseFragment(source.replace(/\\/g, ''), i => offsets[i] ?? i).map(fragment);
 }
 
 function simplifyDisplayTree(node: ResolvedNode): void {
