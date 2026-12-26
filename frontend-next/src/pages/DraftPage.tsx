@@ -14,7 +14,7 @@ import '../styles/draft.css';
 const views = ['edit', 'graph'] as const;
 type View = typeof views[number];
 
-const defaultSplit = 42;
+const defaultSplit = 35;
 const starters = ['君主技，', '锁定技，', '出牌阶段限一次，', '出牌阶段开始时，', '你摸一张牌', '回复一点体力'];
 
 function Manuscript({ data, library, value, onChange, treePreview, onFocusSource }: {

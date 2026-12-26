@@ -1241,7 +1241,7 @@ async function testDraft(browser) {
     await source.fill(nested);
     const you = page.locator('.draft-preview [data-term="you"]');
     await you.last().waitFor();
-    await source.press('Home');
+    await source.press('Control+Home');
     await source.press('ArrowRight');
     await page.locator('.draft-preview .is-current[data-term="ask"]').waitFor();
     await source.evaluate((el, i) => el.setSelectionRange(i, i), nested.indexOf('<you>') + 1);
