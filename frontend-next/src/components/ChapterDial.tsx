@@ -13,6 +13,26 @@ function readingInset(section: HTMLElement) {
     + parseFloat(getComputedStyle(section).scrollMarginTop) + readingTolerance;
 }
 
+// The article translates on entry. Its layout position, unlike its visual
+// bounding box, is stable from the first frame.
+function articleTop(article: HTMLElement) {
+  let top = 0;
+  for (let parent: HTMLElement | null = article; parent; parent = parent.offsetParent as HTMLElement | null) {
+    top += parent.offsetTop;
+  }
+  return top;
+}
+
+export function scrollToHeading(section: HTMLElement, definition?: HTMLElement | null) {
+  const article = section.closest<HTMLElement>('.manual-article')!;
+  const top = articleTop(article) + (definition
+    ? definition.getBoundingClientRect().top - article.getBoundingClientRect().top
+      + (definition.offsetHeight - window.innerHeight + parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)) / 2
+    : section.offsetTop - readingInset(section) + readingTolerance);
+  window.scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  definition?.focus({ preventScroll: true });
+}
+
 // A flat engraved dial. Keep the light fixed while the scale turns with the document.
 function engrave(canvas: HTMLCanvasElement, radius: number, chapters?: Chapter[]) {
   const size = Math.ceil(2 * radius * Math.min(2.5, Math.max(1.5, devicePixelRatio)));
@@ -175,12 +195,8 @@ export function ChapterDial({ chapters, scale, skills, searching, count, emblem,
     const measure = () => {
       radius = dial.offsetWidth / 2;
       if (!radius) return;
-      // A transformed article can be mid-entrance when the observer first runs.
       const inset = readingInset(sections[0]);
-      let origin = 0;
-      for (let parent: HTMLElement | null = article; parent; parent = parent.offsetParent as HTMLElement | null) {
-        origin += parent.offsetTop;
-      }
+      const origin = articleTop(article);
       stops = sections.map(el => Math.max(0, origin + el.offsetTop - inset));
       update();
     };

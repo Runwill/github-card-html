@@ -1,6 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent as ReactPointer } from 'react';
 import { NodeView } from './NodeView';
 import type { AtlasData } from '../lib/types';
+import { usePanel, usePanelScroll, usePanelState } from './ScrollKeeper';
 import { usePreferences } from '../context/PreferencesContext';
 import {
   canNest, Data, draftKeymap, draftText, loadTree, locate, nodeColor, place, Recommendations, treeKey,
@@ -31,21 +32,31 @@ const Palette = memo(function Palette({ entries, variant, empty }: { entries: En
 export function DraftEditor({ library, resolveContent, active, source, onOutput, onRefresh, loading, children }: Props) {
   const { lang } = usePreferences();
   const tr = useMemo(() => draftText(lang), [lang]);
-  const [current, setCurrent] = useState<Snapshot>(() => ({ tree: loadTree(), id: '', last: '' }));
+  const [current, setCurrent] = usePanelState<Snapshot>('current', () => ({ tree: loadTree(), id: '', last: '' }));
   const { tree, id, last } = current;
-  const [showTree, setShowTree] = useState(() => !source.trim() && tree.nodes.length > 0);
+  const [showTree, setShowTree] = usePanelState('showTree', () => !source.trim() && tree.nodes.length > 0);
   const selected = locate(tree.nodes, id)?.node;
   const [edit, setEdit] = useState('');
-  const [query, setQuery] = useState('');
-  const [variant, setVariant] = useState(false);
-  const [both, setBoth] = useState(true);
+  const [query, setQuery] = usePanelState('query', '');
+  const [pinned, setPinned] = usePanelState('pinnedVariant', false);
+  const [held, setHeld] = useState(false);
+  const variant = pinned || held;
+  const [both, setBoth] = usePanelState('both', true);
   const [message, setMessage] = useState('');
   const [failed, setFailed] = useState(false);
-  const [logs, setLogs] = useState<string[]>([]);
+  const [logs, setLogs] = usePanelState<string[]>('logs', []);
+  const [expanded, setExpanded] = usePanelState('expanded', false);
+  const { returning } = usePanel();
+  const resuming = useRef(returning);
   const [drop, setDrop] = useState<Drop>();
   const search = useRef<HTMLInputElement>(null);
   const outline = useRef<HTMLDivElement>(null);
   const proof = useRef<HTMLDivElement>(null);
+  const entriesRef = usePanelScroll<HTMLDivElement>('entries', undefined, active);
+  const treeRef = usePanelScroll('tree', outline, active);
+  const previewRef = usePanelScroll('treePreview', proof, active);
+  const inspector = usePanelScroll<HTMLDivElement>('inspector', undefined, active);
+  const suggestions = usePanelScroll<HTMLDivElement>('suggestions', undefined, active);
   const [pending, setPending] = useState<DraftNode[]>();
   const preview = useMemo(() => {
     try {
@@ -60,12 +71,12 @@ export function DraftEditor({ library, resolveContent, active, source, onOutput,
     const target = id && panel.querySelector<HTMLElement>(`[data-source="${CSS.escape(id)}"]`);
     if (!target) return;
     target.classList.add('is-current');
+    if (resuming.current) return;
     const box = target.getBoundingClientRect();
     const bounds = panel.getBoundingClientRect();
     if (box.top < bounds.top || box.bottom > bounds.bottom) panel.scrollTop += box.top - bounds.top;
   }, [id, active, preview, showTree]);
-  const past = useRef<Snapshot[]>([]);
-  const future = useRef<Snapshot[]>([]);
+  const [history] = usePanelState('history', () => ({ past: [] as Snapshot[], future: [] as Snapshot[] }));
   const keys = useMemo(draftKeymap, []);
   const results = useMemo(() => Data.matchingEntries(library.entries, query), [library, query]);
   const related = useMemo(() => last
@@ -77,13 +88,14 @@ export function DraftEditor({ library, resolveContent, active, source, onOutput,
     setLogs(lines => [stamp + '  ' + line, ...lines].slice(0, 80));
   }
   useEffect(() => {
-    log(tr('editor.log.paletteReady', { count: library.entries.length, corpus: library.relationCorpus.length }));
+    if (!resuming.current) log(tr('editor.log.paletteReady', { count: library.entries.length, corpus: library.relationCorpus.length }));
   }, [library]);
   useEffect(() => {
-    if (last) log(tr(related.length ? 'editor.log.recommendations' : 'editor.log.noRecommendations',
+    if (!resuming.current && last) log(tr(related.length ? 'editor.log.recommendations' : 'editor.log.noRecommendations',
       { count: related.length, mode: direction }));
   }, [related, last]);
   useEffect(() => {
+    if (resuming.current) { resuming.current = false; return; }
     const panel = outline.current;
     const row = panel?.querySelector('[aria-selected=true]');
     if (!active || !panel || !row) return;
@@ -95,8 +107,8 @@ export function DraftEditor({ library, resolveContent, active, source, onOutput,
 
   function commit(next: Snapshot, record = true) {
     if (record) {
-      past.current = [...past.current.slice(-79), current];
-      future.current = [];
+      history.past = [...history.past.slice(-79), current];
+      history.future = [];
     }
     setEdit('');
     setMessage('');
@@ -105,9 +117,9 @@ export function DraftEditor({ library, resolveContent, active, source, onOutput,
     try { localStorage.setItem(treeKey, JSON.stringify(next.tree)); setFailed(false); } catch { setFailed(true); }
   }
   function undo(redo = false) {
-    const next = (redo ? future : past).current.pop();
+    const next = (redo ? history.future : history.past).pop();
     if (!next) return;
-    (redo ? past : future).current.push(current);
+    (redo ? history.past : history.future).push(current);
     commit(next, false);
     log(tr(redo ? 'editor.log.redone' : 'editor.log.undone'));
   }
@@ -206,15 +218,15 @@ export function DraftEditor({ library, resolveContent, active, source, onOutput,
   }
 
   useEffect(() => {
-    if (!active) { setVariant(false); return; }
-    const clear = () => setVariant(false);
+    if (!active) { setHeld(false); return; }
+    const clear = () => setHeld(false);
     const up = (e: KeyboardEvent) => { if (e.key.toLowerCase() === keys.editor_variant_mode) clear(); };
     const down = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.altKey || document.querySelector('[data-modal-open="true"]')) return;
       if ((e.target as Element)?.closest?.('.draft-writing')) return;
       const key = e.key.toLowerCase();
       if (key === keys.editor_variant_mode && (key === 'control' || !(e.target as Element)?.closest?.('input,textarea'))) {
-        setVariant(true);
+        setHeld(true);
         return;
       }
       if ((e.target as Element)?.closest?.('input,textarea,select,[contenteditable=true]')) return;
@@ -338,7 +350,7 @@ export function DraftEditor({ library, resolveContent, active, source, onOutput,
       onClick={event => { const entry = entryAt(event.target); if (entry && !suppress.current) insert(entry); }}>
       <div className="draft-caption">
         <h2>{tr('editor.palette.title')}</h2>
-        <button aria-pressed={variant} onClick={() => setVariant(!variant)}>{tr('editor.variant.short')}</button>
+        <button aria-pressed={variant} onClick={() => setPinned(!pinned)}>{tr('editor.variant.short')}</button>
         <button className="tool-btn" title={tr('editor.action.reloadPalette')} aria-label={tr('editor.action.reloadPalette')}
           disabled={loading} onClick={onRefresh}><Icon name="rotateCcw" size={15} /></button>
       </div>
@@ -349,14 +361,14 @@ export function DraftEditor({ library, resolveContent, active, source, onOutput,
         <small>{results.length}</small>
         {query && <button aria-label={tr('editor.log.clear')} onClick={() => setQuery('')}><Icon name="x" size={14} /></button>}
       </label>
-      <div className="draft-entries">
+      <div className="draft-entries" ref={entriesRef}>
         <Palette entries={results} variant={tr('editor.variant.short')} empty={tr('none')} />
       </div>
       {last && <div className="draft-related">
         <div className="draft-actions"><h3>{tr('editor.recommendations.title')}</h3><small>{last}</small>
           <button aria-pressed={both} onClick={() => setBoth(!both)}>{direction}</button>
         </div>
-        <div className="draft-suggestions">{related.length ? related.map(({ entry, score, nested, adjacent }) =>
+        <div className="draft-suggestions" ref={suggestions}>{related.length ? related.map(({ entry, score, nested, adjacent }) =>
           <button key={entry.key} data-entry={entry.key}>{entry.key}{entry.hasVariant && <sup>{tr('editor.variant.short')}</sup>}
             <small>{tr('editor.recommendation.scoreDetail', { score, nested, adjacent })}</small>
           </button>) : <small>{tr('editor.graph.noRelated')}</small>}</div>
@@ -367,8 +379,8 @@ export function DraftEditor({ library, resolveContent, active, source, onOutput,
     }}>
       <div className="draft-caption">
         <h2>{tr('editor.tree.title')}</h2>
-        <button className="tool-btn" aria-label={tr('undo')} title={tr('undo')} disabled={!past.current.length} onClick={() => undo()}><Icon name="undo" /></button>
-        <button className="tool-btn" aria-label={tr('redo')} title={tr('redo')} disabled={!future.current.length} onClick={() => undo(true)}><Icon name="undo" style={{ transform: 'scaleX(-1)' }} /></button>
+        <button className="tool-btn" aria-label={tr('undo')} title={tr('undo')} disabled={!history.past.length} onClick={() => undo()}><Icon name="undo" /></button>
+        <button className="tool-btn" aria-label={tr('redo')} title={tr('redo')} disabled={!history.future.length} onClick={() => undo(true)}><Icon name="undo" style={{ transform: 'scaleX(-1)' }} /></button>
         <button disabled={!source.trim()} onClick={importSource}>{tr('import')}</button>
         <button disabled={!tree.nodes.length} onClick={output}>{tr('output')}</button>
       </div>
@@ -385,14 +397,14 @@ export function DraftEditor({ library, resolveContent, active, source, onOutput,
         <label><input type="checkbox" checked={tree.escapeQuotes}
           onChange={e => commit({ ...current, tree: { ...tree, escapeQuotes: e.target.checked } })} />{tr('editor.action.escapeQuotes')}</label>
       </div>
-      <div className="draft-outline" ref={outline} data-root-drop={drop?.id === '' || undefined}
+      <div className="draft-outline" ref={treeRef} data-root-drop={drop?.id === '' || undefined}
         onClick={e => { if (e.target === e.currentTarget && !suppress.current) select(''); }}>
         {tree.nodes.length ? <ul role="tree">{renderNodes(tree.nodes)}</ul> : <div className="draft-empty">
           <button onClick={() => source.trim() ? importSource() : insert()}><Icon name="plus" />{tr(source.trim() ? 'import' : 'addText')}</button>
         </div>}
       </div>
       {(message || failed) && <div role="alert">{failed ? tr('storage') : message}</div>}
-      {selected && <div className="draft-inspector">
+      {selected && <div className="draft-inspector" ref={inspector}>
         <div className="draft-actions">
           <button onClick={() => setEdit(id)}>{tr('edit')}</button>
           <button onClick={() => updateNode(selected, selected.tag, !selected.element)}>
@@ -425,12 +437,12 @@ export function DraftEditor({ library, resolveContent, active, source, onOutput,
           </div>;
         })}
       </div>}
-      <details className="draft-log"><summary>{tr('editor.log.title')}</summary>
+      <details className="draft-log" open={expanded} onToggle={e => setExpanded(e.currentTarget.open)}><summary>{tr('editor.log.title')}</summary>
         <button onClick={() => setLogs([])}>{tr('editor.log.clear')}</button>
         {logs.length ? logs.map((line, i) => <div key={i}>{line}</div>) : tr('editor.log.empty')}
       </details>
     </section>
-    {children(showTree ? <div key="tree" className="draft-preview" ref={proof} data-pronoun-scope tabIndex={0} aria-label={tr('treePreview')}>
+    {children(showTree ? <div key="tree" className="draft-preview" ref={previewRef} data-pronoun-scope tabIndex={0} aria-label={tr('treePreview')}>
       {tree.nodes.length ? preview ?? tr('invalid') : <small>{tr('editor.tree.empty')}</small>}
     </div> : null, () => setShowTree(false))}
   </div>;

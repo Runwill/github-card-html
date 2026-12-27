@@ -967,11 +967,133 @@ async function testWheelNavigation(browser) {
     await roll('.work-link', '.hand-stage');
     await roll('.hand-stage', '.hand-cards button:nth-child(2)[aria-pressed=true]');
     await roll('.hand-types button', '.hand-types button:nth-child(2)[aria-pressed=true]');
+    await roll('.work-link', '.skill-seals button:nth-child(2)[aria-pressed=true]', -100);
+    await roll('.work-link', '.hand-types button:nth-child(2)[aria-pressed=true]');
     assert.deepEqual(errors, []);
     console.log('ok - workspace wheel navigation, editing state, index and filter selection');
   } finally {
     await context.close();
   }
+}
+
+async function testPanelMemory(browser) {
+  const { page, context, errors } = await openPage(browser, { viewport: { width: 1180, height: 692 } });
+  // Locator.click can scroll the document to centre the sticky header before pointerdown.
+  const nav = async route => {
+    const link = page.locator('.work-link[href*="/' + route + '"]');
+    const box = await link.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForSelector('.work-link.is-current[href*="/' + route + '"]');
+  };
+  const top = () => page.evaluate(() => window.scrollY);
+  const offset = selector => page.locator(selector).evaluate(el => el.scrollTop);
+  try {
+    await enterPreview(page);
+    await page.locator('.faction-tab').nth(1).click();
+    await page.locator('.rack-pager button').last().click();
+    const person = await page.locator('.dossier h2').textContent();
+    await nav('rules');
+    await page.locator('.index-rail input').fill('若');
+    await page.evaluate(() => {
+      window.scrollTo({ top: 15535, behavior: 'instant' });
+      document.querySelector('.index-results').scrollTop = 255;
+    });
+    await nav('skills');
+    await page.evaluate(() => window.scrollTo({ top: 455, behavior: 'instant' }));
+    await nav('cards');
+    await page.locator('.hand-cards button').first().press('ArrowRight');
+    await page.waitForURL(url => url.searchParams.get('at') === 'dodge');
+    await nav('roster');
+    assert.equal(await page.locator('.dossier h2').textContent(), person);
+    await nav('draft');
+    await page.locator('.draft-library input').fill('xunwen');
+    await page.locator('.draft-entries [data-entry="询问"]').click();
+    await page.locator('.draft-fold').press('ArrowDown');
+    await page.locator('.draft-library .draft-caption [aria-pressed]').click();
+    await page.locator('.draft-views button').last().click();
+    await page.locator('#relation-graph-search').fill('时');
+    await page.locator('#relation-graph-mode').click();
+    await page.locator('#relation-graph-density').press('ArrowRight');
+    await page.locator('.relation-graph-detail__item').first().click();
+    const graph = () => page.evaluate(() => ['#relation-graph-search', '#relation-graph-mode',
+      '#relation-graph-density', '#relation-graph-scale', '.relation-graph-detail__title']
+      .map(s => document.querySelector(s)?.value || document.querySelector(s)?.textContent));
+    await page.locator('.draft-map canvas').hover();
+    await page.mouse.wheel(0, -230);
+    await page.waitForTimeout(450);
+    const view = await graph();
+    await nav('tokens');
+    await page.locator('.catalog-more').click();
+    await page.locator('.catalog-row').nth(43).click();
+    await page.locator('.catalog-cite button').last().click();
+    const citation = await page.locator('.catalog-source p').textContent();
+    const listOffset = await offset('.catalog-results');
+    assert.ok(listOffset > 0);
+    await nav('permissions');
+    await page.locator('.perm-head button').last().click();
+    await page.locator('.perm-kinds button').nth(3).click();
+    await page.locator('.perm-filters input[type=search]').fill('甲');
+    await nav('cards');
+    assert.equal(await page.locator('.card-name h2').textContent(), '闪');
+    await nav('skills');
+    assert.equal(await top(), 455);
+    await page.evaluate(() => {
+      const observer = new MutationObserver(() => {
+        if (!document.querySelector('.index-results')) return;
+        observer.disconnect();
+        window.firstReading = [scrollY, document.querySelector('.index-results').scrollTop];
+      });
+      observer.observe(document.querySelector('main'), { childList: true, subtree: true });
+    });
+    await nav('rules');
+    assert.deepEqual(await page.evaluate(() => window.firstReading), [15535, 255]);
+    await page.waitForTimeout(700);
+    assert.equal(await top(), 15535);
+    assert.equal(await offset('.index-results'), 255);
+    await nav('draft');
+    await page.locator('.draft-map canvas').waitFor();
+    assert.deepEqual(await graph(), view);
+    await page.locator('.draft-views button').first().click();
+    assert.equal(await page.locator('.draft-fold').getAttribute('aria-valuenow'), '40');
+    assert.equal(await page.locator('.draft-library input').inputValue(), 'xunwen');
+    assert.equal(await page.locator('.draft-library .draft-caption [aria-pressed]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('.draft-node[aria-selected=true]').count(), 1);
+    await page.locator('.draft-tree .draft-caption button').first().click();
+    assert.equal(await page.locator('.draft-node').count(), 0);
+    await nav('permissions');
+    assert.equal(await page.locator('.perm-filters input[type=search]').inputValue(), '甲');
+    assert.equal(await page.locator('.perm-kinds button').nth(3).getAttribute('aria-pressed'), 'true');
+    await nav('tokens');
+    await page.locator('.catalog-row').nth(80).waitFor();
+    assert.equal(await offset('.catalog-results'), listOffset);
+    assert.equal(await page.locator('.catalog-source p').textContent(), citation);
+    await page.locator('.catalog-cite a').click();
+    await page.locator('.chapter.is-targeted').waitFor();
+    assert.equal(await page.locator('.index-rail input').inputValue(), '');
+    // Wait for the explicit citation jump before moving away from its target.
+    await page.waitForFunction(() => {
+      const heading = document.querySelector('.chapter.is-targeted');
+      return heading && Math.abs(heading.getBoundingClientRect().top -
+        parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)) < 2;
+    });
+    await page.evaluate(() => scrollTo({ top: 800, behavior: 'instant' }));
+    assert.equal(await top(), 800);
+    await page.goBack();
+    await page.locator('.catalog-source p').waitFor();
+    assert.equal(await offset('.catalog-results'), listOffset);
+    await page.goForward();
+    await page.locator('.manual-page').waitFor();
+    await page.waitForTimeout(450);
+    assert.equal(await top(), 800);
+    await page.getByRole('button', { name: '退出' }).click();
+    await page.locator('.access-preview button').click();
+    await page.locator('.specimen').first().waitFor();
+    await nav('draft');
+    await page.locator('#draft-source').waitFor();
+    assert.equal(await page.locator('.draft-library input').inputValue(), '');
+    assert.deepEqual(errors, []);
+    console.log('ok - panel memory, independent scroll positions, graph, history and explicit targets');
+  } finally { await context.close(); }
 }
 
 async function testMobileIndex(browser) {
@@ -1038,6 +1160,9 @@ async function testCatalog(browser) {
     await nested.click();
     await input.fill('试改');
     await submit.click();
+    assert.equal(await nested.innerText(), '试改');
+    await page.locator('.work-link[href$="/cards"]').click();
+    await page.locator('.work-link[href*="/tokens?"]').click();
     assert.equal(await nested.innerText(), '试改');
     await page.setViewportSize({ width: 320, height: 675 });
     await page.locator('.catalog-row').first().click();
@@ -1468,11 +1593,26 @@ async function testDraft(browser) {
     assert.equal(await page.evaluate(() => localStorage.getItem('draftBlockContent')), raw);
     await view('关系图');
     const canvas = page.locator('.draft-map canvas');
+    await page.locator('.draft-sheet:visible').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
     assert.ok(await canvas.evaluate(el => el.getContext('2d').getImageData(0, 0, el.width, el.height).data.some(v => v)));
+    const mapBox = await canvas.boundingBox();
+    const detail = page.locator('.draft-neighbours');
+    await page.locator('#relation-graph-search').fill('时');
+    await detail.waitFor();
+    assert.deepEqual(await canvas.boundingBox(), mapBox, 'selection must not resize the graph');
+    const side = await page.locator('.draft-graph-reading').boundingBox();
+    assert.ok(side.x >= mapBox.x + mapBox.width, 'graph controls and details must leave the map clear');
+    const links = detail.locator('.relation-graph-detail__item');
+    const combined = await links.allTextContents();
+    assert.ok(combined.length);
     await page.locator('#relation-graph-mode').click();
     assert.equal(await page.locator('#relation-graph-mode').innerText(), '嵌套');
+    assert.notDeepEqual(await links.allTextContents(), combined);
+    const nextName = await links.first().locator('span').first().textContent();
+    await links.first().click();
+    assert.equal(await detail.locator('.relation-graph-detail__title').textContent(), nextName);
     await page.locator('#relation-graph-search').fill('询问');
-    await page.locator('.draft-neighbours').waitFor();
+    assert.equal(await detail.locator('.relation-graph-detail__title').textContent(), '询问');
     await view('编辑');
     assert.equal(await preview.textContent(), '询问');
     assert.equal(await source.inputValue(), raw);
@@ -1579,6 +1719,9 @@ async function testPermissions(browser) {
     await button('管理').click();
     assert.equal(await right('词元编辑').isChecked(), true);
     await button('应用到预览').click();
+    await page.locator('.work-link[href$="/cards"]').click();
+    await page.locator('.work-link[href*="/permissions"]').click();
+    assert.equal(await right('词元编辑').isChecked(), true);
     await button('日志').click();
     assert.match(await page.locator('.perm-stream li').first().innerText(), /词元编辑/);
     assert.equal(calls.length, 0);
@@ -1782,6 +1925,7 @@ async function testViewportMatrix(browser) {
   const browser = await chromium.launch({ executablePath: executablePath(), headless: true });
   try {
     await testWheelNavigation(browser);
+    await testPanelMemory(browser);
     await testDraft(browser);
     await testPermissions(browser);
     await testCatalog(browser);

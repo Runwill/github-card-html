@@ -38,8 +38,13 @@ interface ElementData {
   relationCorpus: string[];
 }
 interface Score { entry: Entry; score: number; nested: number; adjacent: number }
+export interface GraphView {
+  mode: string; density: number; search: string; selected?: string;
+  zoom: number; x: number; y: number;
+}
 interface Graph {
-  update(payload: { root: HTMLElement; entries: Entry[]; index: unknown }): void;
+  snapshot(): GraphView;
+  update(payload: { root: HTMLElement; entries: Entry[]; index: unknown; view?: GraphView }): void;
   activate(): void;
   destroy(): void;
 }

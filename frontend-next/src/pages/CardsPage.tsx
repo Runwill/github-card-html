@@ -131,7 +131,7 @@ export function CardsPage() {
     setParams(previous => {
       previous.set('at', cards[next].en);
       return previous;
-    }, { replace: true });
+    }, { replace: true, flushSync: true });
   }
   function turn(direction: number) {
     const hands = Math.ceil(cards.length / handSize);
@@ -209,7 +209,7 @@ export function CardsPage() {
           <PlainNodes nodes={card.body} />
           {related.map(({ other, lines }) => (
             <div key={other.en}>
-              <button type="button" className="card-reference" onClick={() => cards.includes(other) ? select(cards.indexOf(other)) : setParams({ at: other.en }, { replace: true })}>
+              <button type="button" className="card-reference" onClick={() => cards.includes(other) ? select(cards.indexOf(other)) : setParams({ at: other.en }, { replace: true, flushSync: true })}>
                 {t('cards.from')}「{plain(other.name)}」<Icon name="arrowUpRight" size={16} />
               </button>
               <PlainNodes nodes={lines} />

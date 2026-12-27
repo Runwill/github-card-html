@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { usePanelState } from './ScrollKeeper';
 import { usePreferences } from '../context/PreferencesContext';
 import { useWheelChoice, useWheelStep } from '../lib/useWheelStep';
 import { adminRequest, categories, initialFilter, logQuery, logText, outcomes, type EventLog } from '../lib/permissions';
@@ -22,13 +23,13 @@ export function PermissionLogs({ preview, history, setHistory, busy, setBusy, on
 }) {
   const { lang, t } = usePreferences();
   const zh = lang === 'zh';
-  const [filter, setFilter] = useState(initialFilter);
-  const [input, setInput] = useState('');
+  const [filter, setFilter] = usePanelState('logFilter', initialFilter);
+  const [input, setInput] = usePanelState('logInput', '');
   const [rows, setRows] = useState<EventLog[]>([]);
   const [loading, setLoading] = useState(!preview);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState('');
-  const [absolute, setAbsolute] = useState(false);
+  const [absolute, setAbsolute] = usePanelState('absolute', false);
   const observed = useRef(new Set<string>());
   const params = logQuery(filter, Array.from(observed.current));
   const fmt = filter.category && params.get('types')?.split(',').map(type => logText(type, lang).message).find(Boolean);

@@ -1,13 +1,14 @@
 import { type RefCallback, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useWheelChoice, useWheelStep } from '../lib/useWheelStep';
-import { ChapterDial, type AdvanceChapter } from '../components/ChapterDial';
+import { ChapterDial, scrollToHeading, type AdvanceChapter } from '../components/ChapterDial';
 import { Icon } from '../components/Icon';
 import { NodeView, PlainNodes } from '../components/NodeView';
 import { SkillArticle, skillChapters } from '../components/SkillArticle';
 import { ERA_KEYS } from '../lib/i18n';
 import { ErrorView, LoadingView } from '../components/PageState';
 import { useData } from '../context/DataContext';
+import { usePanel, usePanelScroll, usePanelState } from '../components/ScrollKeeper';
 import { usePreferences } from '../context/PreferencesContext';
 import { fold } from '../lib/library';
 import type { Chapter } from '../lib/types';
@@ -16,8 +17,7 @@ function jumpToChapter(chapter: Chapter, index: number): void {
   const id = `chapter-${chapter.srcId ?? index}`;
   const target = document.getElementById(id);
   if (!target) return;
-  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  scrollToHeading(target);
 }
 
 interface SkillFilter {
@@ -36,7 +36,8 @@ function SkillSeals({ filter, onPreview }: { filter: SkillFilter; onPreview: (ke
     onPreview('');
     change(query, key);
   });
-  return <div ref={sealWheel} className="skill-seals" role="group" aria-label={t('roster.faction')}>
+  const seals = usePanelScroll('seals', sealWheel);
+  return <div ref={seals} className="skill-seals" role="group" aria-label={t('roster.faction')}>
     {choices.map(key => (
       <button key={key} type="button" aria-pressed={key === faction}
         onPointerEnter={e => { if (e.pointerType === 'mouse') onPreview(key); }}
@@ -68,24 +69,23 @@ const IndexRail = memo(function IndexRail({
   const { t } = usePreferences();
   const skills = !!skillFilter;
   const { data, switchEra, switching } = useData();
-  const [localQuery, setLocalQuery] = useState(initialQuery);
+  const [localQuery, setLocalQuery] = usePanelState('directory', initialQuery);
   const [preview, setPreview] = useState('');
   const { query, change: setQuery } = skillFilter ?? { query: localQuery, change: setLocalQuery };
   const needle = fold(query);
   const searching = !!needle && !skills;
 
   useLayoutEffect(() => {
-    setLocalQuery(initialQuery);
     setPreview('');
+    destination.current = null;
   }, [skills, initialQuery]);
 
   const outline = useMemo(() => chapters.map((chapter, index) => ({
     chapter, index, key: chapter.srcId ?? String(index),
   })), [chapters]);
   const roots = outline.filter(row => row.chapter.level === 1);
-  const [reading, setReading] = useState(0);
-  const [resting, setResting] = useState(0);
-  useLayoutEffect(() => setResting(0), [chapters]);
+  const [reading, setReading] = usePanelState('reading', 0);
+  const [resting, setResting] = usePanelState('resting', 0);
   const positions = skillFilter?.entries[resting]?.positions;
   const emblem = preview || skillFilter?.faction || (positions?.length === 1 ? positions[0] : '');
   let position = Math.min(reading, outline.length - 1);
@@ -127,7 +127,14 @@ const IndexRail = memo(function IndexRail({
     advance.current?.(rows.map(row => row.index), current, direction);
   }, 'browse');
 
+  const { visit } = usePanel();
+  const directory = usePanelScroll('chapters', rowWheel);
+  const previousDirectory = useRef<typeof visit | null>(null);
+  const results = usePanelScroll<HTMLDivElement>('results:' + needle);
   useEffect(() => {
+    const entering = previousDirectory.current !== visit;
+    previousDirectory.current = visit;
+    if (entering && visit.offsets.has('chapters')) return;
     const current = rowWheel.current?.querySelector<HTMLElement>('[aria-current]');
     if (!current) return;
     const list = current.parentElement!;
@@ -139,7 +146,7 @@ const IndexRail = memo(function IndexRail({
         behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
       });
     }
-  }, [skills, activeId, open, rowWheel, searching]);
+  }, [visit, skills, activeId, open, rowWheel, searching]);
 
   return (
     <aside className={`index-rail${open ? ' is-open' : ''}`} id="manual-index"
@@ -166,7 +173,7 @@ const IndexRail = memo(function IndexRail({
           skills={skills} emblem={emblem} advance={advance} onPosition={setReading} onRest={setResting} />}
         {skillFilter && <SkillSeals filter={skillFilter} onPreview={setPreview} />}
         {searching ? (
-          <div className="index-results" key={needle}>
+          <div className="index-results" ref={results} key={needle}>
             {rows.map(row => (
               <button key={row.key} className="index-row" type="button" onClick={() => choose(row)}>
                 {row.chapter.text}
@@ -176,7 +183,7 @@ const IndexRail = memo(function IndexRail({
             {!rows.length && <p>{t('rules.noResult')}</p>}
           </div>
         ) : (
-          <div ref={rowWheel} className={longIndex ? 'chapter-slips skill-scroll' : 'chapter-slips'} key={skills ? 'skills' : 'rules'}>
+          <div ref={directory} className={longIndex ? 'chapter-slips skill-scroll' : 'chapter-slips'} key={skills ? 'skills' : 'rules'}>
             {rows.map((row, i) => (
               <button key={row.key} className="index-row" type="button"
                 style={{ '--order': Math.min(i, 6) } as React.CSSProperties}
@@ -245,6 +252,7 @@ export function ManualPage({ skills = false, ref }: { skills?: boolean; ref: Ref
   const { data, status, source, retry } = useData();
   const { t } = usePreferences();
   const location = useLocation();
+  const { returning } = usePanel();
   const [searchParams, setSearchParams] = useSearchParams();
   const atParam = searchParams.get('at');
   const qParam = searchParams.get('q') ?? '';
@@ -257,8 +265,8 @@ export function ManualPage({ skills = false, ref }: { skills?: boolean; ref: Ref
     return entries.filter(entry => entry.index.includes(needle) && (!faction || entry.positions.includes(faction)));
   }, [entries, qParam, faction]);
   function filterSkills(value: string, position = faction) {
-    setSearchParams({ ...(value && { q: value }), ...(position && { position }) }, { replace: true });
-    window.scrollTo(0, 0);
+    setSearchParams({ ...(value && { q: value }), ...(position && { position }) }, { replace: true, flushSync: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
   const [indexOpen, setIndexOpen] = useState(false);
   const [targetId, setTargetId] = useState<string | null>(null);
@@ -318,7 +326,7 @@ export function ManualPage({ skills = false, ref }: { skills?: boolean; ref: Ref
   }, [indexOpen]);
 
   useEffect(() => {
-    if (status !== 'ready' || !data || !atParam) return;
+    if (returning || status !== 'ready' || !data || !atParam) return;
     const element = document.getElementById(`chapter-${atParam}`);
     if (!element) return;
     setTargetId(atParam);
@@ -326,19 +334,15 @@ export function ManualPage({ skills = false, ref }: { skills?: boolean; ref: Ref
     const target = typeof definition === 'string'
       ? element.querySelector<HTMLElement>(`[data-definition][data-term="${CSS.escape(definition)}"]`)
       : null;
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const frame = requestAnimationFrame(() => {
-      (target ?? element).scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: target ? 'center' : 'start' });
-      target?.focus({ preventScroll: true });
-    });
+    const frame = requestAnimationFrame(() => scrollToHeading(element, target));
     if (highlightTimer.current) clearTimeout(highlightTimer.current);
     highlightTimer.current = setTimeout(() => setTargetId(null), 2200);
     return () => cancelAnimationFrame(frame);
-  }, [status, data, atParam, location.key, location.state]);
+  }, [returning, status, data, atParam, location.key, location.state]);
 
   useEffect(() => {
-    if (!skills && qParam && window.innerWidth <= 980) setIndexOpen(true);
-  }, [skills, qParam, location.key]);
+    if (!returning && !skills && qParam && window.innerWidth <= 980) setIndexOpen(true);
+  }, [returning, skills, qParam, location.key]);
 
   useEffect(() => () => {
     if (highlightTimer.current) clearTimeout(highlightTimer.current);

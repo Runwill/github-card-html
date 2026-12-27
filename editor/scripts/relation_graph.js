@@ -573,6 +573,7 @@ function draw() {
   if (!state.nodes.length) return;
   var selected = state.selectedNode;
   var neighbors = neighborSet();
+  var spaceLabels = state.canvas.hasAttribute('data-space-labels');
   var zoom = relativeZoom();
   var spotlightRange = spotlightRadius(zoom);
   var rawSpotlights = state.nodes.map(function (node) { return spotlightStrength(node, null, spotlightRange); });
@@ -589,7 +590,7 @@ function draw() {
       light: rawSpotlights[node.index] || 0,
       focus: isFocus ? 1 : 0,
       hover: isHovered ? 1 : 0,
-      labelAlpha: labelAlphaTarget(rawSpotlights[node.index] || 0, isFocus, selectedOrNear || isQuery || isHovered)
+      labelAlpha: labelAlphaTarget(rawSpotlights[node.index] || 0, isFocus || (spaceLabels && node === selected), selectedOrNear || isQuery || isHovered)
     };
   });
   var visuals = updateVisuals(visualTargets);
@@ -679,6 +680,7 @@ function draw() {
     var text = displayLabel(node);
     var alpha = visual.labelAlpha || 0;
     if (alpha <= 0.04 || !text) return;
+    if (spaceLabels && (point.x < 0 || point.x > state.width || point.y < 0 || point.y > state.height)) return;
     var nodeRadius = Math.max(2.5, node.radius * state.scale);
     var fontSize = 11.5;
     ctx.font = fontSize + 'px ' + themeValue('--font-ui', 'sans-serif');
@@ -694,17 +696,30 @@ function draw() {
       height: height,
       fontSize: fontSize,
       alpha: alpha,
+      rank: spaceLabels ? (node === state.hoveredNode ? 2 : node === selected ? 1 : 0) : 0,
       priority: focusWeight * 3 + (isPinned ? 2 : 0) + light
     });
   });
-  labelItems.sort(function (a, b) { return a.priority - b.priority || a.alpha - b.alpha; });
+  labelItems.sort(function (a, b) { return a.rank - b.rank || a.priority - b.priority || a.alpha - b.alpha; });
+  if (spaceLabels) {
+    // Leave room above each label for the node it names.
+    var placed = [];
+    for (var i = labelItems.length - 1; i >= 0; i--) {
+      const candidate = labelItems[i];
+      if (!placed.some(function (other) {
+        return Math.abs(candidate.y - other.y) < candidate.height + 10 &&
+          candidate.x < other.x + other.width && other.x < candidate.x + candidate.width;
+      })) placed.push(candidate);
+    }
+    labelItems = placed;
+  }
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   labelItems.forEach(function (item) {
     ctx.font = item.fontSize + 'px ' + themeValue('--font-ui', 'sans-serif');
     roundedRect(ctx, item.x, item.y, item.width, item.height, 8);
     ctx.fillStyle = labelBg;
-    ctx.globalAlpha = 0.42 * item.alpha;
+    ctx.globalAlpha = (spaceLabels ? 0.9 : 0.42) * item.alpha;
     ctx.fill();
     ctx.fillStyle = labelColor;
     ctx.globalAlpha = item.alpha;
@@ -777,6 +792,7 @@ function renderDetail() {
     list.appendChild(empty);
   }
   state.detail.replaceChildren(title, meta, score, listTitle, list);
+  if (!state.stage) state.detail.scrollTop = 0;
   updateDetailPosition();
 }
 
@@ -858,6 +874,7 @@ function setMode(mode) {
   state.mode = mode;
   updateModeButton();
   rebuildLayout(false);
+  if (state.selectedNode && !state.stage) renderDetail();
 }
 
 function cycleMode() {
@@ -1011,6 +1028,11 @@ function mount(root) {
 
 function update(payload) {
   if (!payload || !payload.index || !payload.entries || !ns.Recommendations || !ns.Recommendations.buildGraph) return;
+  var view = payload.view;
+  if (view) {
+    state.mode = view.mode;
+    state.densityValue = view.density;
+  }
   if (!mount(payload.root)) return;
   var graph = ns.Recommendations.buildGraph(payload.index, payload.entries);
   var cloned = cloneGraph(graph);
@@ -1023,8 +1045,28 @@ function update(payload) {
   state.visuals = {};
   state.lastVisualTime = 0;
   state.dataReady = true;
+  if (view) {
+    state.search.value = view.search;
+    state.query = view.search.trim().toLowerCase();
+    state.selectedNode = state.nodes.find(function (node) { return node.id === view.selected; }) || null;
+  }
   renderDetail();
   rebuildLayout(true);
+  if (view && state.nodes.length) {
+    // Keep the same world point under the centre after a viewport resize.
+    state.scale = Math.min(3.4, Math.max(minimumScale(), fittedScale() * view.zoom));
+    state.panX = view.x * state.scale;
+    state.panY = view.y * state.scale;
+    draw();
+  }
+}
+
+function snapshot() {
+  return {
+    mode: state.mode, density: state.densityValue, search: state.search.value,
+    selected: state.selectedNode?.id, zoom: relativeZoom(),
+    x: state.panX / state.scale, y: state.panY / state.scale
+  };
 }
 
 function activate() {
@@ -1043,6 +1085,7 @@ function destroy() {
 }
 
 return {
+  snapshot: snapshot,
   destroy: destroy,
   update: update,
   activate: activate

@@ -4,10 +4,11 @@ import { DraftEditor } from '../components/DraftEditor';
 import { Icon } from '../components/Icon';
 import { NodeView } from '../components/NodeView';
 import { ErrorView, LoadingView } from '../components/PageState';
+import { usePanelScroll, usePanelState } from '../components/ScrollKeeper';
 import { usePreferences } from '../context/PreferencesContext';
 import { useWheelChoice } from '../lib/useWheelStep';
 import { useData } from '../context/DataContext';
-import { createRelationGraph, Data, draftLibrary, draftText, readLocal, sourceKey, type DraftLibrary } from '../lib/draft';
+import { createRelationGraph, Data, draftLibrary, draftText, readLocal, sourceKey, type DraftLibrary, type GraphView } from '../lib/draft';
 import { draftFragments } from '../lib/library';
 import type { AtlasData } from '../lib/types';
 import '../styles/draft.css';
@@ -18,19 +19,30 @@ type View = typeof views[number];
 const defaultSplit = 35;
 const starters = ['君主技，', '锁定技，', '出牌阶段限一次，', '出牌阶段开始时，', '你摸一张牌', '回复一点体力'];
 
-function Manuscript({ data, library, value, onChange, treePreview, onFocusSource }: {
+function Manuscript({ data, library, value, onChange, treePreview, onFocusSource, active }: {
+  active: boolean;
   treePreview: ReactNode; onFocusSource: () => void;
   data: AtlasData; library: DraftLibrary; value: string; onChange: (text: string) => void;
 }) {
   const { lang } = usePreferences();
   const tr = draftText(lang);
   const [source, setSource] = useState(value);
-  const [split, setSplit] = useState(defaultSplit);
+  const [split, setSplit] = usePanelState('split', defaultSplit);
   const resize = (ratio: number) => setSplit(Math.round(Math.min(70, Math.max(30, ratio))));
   const [copy, setCopy] = useState('');
   const paper = useRef<HTMLTextAreaElement>(null);
   const proof = useRef<HTMLDivElement>(null);
   const mirror = useRef<HTMLDivElement>(null);
+  const inputRef = usePanelScroll('source', paper, active);
+  const proofRef = usePanelScroll('sourcePreview', proof, active);
+  const [caret] = usePanelState('caret', () => ({ start: 0, end: 0 }));
+  useLayoutEffect(() => {
+    if (!active) return;
+    const input = paper.current!;
+    input.setSelectionRange(caret.start, caret.end);
+    mirror.current!.scrollTop = input.scrollTop;
+    return () => { caret.start = input.selectionStart; caret.end = input.selectionEnd; };
+  }, [caret, active]);
   const [hover, setHover] = useState('');
   const [start, end] = (!treePreview && value === source ? hover : '').split(':').map(Number);
   useEffect(() => {
@@ -97,7 +109,7 @@ function Manuscript({ data, library, value, onChange, treePreview, onFocusSource
           style={{ '--i': i } as CSSProperties} onClick={() => insert(key)}>
           {Array.from(key.replace('，', ''), (char, n) => <span key={n}>{char}</span>)}
         </button>)}
-      </div> : <div ref={proof} className="draft-preview" data-pronoun-scope tabIndex={0} aria-label={tr('sourcePreview')}
+      </div> : <div ref={proofRef} className="draft-preview" data-pronoun-scope tabIndex={0} aria-label={tr('sourcePreview')}
         onMouseOver={e => setHover((e.target as Element).closest<HTMLElement>('[data-source]')?.dataset.source ?? '')}
         onMouseLeave={() => setHover('')}>
         {preview ?? tr('invalid')}
@@ -135,7 +147,7 @@ function Manuscript({ data, library, value, onChange, treePreview, onFocusSource
       </div>
       <div className="draft-input">
         <div aria-hidden="true" ref={mirror}>{end ? <>{value.slice(0, start)}<mark>{value.slice(start, end)}</mark>{value.slice(end)}</> : value}{'\n'}</div>
-        <textarea ref={paper} id="draft-source" spellCheck={false} value={value} placeholder={tr('placeholder')}
+        <textarea ref={inputRef} id="draft-source" spellCheck={false} value={value} placeholder={tr('placeholder')}
           onSelect={point} onFocus={() => { onFocusSource(); point(); }} onBlur={point} onScroll={e => { mirror.current!.scrollTop = e.currentTarget.scrollTop; }}
           onChange={e => { onFocusSource(); setHover(''); onChange(e.target.value); }} />
       </div>
@@ -147,39 +159,51 @@ function DraftGraph({ library, active }: { library: DraftLibrary; active: boolea
   const { lang, theme } = usePreferences();
   const tr = useMemo(() => draftText(lang), [lang]);
   const root = useRef<HTMLElement>(null);
+  const [saved] = usePanelState<{ view?: GraphView }>('graph', {});
+  const neighbours = usePanelScroll<HTMLDivElement>('neighbours', undefined, active);
   const graph = useRef<ReturnType<typeof createRelationGraph> | null>(null);
   useLayoutEffect(() => {
     const view = root.current!;
     const instance = createRelationGraph(tr);
     graph.current = instance;
-    instance.update({ root: view, entries: library.entries, index: library.index });
+    instance.update({ root: view, entries: library.entries, index: library.index, view: saved.view });
     const observer = new ResizeObserver(() => { if (view.clientWidth) instance.activate(); });
     observer.observe(view.querySelector('canvas')!.parentElement!);
-    return () => { observer.disconnect(); instance.destroy(); graph.current = null; };
-  }, [library, tr]);
+    return () => {
+      observer.disconnect();
+      saved.view = instance.snapshot();
+      instance.destroy();
+      graph.current = null;
+    };
+  }, [library, tr, saved]);
   useLayoutEffect(() => { if (active) graph.current?.activate(); }, [active, theme]);
   return <section className="draft-graph" id="draft-relations-view" ref={root} key={lang}>
-    <div className="draft-graph-tools">
-      <label className="draft-search"><Icon name="search" size={16} />
-        <input type="search" id="relation-graph-search" aria-label={tr('editor.graph.search')} placeholder={tr('editor.graph.search')} />
-      </label>
-      <button id="relation-graph-mode" />
-      <label>{tr('editor.graph.density')}
-        <input type="range" min="10" max="100" step="10" defaultValue="50" id="relation-graph-density" />
-        <output id="relation-graph-filter-value" htmlFor="relation-graph-density" />
-      </label>
-      <button id="relation-graph-reset">{tr('editor.graph.reset')}</button>
-    </div>
-    <div id="relation-graph-stage" className="draft-map">
-      <canvas id="relation-graph-canvas" aria-label={tr('editor.graph.canvas')} />
+    {/* The shared graph only needs a positioning stage for its floating detail view. */}
+    <div className="draft-map">
+      <canvas id="relation-graph-canvas" data-space-labels="" aria-label={tr('editor.graph.canvas')} />
       <div id="relation-graph-empty" hidden>{tr('editor.graph.empty')}</div>
-      <aside id="relation-graph-detail" className="draft-neighbours" hidden />
     </div>
     <div className="draft-legend">
       {['source.token', 'source.snippet', 'graph.isolated', 'graph.selected'].map(key =>
         <span key={key}>{tr('editor.' + key)}</span>)}
       <small id="relation-graph-status" /><small id="relation-graph-scale" />
     </div>
+    <aside className="draft-graph-reading" aria-label={tr('editor.graph.title')}>
+      <div className="draft-graph-tools">
+        <label className="draft-search"><Icon name="search" size={16} />
+          <input type="search" id="relation-graph-search" aria-label={tr('editor.graph.search')} placeholder={tr('editor.graph.search')} />
+        </label>
+        <button id="relation-graph-reset">{tr('editor.graph.reset')}</button>
+      </div>
+      <div className="draft-graph-tools">
+        <button className="draft-graph-mode" id="relation-graph-mode" />
+        <label>{tr('editor.graph.density')}
+          <input type="range" min="10" max="100" step="10" defaultValue="50" id="relation-graph-density" />
+          <output id="relation-graph-filter-value" htmlFor="relation-graph-density" />
+        </label>
+      </div>
+      <div ref={neighbours} id="relation-graph-detail" className="draft-neighbours" aria-live="polite" hidden />
+    </aside>
   </section>;
 }
 
@@ -187,8 +211,8 @@ function Draft({ data }: { data: AtlasData }) {
   const { t, lang } = usePreferences();
   const { retry, status } = useData();
   const tr = draftText(lang);
-  const [view, setView] = useState<View>('edit');
-  const [visitedGraph, setVisitedGraph] = useState(false);
+  const [view, setView] = usePanelState<View>('view', 'edit');
+  const [visitedGraph, setVisitedGraph] = useState(view === 'graph');
   const [value, setValue] = useState(() => readLocal(sourceKey));
   const [failed, setFailed] = useState(false);
   const library = useMemo(() => draftLibrary(data.raw), [data]);
@@ -214,7 +238,7 @@ function Draft({ data }: { data: AtlasData }) {
     <div className="draft-sheet" hidden={view !== 'edit'}>
       <DraftEditor library={library} resolveContent={data.resolveContent} active={view === 'edit'} source={value}
         onOutput={save} onRefresh={retry} loading={status === 'loading'}>
-        {(treePreview, onFocusSource) => <Manuscript data={data} library={library} value={value}
+        {(treePreview, onFocusSource) => <Manuscript active={view === 'edit'} data={data} library={library} value={value}
           onChange={save} treePreview={treePreview} onFocusSource={onFocusSource} />}
       </DraftEditor>
     </div>

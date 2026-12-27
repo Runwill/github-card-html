@@ -3,6 +3,7 @@ import { Link, useBlocker, useSearchParams } from 'react-router-dom';
 import { useWheelChoice, useWheelStep } from '../lib/useWheelStep';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
+import { usePanelScroll, usePanelState } from '../components/ScrollKeeper';
 import { usePreferences } from '../context/PreferencesContext';
 import { Icon } from '../components/Icon';
 import { ERA_KEYS } from '../lib/i18n';
@@ -26,9 +27,9 @@ const labels: Record<string, [string, string]> = {
   strength: ['纪元', 'Era'], skill_order: ['次序', 'Order'], lore: ['典故', 'Lore'], legend: ['传记', 'Legend'],
 };
 
-function Passage({ rows }: { rows: Citation[] }) {
+function Passage({ rows, item }: { rows: Citation[]; item: string }) {
   const { t } = usePreferences();
-  const [cursor, setCursor] = useState(0);
+  const [cursor, setCursor] = usePanelState('citation:' + item, 0);
   const [step, setStep] = useState(0);
   function turn(by: number) {
     setStep(by);
@@ -62,22 +63,25 @@ export function TokensPage() {
   const [params, setParams] = useSearchParams();
   const filter = choices.find(c => c === params.get('type')) ?? 'all';
   const query = params.get('q') || '';
+  const [sample, setSample] = usePanelState('sample', () => preview ? recordsFrom() : null);
   const [managed, setCatalog] = useState<Catalog | null>(null);
   const [revision, setRevision] = useState(0);
-  const [pending, setLoading] = useState(true);
+  const [pending, setLoading] = useState(!preview);
   const publicRecords = useMemo(() => !allowed && data ? recordsFrom(data.raw) : null, [allowed, data]);
-  const catalog = allowed ? managed : publicRecords;
+  const catalog = preview ? sample : allowed ? managed : publicRecords;
   const loading = allowed ? pending : status === 'loading';
   const [direction, setDirection] = useState(1);
   const [failure, setFailure] = useState('');
   const [notice, setNotice] = useState('');
   const [draft, setDraft] = useState<Draft>();
   const [busy, setBusy] = useState(false);
-  const [limit, setLimit] = useState(80);
+  const [limit, setLimit] = usePanelState('limit', 80);
   const [arriving, setArriving] = useState(true);
-  const [focused, setFocused] = useState(() => params.has('item'));
+  const [focused, setFocused] = usePanelState('focused', () => params.has('item'));
   const list = useRef<HTMLDivElement>(null);
   const editor = useRef<HTMLElement>(null);
+  const resultsRef = usePanelScroll('results', list, !loading && !!catalog);
+  const editorRef = usePanelScroll('editor', editor);
   const internalNavigation = useRef(false);
   const lastButton = useRef<HTMLButtonElement | null>(null);
   const dirty = !!draft && draft.text !== String(draft.value);
@@ -100,12 +104,11 @@ export function TokensPage() {
   }, [dirty, busy]);
   useEffect(() => { document.title = t('nav.tokens'); }, [t]);
   useEffect(() => {
-    if (!allowed) return;
+    if (!allowed || preview) return;
     const controller = new AbortController();
     setLoading(true);
     setFailure('');
-    const reading = preview ? Promise.resolve(recordsFrom()) : readCatalog(controller.signal);
-    reading.then(next => {
+    readCatalog(controller.signal).then(next => {
       if (!controller.signal.aborted) setCatalog(next);
     }).catch(() => {
       if (!controller.signal.aborted) {
@@ -148,7 +151,7 @@ export function TokensPage() {
   function navigateWithin(next: URLSearchParams) {
     // The caller has already confirmed discarding the draft, or verified the save.
     internalNavigation.current = true;
-    try { setParams(next, { replace: true }); }
+    try { setParams(next, { replace: true, flushSync: true }); }
     finally { internalNavigation.current = false; }
   }
   function leave() {
@@ -222,7 +225,9 @@ export function TokensPage() {
         if (!saved || readField(saved, path) !== value) throw new Error();
         void retry();
       }
-      setCatalog({ ...catalog, [group]: records });
+      const nextCatalog = { ...catalog, [group]: records };
+      if (preview) setSample(nextCatalog);
+      else setCatalog(nextCatalog);
       const changed = records.find(row => row._id === doc._id)!;
       const lost = !searchText(changed).includes(needle);
       const next = new URLSearchParams(params);
@@ -316,7 +321,8 @@ export function TokensPage() {
           <button className="catalog-refresh" title={t('catalog.refresh')} aria-label={t('catalog.refresh')}
             disabled={busy || loading} onClick={() => {
               if (!leave()) return;
-              if (allowed) setRevision(n => n + 1);
+              if (preview) setSample(recordsFrom());
+              else if (allowed) setRevision(n => n + 1);
               else void retry();
             }}><Icon name="rotateCcw" /></button>
         </div>
@@ -333,7 +339,7 @@ export function TokensPage() {
             </button>
           ))}
         </div>
-        <div className="catalog-results" ref={list} aria-busy={loading} onKeyDown={e => {
+        <div className="catalog-results" ref={resultsRef} aria-busy={loading} onKeyDown={e => {
           const steps: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowUp: -2, ArrowDown: 2 };
           if (!(e.key in steps)) return;
           const buttons = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button'));
@@ -357,12 +363,16 @@ export function TokensPage() {
             </div>}
         </div>
       </section>
-      {active && !loading && <section ref={editor} tabIndex={-1} className="catalog-editor" aria-label={active.label}>
+      {active && !loading && <section ref={editorRef} tabIndex={-1} className="catalog-editor" aria-label={active.label}>
         <div className="catalog-tools">
           <button className="catalog-return" onClick={() => {
             if (!leave()) return;
             setFocused(false);
-            requestAnimationFrame(() => list.current?.querySelector<HTMLButtonElement>('[aria-current]')?.focus());
+            requestAnimationFrame(() => {
+              const row = list.current?.querySelector<HTMLButtonElement>('[aria-current]');
+              row?.focus({ preventScroll: true });
+              row?.scrollIntoView({ block: 'nearest' });
+            });
           }}><Icon name="arrowLeft" />{t('catalog.back')}</button>
           <span>{collectionName(active.group, lang)}</span>
           {preview || !allowed ? <small>{t(preview ? 'catalog.sample' : data?.offline ? 'catalog.example' : 'catalog.read')}</small>
@@ -381,7 +391,7 @@ export function TokensPage() {
           {notice && <small role="status"><Icon name="check" size={16} />{notice}</small>}
           {identity && draft?.path === identity.path && renderField(identity)}
           {fields.filter(field => field !== identity).map(renderField)}
-          {citations && <Passage rows={citations} />}
+          {citations && <Passage rows={citations} item={active.key} />}
         </div>
       </section>}
     </div>

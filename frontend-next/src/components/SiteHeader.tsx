@@ -4,6 +4,7 @@ import { useWheelStep } from '../lib/useWheelStep';
 import { useAuth } from '../context/AuthContext';
 import { usePreferences } from '../context/PreferencesContext';
 import type { MessageKey } from '../lib/i18n';
+import { usePanel } from './ScrollKeeper';
 import { UtilityBar } from './UtilityBar';
 
 interface WorkItem {
@@ -34,13 +35,14 @@ export function SiteHeader({ onSearch, searchOpen }: { onSearch: () => void; sea
   const active = activeWork(location.pathname);
   const { mode, user } = useAuth();
   const navigate = useNavigate();
+  const { destination } = usePanel();
   const navRef = useWheelStep<HTMLElement>(searchOpen || !active ? null : direction => {
     if (document.querySelector('[data-modal-open="true"]')) return;
     const current = WORK_ITEMS.findIndex(item => item.id === active);
     for (let i = 1; i < WORK_ITEMS.length; i++) {
       const item = WORK_ITEMS[(current + i * direction + WORK_ITEMS.length) % WORK_ITEMS.length];
       if (!item.to || (item.id === 'permissions' && mode !== 'preview' && user?.role !== 'admin')) continue;
-      void navigate(item.to);
+      void navigate(destination(item.to), { state: { resumePanel: true } });
       break;
     }
   });
@@ -78,7 +80,9 @@ export function SiteHeader({ onSearch, searchOpen }: { onSearch: () => void; sea
               return (
                 <Link
                   key={item.id}
-                  to={item.to}
+                  to={current ? location : destination(item.to)}
+                  state={{ resumePanel: true }}
+                  onClick={current ? e => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) e.preventDefault(); } : undefined}
                   className={className}
                   aria-current={current ? 'page' : undefined}
                   title={t(item.key)}

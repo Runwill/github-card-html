@@ -5,6 +5,7 @@ import { Icon } from '../components/Icon';
 import { PermissionLogs } from '../components/PermissionLogs';
 import { TigerPass } from '../components/TigerPass';
 import { useAuth } from '../context/AuthContext';
+import { usePanel, usePanelScroll, usePanelState } from '../components/ScrollKeeper';
 import { usePreferences } from '../context/PreferencesContext';
 import { ApiError } from '../lib/api';
 import { adminRequest, directory, roleName, roles, sampleDirectory, sampleHistory, type Account, type EventLog } from '../lib/permissions';
@@ -21,7 +22,7 @@ export function Component() {
   useEffect(() => { document.title = 'Document丨' + t('nav.permissions'); }, [t]);
   const [visited, setVisited] = useState(!logs);
   useEffect(() => { if (!logs) setVisited(true); }, [logs]);
-  const [history, setHistory] = useState(() => preview ? sampleHistory() : []);
+  const [history, setHistory] = usePanelState('sampleHistory', () => preview ? sampleHistory() : []);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
@@ -49,7 +50,7 @@ export function Component() {
     const query = new URLSearchParams(params);
     if (value) query.set(key, value);
     else query.delete(key);
-    setParams(query, { replace: true, preventScrollReset: true });
+    setParams(query, { replace: true, preventScrollReset: true, flushSync: true });
   }
 
   const allowed = preview || (!denied && user?.role === 'admin');
@@ -83,10 +84,12 @@ function Management({ active, preview, selected, select, busy, setBusy, setDirty
 }) {
   const { lang, t } = usePreferences();
   const zh = lang === 'zh';
-  const [data, setData] = useState(() => preview ? sampleDirectory() : null);
-  const [query, setQuery] = useState('');
-  const [search, setSearch] = useState('');
-  const [all, setAll] = useState(Boolean(selected));
+  const [sample, setSample] = usePanelState('sample', () => preview ? sampleDirectory() : null);
+  const [directoryData, setDirectory] = useState<ReturnType<typeof sampleDirectory> | null>(null);
+  const data = preview ? sample : directoryData;
+  const [query, setQuery] = usePanelState('query', '');
+  const [search, setSearch] = usePanelState('search', '');
+  const [all, setAll] = usePanelState('all', Boolean(selected));
   const [reload, setReload] = useState(0);
   const [loading, setLoading] = useState(!preview);
   const [failed, setFailed] = useState(false);
@@ -96,6 +99,9 @@ function Management({ active, preview, selected, select, busy, setBusy, setDirty
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const list = useRef<HTMLDivElement>(null);
+  const { visit } = usePanel();
+  const listRef = usePanelScroll('accounts', list, active && !loading && !failed);
+  const followSelection = useRef(!visit.offsets.has('accounts'));
   const users = (data?.users || []).filter(u => search
     ? !preview || (u.username + '\n' + u.id).toLowerCase().includes(search.toLowerCase())
     : all || u.permissions.length);
@@ -120,7 +126,7 @@ function Management({ active, preview, selected, select, busy, setBusy, setDirty
     setLoading(true);
     setFailed(false);
     directory(search).then(result => {
-      if (current) setData(result);
+      if (current) setDirectory(result);
     }).catch(reason => {
       if (current) { setFailed(true); onError(reason); }
     }).finally(() => { if (current) setLoading(false); });
@@ -129,7 +135,8 @@ function Management({ active, preview, selected, select, busy, setBusy, setDirty
   useEffect(() => {
     const box = list.current;
     const item = box?.querySelector<HTMLElement>('[aria-current=true]');
-    if (!active || loading || !item || !box) return;
+    if (!active || loading || !item || !box || !followSelection.current) return;
+    followSelection.current = false;
     if (item.offsetTop < box.scrollTop || item.offsetTop + item.offsetHeight > box.scrollTop + box.clientHeight) {
       box.scrollTop = item.offsetTop;
     }
@@ -146,6 +153,7 @@ function Management({ active, preview, selected, select, busy, setBusy, setDirty
   function find(value: string) {
     if (!leave()) return;
     if (!preview) setLoading(true);
+    followSelection.current = true;
     setSearch(value.trim()); setQuery(value); select('');
     setReload(v => v + 1);
   }
@@ -153,10 +161,12 @@ function Management({ active, preview, selected, select, busy, setBusy, setDirty
     if (!search && all === value) return;
     if (!leave()) return;
     if (search && !preview) setLoading(true);
+    followSelection.current = true;
     setSearch(''); setQuery(''); setAll(value);
   }
   const scopeWheel = useWheelStep(busy ? null : () => scope(!all && !search));
   function update(account: Account) {
+    const setData = preview ? setSample : setDirectory;
     setData(prev => prev && ({ ...prev, users: prev.users.map(u => u.id === account.id ? account : u) }));
   }
   async function save(newPassword?: string) {
@@ -212,7 +222,7 @@ function Management({ active, preview, selected, select, busy, setBusy, setDirty
           {t('catalog.all')}</button>
         <small>{!loading && !failed && users.length}</small>
       </div>
-      <div className="perm-list" ref={list}>
+      <div className="perm-list" ref={listRef}>
         {loading ? <p role="status">{t('common.loading')}</p> : failed ? <button onClick={() => setReload(n => n + 1)}>
           {zh ? '读取失败' : 'Unable to load'} · {t('common.retry')}</button> : !users.length ? <p>{t('catalog.none')}</p>
           : users.map(u => <button key={u.id} aria-current={u.id === user.id} onClick={() => {

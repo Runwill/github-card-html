@@ -11,8 +11,9 @@ export function RootLayout() {
   }, [pathname]);
   return (
     <div className="app-root">
-      <ReliefOrigin.Provider value={origin}><Outlet /></ReliefOrigin.Provider>
-      <ScrollKeeper />
+      <ScrollKeeper>
+        <ReliefOrigin.Provider value={origin}><Outlet /></ReliefOrigin.Provider>
+      </ScrollKeeper>
     </div>
   );
 }

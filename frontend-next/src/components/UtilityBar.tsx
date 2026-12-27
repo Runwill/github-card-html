@@ -108,7 +108,7 @@ export function UtilityBar({
 
   const signOut = () => {
     logout();
-    navigate('/login', { replace: true });
+    navigate('/login', { replace: true, flushSync: true });
   };
 
   return (

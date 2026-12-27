@@ -6,13 +6,14 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useWheelStep } from '../lib/useWheelStep';
 import { Relief } from '../components/Relief';
 import { Icon } from '../components/Icon';
 import { NodeView } from '../components/NodeView';
 import { ErrorView, LoadingView } from '../components/PageState';
 import { useData } from '../context/DataContext';
+import { usePanelScroll, usePanelState } from '../components/ScrollKeeper';
 import { usePreferences } from '../context/PreferencesContext';
 import { ERA_KEYS } from '../lib/i18n';
 import { factionLabel, fold } from '../lib/library';
@@ -49,20 +50,19 @@ function HealthMarks({ current, limit, label, mark, lostMark }: {
 export function SubjectsPage() {
   const { data, status, source, switching, switchEra, retry } = useData();
   const { t } = usePreferences();
-  const location = useLocation();
   const [searchParams] = useSearchParams();
   const people = data?.people ?? [];
   const characterParam = searchParams.get('character');
 
-  const [query, setQuery] = useState('');
-  const [savedOnly, setSavedOnly] = useState(false);
+  const [query, setQuery] = usePanelState('query', '');
+  const [savedOnly, setSavedOnly] = usePanelState('savedOnly', false);
   const [stars, setStars] = useState<Set<number>>(readStars);
-  const [selectedId, setSelectedId] = useState<number | null>(() => {
+  const [selectedId, setSelectedId] = usePanelState<number | null>('person', () => {
     const numeric = Number(characterParam);
     return characterParam && Number.isFinite(numeric) ? numeric : null;
   });
-  const [activeFaction, setActiveFaction] = useState<string | null>(null);
-  const anchors = useRef(new Map<string, number>());
+  const [activeFaction, setActiveFaction] = usePanelState<string | null>('faction', null);
+  const [anchors] = usePanelState('anchors', () => new Map<string, number>());
   const rackRef = useRef<HTMLDivElement>(null);
   const focusAfter = useRef(false);
   const [direction, setDirection] = useState(0);
@@ -87,19 +87,21 @@ export function SubjectsPage() {
   }, [filteredPeople]);
 
   const factionKeys = useMemo(() => Array.from(grouped.keys()), [grouped]);
-  const faction = activeFaction && grouped.has(activeFaction) ? activeFaction : (factionKeys[0] ?? null);
+  // Resolve a deep-linked character before defaulting to the first faction.
+  const faction = activeFaction && grouped.has(activeFaction) ? activeFaction
+    : factionKeys.find(key => grouped.get(key)?.some(person => Number(person.id) === selectedId)) ?? factionKeys[0] ?? null;
   const list = faction ? (grouped.get(faction) ?? []) : [];
   const selected = list.find((person) => Number(person.id) === selectedId)
-    ?? list.find((person) => Number(person.id) === anchors.current.get(faction ?? ''))
+    ?? list.find((person) => Number(person.id) === anchors.get(faction ?? ''))
     ?? list[0];
 
   const selectPerson = useCallback((person: Person, step = 0) => {
     setDirection(step);
     const key = person.position || '其他';
-    anchors.current.set(key, Number(person.id));
+    anchors.set(key, Number(person.id));
     setActiveFaction(key);
     setSelectedId(Number(person.id));
-  }, []);
+  }, [anchors]);
 
   const stepCharacter = useCallback((direction: number, moveFocus = false) => {
     if (list.length < 2) return;
@@ -107,10 +109,10 @@ export function SubjectsPage() {
     const next = list[(current + direction + list.length) % list.length];
     if (!next) return;
     setDirection(direction);
-    anchors.current.set(faction ?? '', Number(next.id));
+    anchors.set(faction ?? '', Number(next.id));
     setSelectedId(Number(next.id));
     if (moveFocus) focusAfter.current = true;
-  }, [faction, list, selected?.id]);
+  }, [anchors, faction, list, selected?.id]);
 
   const stepFaction = useCallback((direction: number, moveFocus = false) => {
     if (factionKeys.length < 2) return;
@@ -118,13 +120,16 @@ export function SubjectsPage() {
     const nextKey = factionKeys[(current + direction + factionKeys.length) % factionKeys.length];
     const rows = grouped.get(nextKey);
     if (!rows?.length) return;
-    const next = rows.find((person) => Number(person.id) === anchors.current.get(nextKey)) ?? rows[0];
-    anchors.current.set(nextKey, Number(next.id));
+    const next = rows.find((person) => Number(person.id) === anchors.get(nextKey)) ?? rows[0];
+    anchors.set(nextKey, Number(next.id));
     setActiveFaction(nextKey);
     setSelectedId(Number(next.id));
     if (moveFocus) focusAfter.current = true;
-  }, [faction, factionKeys, grouped]);
+  }, [anchors, faction, factionKeys, grouped]);
   const factionWheel = useWheelStep(factionKeys.length > 1 ? stepFaction : null);
+
+  const tabs = usePanelScroll('tabs', factionWheel);
+  const dossier = usePanelScroll<HTMLElement>('skills:' + selected?.id);
 
   const toggleSaved = useCallback((id: number) => {
     setStars((current) => {
@@ -137,20 +142,6 @@ export function SubjectsPage() {
 
   useEffect(() => {
     if (!data) return;
-    if (!characterParam) return;
-    const id = Number(characterParam);
-    if (!Number.isFinite(id)) return;
-    const person = data.people.find((item) => Number(item.id) === id);
-    if (!person) return;
-    const key = person.position || '其他';
-    anchors.current.set(key, id);
-    setQuery('');
-    setSavedOnly(false);
-    setActiveFaction(key);
-    setSelectedId(id);
-  }, [data, characterParam, location.key]);
-
-  useEffect(() => {
     if (!faction) {
       if (activeFaction !== null) setActiveFaction(null);
       if (selectedId !== null) setSelectedId(null);
@@ -158,10 +149,10 @@ export function SubjectsPage() {
     }
     if (activeFaction !== faction) setActiveFaction(faction);
     if (selected && selectedId !== Number(selected.id)) setSelectedId(Number(selected.id));
-    if (selected && anchors.current.get(faction) !== Number(selected.id)) {
-      anchors.current.set(faction, Number(selected.id));
+    if (selected && anchors.get(faction) !== Number(selected.id)) {
+      anchors.set(faction, Number(selected.id));
     }
-  }, [faction, selected, activeFaction, selectedId]);
+  }, [anchors, data, faction, selected, activeFaction, selectedId]);
 
   useEffect(() => {
     try {
@@ -256,7 +247,7 @@ export function SubjectsPage() {
         </header>
 
         <section className="subject-command" aria-label={t('nav.character')}>
-          <div ref={factionWheel} className="faction-tabs" role="tablist" aria-label={t('roster.faction')}>
+          <div ref={tabs} className="faction-tabs" role="tablist" aria-label={t('roster.faction')}>
             {factionKeys.map((key) => (
               <button
                 key={key}
@@ -267,8 +258,8 @@ export function SubjectsPage() {
                 onClick={() => {
                   const rows = grouped.get(key);
                   if (!rows?.length) return;
-                  const next = rows.find((person) => Number(person.id) === anchors.current.get(key)) ?? rows[0];
-                  anchors.current.set(key, Number(next.id));
+                  const next = rows.find((person) => Number(person.id) === anchors.get(key)) ?? rows[0];
+                  anchors.set(key, Number(next.id));
                   setActiveFaction(key);
                   setSelectedId(Number(next.id));
                 }}
@@ -381,7 +372,7 @@ export function SubjectsPage() {
                     <NodeView node={selected.nameTree} variant="bare" />
                   </h2>
                 </div>
-                <section key={selected._id} className="dossier__skills" aria-label={t('roster.skills')}>
+                <section key={selected._id} ref={dossier} className="dossier__skills" aria-label={t('roster.skills')}>
                   {selected.moves.length ? selected.moves.map((move, index) => (
                     <article key={`${move._id ?? move.id}-${index}`} className="skill-record">
                       <div className="skill-record__head">
