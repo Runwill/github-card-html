@@ -1,6 +1,5 @@
-import { Navigate, useLocation, useParams } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
-import { tokenDetailUrl } from '../lib/tokenDetail';
 
 const LEGACY_PANEL_ROUTES: Record<string, string> = {
   panel_term: '/rules',
@@ -13,12 +12,10 @@ const LEGACY_PANEL_ROUTES: Record<string, string> = {
 
 export function LegacyEntryRedirect() {
   const location = useLocation();
-  const { collection, id } = useParams();
   const params = new URLSearchParams(location.search);
   const panel = params.get('openPanel');
   const mapped = panel ? LEGACY_PANEL_ROUTES[panel] : '/roster';
-  const destination = collection && id ? tokenDetailUrl(collection, id)
-    : !mapped ? '/index.html?' + params : null;
+  const destination = !mapped ? '/index.html?' + params : null;
 
   useEffect(() => {
     if (destination) window.location.replace(destination);

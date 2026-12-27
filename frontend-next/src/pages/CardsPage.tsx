@@ -21,7 +21,7 @@ function references(node: ResolvedNode, key: string): boolean {
 }
 
 // Read the same rule fragments as the classic card panel. Keep each effect and its nested terms intact.
-function readDeck(data: AtlasData) {
+export function readDeck(data: AtlasData) {
   const entries = new Map<string, { name: ResolvedNode; type?: ResolvedNode; body: ResolvedNode[] }>();
   let group: ResolvedNode | undefined;
   let type: ResolvedNode | undefined;
@@ -51,6 +51,13 @@ function readDeck(data: AtlasData) {
 }
 
 type DeckCard = ReturnType<typeof readDeck>['cards'][number];
+
+export function cardReferences(all: DeckCard[], card?: DeckCard) {
+  return !card || card.body.length ? [] : all.flatMap(other => {
+    const lines = other.body.filter(line => references(line, card.en));
+    return lines.length ? [{ other, lines }] : [];
+  });
+}
 
 function spread(hand: DeckCard[], initial: boolean) {
   return hand.map((item, i) => ({
@@ -116,10 +123,7 @@ export function CardsPage() {
   if (status === 'loading') return <LoadingView />;
   if (status === 'error' || !data) return <ErrorView onRetry={() => void retry()} />;
   if (!all.length) return <div className="page frame">{t('cards.empty')}</div>;
-  const related = !card || card.body.length ? [] : all.flatMap(other => {
-    const lines = other.body.filter(line => references(line, card.en));
-    return lines.length ? [{ other, lines }] : [];
-  });
+  const related = cardReferences(all, card);
   function filter(q: string, kind: string) {
     // A search keystroke can arrive before the router commits a preceding type change.
     setParams({ ...(q && { q }), ...(kind && { type: kind }) }, { replace: true, flushSync: true });

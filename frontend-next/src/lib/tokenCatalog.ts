@@ -85,7 +85,7 @@ export async function writeField(collection: Group, id: string, path: string, va
   });
 }
 
-export type Citation = { title: string; at: string; text: string; start: number; end: number };
+export type Citation = { title: string; at: string; text: string; start: number; end: number; line: ResolvedNode };
 
 export function indexPassages(chapters: Chapter[]) {
   const index = new Map<string, Citation[]>();
@@ -105,7 +105,7 @@ export function indexPassages(chapters: Chapter[]) {
         if (seen.has(key)) return;
         seen.add(key);
         const rows = index.get(key) ?? [];
-        rows.push({ title: chapter.text, at: String(chapter.srcId ?? i), text, start, end: offset });
+        rows.push({ title: chapter.text, at: String(chapter.srcId ?? i), text, start, end: offset, line });
         index.set(key, rows);
       }
       walk(line);

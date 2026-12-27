@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compileAtlas, loadSampleAtlas, fold, plain, sampleSources } from '../src/lib/library.ts';
-import { tokenDetailUrl } from '../src/lib/tokenDetail.ts';
+import { identityNode, sampleDetail, tokenDetailUrl } from '../src/lib/tokenDetail.ts';
 
 test('sample atlas compiles to the roster, skill order, and 257-section manual', () => {
   const db = loadSampleAtlas();
@@ -82,12 +82,15 @@ test('only the designated skill on each sovereign resolves the full dominatorSki
   assert.deepEqual(marked, [['陈胜/吴广', '狐鸣', '君主技', term._id], ['姚重华', '允中', '君主技', term._id]]);
 });
 
-test('legacy detail receives the original identity and source panel as separate parameters', () => {
-  const url = new URL(tokenDetailUrl('term-fixed', 'a&b#c', 'panel_term'), 'http://localhost');
-  assert.equal(url.pathname, '/token_detail.html');
-  assert.deepEqual(Object.fromEntries(url.searchParams), {
-    collection: 'term-fixed', id: 'a&b#c', sourcePanel: 'panel_term',
-  });
+test('detail paths escape identities and sample definitions preserve part anchors', () => {
+  assert.equal(tokenDetailUrl('term-fixed', 'a&b#c'), '/tokens/term-fixed/a%26b%23c');
+  const db = loadSampleAtlas();
+  const draw = db.terms.find(t => t.en === 'draw')!;
+  const detail = sampleDetail(db, draw.collection, draw._id)!;
+  assert.equal(plain(identityNode(detail)), draw.cn);
+  assert.deepEqual(detail.related.matches?.map(m => m.partKey), [null, 'drawer', 'drawQuantity']);
+  assert.ok(detail.related.matches?.every(m => db.resolveContent(m.nodes).length));
+  assert.equal(sampleDetail(db, 'card', draw._id), null);
 });
 
 test('invalid panel data is rejected instead of partially compiled', () => {

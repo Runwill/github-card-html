@@ -59,7 +59,8 @@ export function ScrollKeeper({ children }: { children: ReactNode }) {
     memory.current = { path, key };
     memory.history.set(key, panel.visit);
     if (memory.history.size > 100) memory.history.delete(memory.history.keys().next().value!);
-    memory.panels.set(path, { visit: panel.visit, url: path + (params.size ? '?' + params : '') });
+    // Detail documents live in the bounded history, not the persistent set of workspace tabs.
+    if (!path.startsWith('/tokens/')) memory.panels.set(path, { visit: panel.visit, url: path + (params.size ? '?' + params : '') });
   }, [memory, panel, key, path, search, action]);
 
   return <Panel.Provider value={panel}>

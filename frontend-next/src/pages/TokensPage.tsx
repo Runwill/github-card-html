@@ -326,7 +326,7 @@ export function TokensPage() {
               else void retry();
             }}><Icon name="rotateCcw" /></button>
         </div>
-        <div ref={groupWheel} className="catalog-leaves" role="group" aria-label={t('catalog.filter')} data-arriving={arriving || undefined}>
+        <div ref={groupWheel} className="catalog-leaves jade-group" role="group" aria-label={t('catalog.filter')} data-arriving={arriving || undefined}>
           {choices.map((group, i) => (
             <button key={group} aria-pressed={filter === group} disabled={busy}
               style={{ '--i': i } as React.CSSProperties}
@@ -385,7 +385,8 @@ export function TokensPage() {
             <div className="catalog-actions">
               {allowed && fields.length > 0 && <button disabled={busy || !!draft}
                 onClick={e => activate(identity ?? fields[0], e.currentTarget)}>{t('catalog.edit')}</button>}
-              <a href={tokenDetailUrl(active.group, active.doc._id)} target="_blank" rel="noreferrer">{t('catalog.open')}<Icon name="arrowUpRight" size={15} /></a>
+              <Link to={tokenDetailUrl(active.group, active.doc._id)} viewTransition={!matchMedia('(prefers-reduced-motion: reduce)').matches}
+                state={{ fromReader: true, sample: preview ? active.doc : undefined }}>{t('catalog.open')}<Icon name="arrowRight" size={15} /></Link>
             </div>
           </div>
           {notice && <small role="status"><Icon name="check" size={16} />{notice}</small>}

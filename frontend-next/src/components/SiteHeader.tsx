@@ -26,6 +26,7 @@ const WORK_ITEMS: WorkItem[] = [
 ];
 
 function activeWork(pathname: string): string {
+  if (pathname.startsWith('/tokens/')) return 'tokens';
   return WORK_ITEMS.find(item => item.to === pathname.replace(/\/$/, ''))?.id ?? '';
 }
 
@@ -75,14 +76,15 @@ export function SiteHeader({ onSearch, searchOpen }: { onSearch: () => void; sea
         <nav ref={navRef} className="work-nav" aria-label={t('nav.index')}>
           {WORK_ITEMS.map((item) => {
             const current = item.id === active;
+            const here = current && !location.pathname.startsWith('/tokens/');
             const className = `work-link${current ? ' is-current' : ''}${item.legacyPanel ? ' is-legacy' : ''}`;
             if (item.to) {
               return (
                 <Link
                   key={item.id}
-                  to={current ? location : destination(item.to)}
+                  to={here ? location : destination(item.to)}
                   state={{ resumePanel: true }}
-                  onClick={current ? e => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) e.preventDefault(); } : undefined}
+                  onClick={here ? e => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) e.preventDefault(); } : undefined}
                   className={className}
                   aria-current={current ? 'page' : undefined}
                   title={t(item.key)}

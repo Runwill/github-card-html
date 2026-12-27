@@ -156,7 +156,7 @@
     "token_detail": {
       "common": [
         { "keys": ["返回来源"], "desc": "help.tokenDetail.back" },
-        { "keys": ["模块按钮"], "desc": "help.tokenDetail.tabs" }
+        { "keys": ["模块按钮 / 玉签"], "desc": "help.tokenDetail.tabs" }
       ],
       "related": [
         { "keys": ["展开内容"], "desc": "help.tokenDetail.related" },

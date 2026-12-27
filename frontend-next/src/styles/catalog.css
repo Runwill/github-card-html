@@ -5,6 +5,9 @@
   initial-value: 0%;
 }
 
+:root:active-view-transition .catalog { view-transition-name: token-scene; }
+:root:active-view-transition .catalog-word h2 { view-transition-name: token-word; }
+:root:active-view-transition .catalog-leaves button[aria-pressed=true] .leaf-face { view-transition-name: token-leaf; }
 .catalog {
   --inset: clamp(1.4rem, 5svh, 4.5rem);
   --leaf-height: clamp(10.25rem, 20svh, 13.5rem);
@@ -82,6 +85,8 @@
   max-width: calc(var(--leaf-height) * 3.55);
   justify-self: center;
   padding-block: calc(var(--lift) + var(--inset) * .62) calc(var(--inset) * .8 + 1.1rem);
+}
+.jade-group {
   --stone: color-mix(in srgb, #dbe8de 81%, var(--jade-lit));
   --rim: color-mix(in srgb, #92b1a1 75%, var(--jade-edge));
   --cap-height: 22%;
@@ -123,7 +128,7 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  border-radius: 50% 50% 5% 5% / 18% 18% 2% 2%;
+  border-radius: 50% 50% 5% 5% / var(--curve, 18%) var(--curve, 18%) 2% 2%;
   overflow: hidden;
   /* Keep the edge light continuous over the lacquer and the exposed jade. */
   color: var(--crown);
@@ -145,7 +150,7 @@
   position: absolute;
   inset: var(--cap-height) auto auto 50%;
   translate: -50% -50%;
-  width: 18%;
+  width: var(--bore, 18%);
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--canvas);

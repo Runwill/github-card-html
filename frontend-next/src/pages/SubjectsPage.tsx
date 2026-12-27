@@ -29,7 +29,7 @@ function readStars(): Set<number> {
   }
 }
 
-function HealthMarks({ current, limit, label, mark, lostMark }: {
+export function HealthMarks({ current, limit, label, mark, lostMark }: {
   current: number;
   limit: number;
   label: string;

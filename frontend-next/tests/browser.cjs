@@ -607,10 +607,125 @@ async function openDetail(context, action) {
   const pending = context.waitForEvent('page');
   await action();
   const detail = await pending;
-  await detail.waitForURL(url => url.pathname === '/token_detail.html', { waitUntil: 'commit' });
+  await detail.waitForURL(url => url.pathname.startsWith('/next/tokens/'), { waitUntil: 'commit' });
+  await detail.locator('.folio-id h1').waitFor({ timeout: 10000 });
+  const [collection, id] = new URL(detail.url()).pathname.split('/').slice(-2);
   const params = new URL(detail.url()).searchParams;
+  params.set('collection', collection);
+  params.set('id', id);
   await detail.close();
   return params;
+}
+
+async function testTokenReader(browser) {
+  const { context, page, errors } = await openPage(browser, { viewport: { width: 1180, height: 692 } });
+  const heading = page.locator('.folio-id h1');
+  const body = page.locator('.folio-body');
+  const leaves = page.locator('.folio-fan button');
+  const path = (group, row) => urlFor('tokens/' + group + '/' + row._id);
+  const ask = sample['term-fixed'].find(t => t._id === termId);
+  const draw = sample['term-fixed'].find(t => t.en === 'draw');
+  try {
+    await enterPreview(page);
+    await page.goto(path('term-fixed', draw));
+    await heading.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    await assertMotionEndStable(page, 'token reader', '.folio');
+    assert.ok(await leaves.first().evaluate(el => Math.abs(new DOMMatrix(getComputedStyle(el).transform).b) > .5));
+    assert.equal(await heading.innerText(), draw.cn);
+    assert.ok((await body.innerText()).includes('摸牌数'));
+    await body.evaluate(el => { el.scrollTop = 185; });
+    await leaves.nth(2).click();
+    assert.match(await body.innerText(), /离线样本/);
+    await leaves.nth(2).press('ArrowLeft');
+    assert.equal(await body.evaluate(el => el.scrollTop), 185);
+    await leaves.nth(1).hover();
+    await page.mouse.wheel(0, -100);
+    await page.locator('.folio-fan button:first-child[aria-pressed=true]').waitFor();
+    await page.keyboard.press('t');
+    await page.locator('html[data-theme=elegant]').waitFor();
+    await page.keyboard.press('?');
+    await page.locator('.folio-tools [role=status]').waitFor();
+    await page.keyboard.press('Escape');
+    await page.goto(urlFor('tokens?type=term-fixed&q=ask'));
+    await page.locator('.catalog-actions a').click();
+    await heading.waitFor();
+    assert.equal(await heading.innerText(), ask.cn);
+    assert.equal(await body.locator('.folio-passage').count(), 2);
+    await body.locator('.term-link:not([data-reading])').first().press('Enter');
+    await page.waitForURL(url => !url.pathname.endsWith(termId));
+    await page.locator('.folio-tools button').click();
+    await page.waitForURL(path('term-fixed', ask));
+    await page.locator('.folio-tools button').click();
+    await page.locator('.catalog-row[aria-current]').waitFor();
+    assert.equal(await page.locator('.catalog-heading input').inputValue(), 'ask');
+    await page.goto(path('character', sample.character.find(c => c.name === '陈胜/吴广')));
+    assert.equal(await body.locator('.health__marks').innerText().then(v => v.replace(/\s/g, '')), '○○○○');
+    await body.locator('h3').getByText('狐鸣').click();
+    await page.waitForURL(path('skill', sample.skill.find(s => s.name === '狐鸣')));
+    assert.match(await body.innerText(), /君主技，/);
+    await page.goto(path('card', sample.card[0]));
+    assert.match(await body.innerText(), /伤害/);
+    await page.goto(path('card', sample.card[1]));
+    assert.match(await body.innerText(), /抵消/);
+    await page.goto(path('term-dynamic', sample['term-dynamic'][0]));
+    assert.match(await body.innerText(), /等同于/);
+    await page.locator('.folio-fan').evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(a => a.finished)));
+    for (const [width, height] of [[320,675],[371,675],[675,371],[1180,692],[1180,734],[1872,1086],[1912,948]]) {
+      await page.setViewportSize({ width, height });
+      await noOverflow(page, 'detail ' + width);
+      assert.ok(await body.evaluate(el => el.clientHeight > 70 && el.scrollWidth <= el.clientWidth + 1));
+      assert.ok(await leaves.evaluateAll(buttons => buttons.every(button => {
+        const r = button.querySelector('b').getBoundingClientRect();
+        return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button') === button;
+      })), 'Each fan inscription has a live hit target at ' + width);
+    }
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(path('term-fixed', ask));
+    await heading.waitFor();
+    assert.equal(await leaves.first().evaluate(el => el.getAnimations().length), 0);
+    await page.goto(urlFor('tokens/term-fixed/missing'));
+    await page.locator('.folio-page [role=alert]').waitFor();
+    await page.locator('.folio-tools button').click();
+    await page.waitForURL(urlFor('tokens'));
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+
+  const live = await openPage(browser);
+  try {
+    await live.page.addInitScript(token => {
+      localStorage.setItem('username', 'reader');
+      localStorage.setItem('token', token);
+    }, fakeJwt());
+    const peer = { ...ask, _id: '111111111111111111111111', cn: '另一问' };
+    let calls = 0;
+    await live.page.route('**/api/**', async route => {
+      const url = new URL(route.request().url());
+      const key = url.pathname.slice(5);
+      if (key !== 'tokens/detail') return route.fulfill({ json: sample[key] });
+      assert.ok(route.request().headers().authorization);
+      if (!calls++) return route.fulfill({ status: 503, json: {} });
+      const id = url.searchParams.get('id');
+      const collection = url.searchParams.get('collection');
+      const token = id === termId ? ask : peer;
+      return route.fulfill({ json: { collection, id, token, semantic: { label: token.cn,
+        peers: [ask, peer].map(t => ({ collection, label: t.cn, id: t._id })) },
+        related: { status: 'none', matches: [] }, logs: { token: [{ type: 'update', path: 'cn', from: '问', value: '询问' }],
+          related: [{ type: 'update', from: true, to: false }] } } });
+    });
+    await live.page.goto(path('term-fixed', ask));
+    await live.page.locator('[role=alert] button').click();
+    await live.page.locator('.folio-fan button').last().click();
+    assert.deepEqual(await live.page.locator('.folio-diff pre').allTextContents(), ['问', '询问', 'true', 'false']);
+    await live.page.locator('.folio-fan button').first().click();
+    await live.page.locator('.folio-peer').click();
+    await live.page.waitForURL(path('term-fixed', peer));
+    assert.equal(await live.page.locator('.folio-id h1').innerText(), peer.cn);
+    await live.page.goBack();
+    await live.page.locator('.folio-peer').waitFor();
+    assert.deepEqual(live.errors.filter(e => !e.includes('503')), []);
+    console.log('ok - token detail, reading history, peer identity, live logs and responsive fan');
+  } finally { await live.context.close(); }
 }
 
 async function testNestedTokens(browser) {
@@ -807,21 +922,16 @@ async function testSearchReaderAndRecords(browser) {
     const nav = page.locator('.work-link[href$="/tokens"]');
     await nav.click();
     await page.waitForSelector('.catalog-row');
-    for (const [path, destination] of [
-      ['?openPanel=panel_tokens', '/index.html'],
-      ['tokens/term-fixed/' + termId, '/token_detail.html'],
-    ]) {
-      const tab = await context.newPage();
-      await tab.goto(urlFor(path), { waitUntil: 'commit' });
-      await tab.waitForURL(url => url.pathname === destination, { waitUntil: 'commit' });
-      const query = new URL(tab.url()).searchParams;
-      if (destination === '/index.html') assert.equal(query.get('openPanel'), 'panel_tokens');
-      else assert.equal(query.get('id'), termId);
-      await tab.close();
-    }
+    const tab = await context.newPage();
+    await tab.goto(urlFor('?openPanel=panel_tokens'), { waitUntil: 'commit' });
+    await tab.waitForURL(url => url.pathname === '/index.html', { waitUntil: 'commit' });
+    assert.equal(new URL(tab.url()).searchParams.get('openPanel'), 'panel_tokens');
+    await tab.close();
+    await page.goto(urlFor('tokens/term-fixed/' + termId));
+    assert.equal(await page.locator('.folio-id h1').innerText(), '询问');
 
     assert.deepEqual(errors, []);
-    console.log('ok - global search, TOC, manual position and legacy token destinations');
+    console.log('ok - global search, TOC, manual position, legacy panel and token deep links');
   } finally {
     await context.close();
   }
@@ -1924,6 +2034,7 @@ async function testViewportMatrix(browser) {
   await ensureServer();
   const browser = await chromium.launch({ executablePath: executablePath(), headless: true });
   try {
+    await testTokenReader(browser);
     await testWheelNavigation(browser);
     await testPanelMemory(browser);
     await testDraft(browser);

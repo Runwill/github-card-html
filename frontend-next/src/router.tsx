@@ -35,12 +35,12 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <LegacyEntryRedirect /> },
       { path: 'login', element: <AccessPage /> },
-      { path: 'tokens/:collection/:id', element: <LegacyEntryRedirect /> },
       {
         element: workspace,
         children: [
           { path: 'roster', element: <SubjectsPage /> },
           { path: 'tokens', element: <TokensPage /> },
+          { path: 'tokens/:collection/:id', lazy: () => import('./pages/TokenDetailPage') },
           { path: 'rules', element: <ManualPage ref={followManualRoute} /> },
           { path: 'skills', element: <ManualPage ref={followManualRoute} skills /> },
           { path: 'cards', element: <CardsPage /> },

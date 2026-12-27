@@ -1,0 +1,204 @@
+/* Interpolate the angle, not a bitmap of the vertical inscription. */
+@property --folio-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/* The three reading choices share one bore. Only the inscription and foot
+   change on selection; the ray underneath the pointer never moves. */
+.folio-page {
+  --space: clamp(1rem, 4svh, 3.5rem);
+  --word: 4.8rem;
+  --span: min(40vw, 61svh, 36rem);
+  --body-gap: 1.32rem;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  position: relative;
+  height: calc(100svh - var(--site-header-h));
+  padding-block: var(--space);
+}
+.folio-tools, .folio-tools button, .folio-meta, .folio-mark, .folio-origin, .folio-page a {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+}
+.folio-tools { position: absolute; top: var(--space); left: var(--gutter); z-index: 2; max-width: 42%; color: var(--ink-soft); font-size: .92rem; }
+.folio-tools p { padding: .55em; background: var(--canvas); }
+.folio-tools button, .folio-page a { min-height: 2.55rem; transition: color var(--dur-2); }
+.folio-tools button { flex: none; }
+.folio-page a:is(:hover, :focus-visible), .folio-tools button:is(:hover, :focus-visible) { color: var(--accent); }
+.folio-page .icon { position: relative; left: 0; top: 0; transition: left .15s var(--ease), top .15s var(--ease); }
+.folio-tools button:hover .icon { left: -.25em; }
+.folio-page a:hover .icon { left: .16em; top: -.16em; }
+.folio {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 46fr) minmax(0, 50fr);
+  gap: 4%;
+}
+.folio-fan {
+  --curve: 11%;
+  --cap-height: var(--curve);
+  --bore: 19%;
+  position: relative;
+  width: var(--span);
+  aspect-ratio: 1;
+  place-self: center;
+  contain: paint;
+  overflow-clip-margin: 1rem;
+  font-size: calc(var(--span) / 16);
+}
+.folio-fan button {
+  --folio-angle: calc((1 - var(--i)) * 32deg);
+  --slice: 19%;
+  --lip: .12em;
+  --inscription: #193932;
+  position: absolute;
+  top: 4%;
+  left: calc((100% - var(--slice)) / 2);
+  width: var(--slice);
+  height: 87%;
+  transform-origin: 50% var(--cap-height);
+  transform: rotate(var(--folio-angle));
+  display: grid;
+  place-items: center;
+  padding-block: 34% 7%;
+  border-radius: 50% 50% 4% 4% / var(--curve) var(--curve) 2% 2%;
+  color: var(--inscription);
+  transition: color var(--dur-2);
+}
+.folio-fan button:nth-child(2) { z-index: 1; }
+.folio-fan button[aria-pressed=true] { --inscription: #922e1b; --lip: .32em; }
+.folio-fan button::after {
+  content: "";
+  position: absolute;
+  inset: auto 8% 2.5% 8%;
+  height: var(--lip);
+  background: currentColor;
+  transition: height var(--dur-2) var(--ease);
+}
+.folio-fan button:is(:hover, :focus-visible) { --lip: .39em; }
+.folio-fan button:active { --lip: .44em; }
+.folio-fan b {
+  writing-mode: vertical-rl;
+  font: 1.04em/1.25 var(--font-roster);
+  white-space: nowrap;
+}
+.folio-fan:lang(en) b { font: .78em/1.25 var(--font-index); }
+.folio-text {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+}
+.folio-id { padding-right: 1rem; position: relative; }
+.folio-id::after {
+  content: "";
+  display: block;
+  height: 1px;
+  margin-top: calc(var(--body-gap) * .68);
+  background: var(--rule-strong);
+}
+.folio-meta { flex-wrap: wrap; color: var(--engraving); font: 1.14rem/1.4 var(--font-index); }
+.folio-meta small, .folio-meta a { color: var(--ink-mute); font: .86rem/1.45 var(--font-sans); }
+.folio-meta a { margin-left: auto; }
+.folio-id h1 {
+  width: fit-content;
+  max-width: 100%;
+  font: var(--word)/1.24 var(--font-roster);
+  margin-block: .18em;
+  overflow-wrap: anywhere;
+}
+.folio-id h1[data-long] { font-size: calc(var(--word) * .58); }
+.folio-mark { color: var(--ink-mute); font: .8rem/1.45 var(--font-mono); overflow-wrap: anywhere; }
+.folio-mark i {
+  width: 2.45em;
+  height: 1.05em;
+  flex: none;
+  transform: skewX(-11deg);
+  background: var(--pigment);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.folio-body {
+  min-width: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
+  padding: var(--body-gap) 1rem 1rem .2rem;
+  scroll-padding: 1rem;
+}
+.folio-body:focus-visible { outline: 1px solid var(--rule-strong); }
+.folio-body [data-reading]:not(.is-divided) { color: var(--accent); }
+.folio-sheet {
+  position: relative;
+  overflow-wrap: anywhere;
+  color: var(--ink-soft);
+  font: 1.12rem/1.9 var(--font-index);
+}
+.folio-origin { flex-wrap: wrap; color: var(--engraving); gap: .6em 1em; margin-bottom: .45rem; }
+.folio-origin small, .folio-changes small, .folio-origin time { font: .8rem/1.5 var(--font-mono); color: var(--ink-mute); }
+.folio-passage + .folio-passage, .folio-changes + .folio-changes { margin-top: var(--body-gap); }
+.folio-passage .chapter__body { font: inherit; }
+.folio-passage .manual-line:has(> [data-definition]) { font: 1.38rem/1.65 var(--font-roster); color: var(--ink); }
+.folio-passage .manual-padding { margin-left: .5em; }
+.folio-peer { padding-block: .7em; font: 1.5rem/1.5 var(--font-roster); }
+.folio-peer small { margin-left: auto; color: var(--ink-mute); font: .9rem/1.5 var(--font-index); }
+.folio-changes h3 { font: 1.35rem/1.45 var(--font-roster); color: var(--ink); margin-bottom: .6em; }
+.folio-changes article { margin-block: 1.2em; }
+.folio-changes time { margin-left: auto; }
+.folio-changes code { font: .92rem/1.5 var(--font-mono); }
+.folio-diff { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); margin-top: .45em; }
+.folio-diff pre { margin: 0; font: .92rem/1.7 var(--font-mono); white-space: pre-wrap; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:active-view-transition .folio-page { view-transition-name: token-scene; }
+  :root:active-view-transition .folio-id h1 { view-transition-name: token-word; }
+  :root:active-view-transition .folio-fan button:nth-child(2) { view-transition-name: token-leaf; }
+  ::view-transition-group(token-leaf), ::view-transition-group(token-word) {
+    z-index: 1;
+    animation-duration: 360ms;
+    animation-timing-function: var(--ease);
+  }
+  ::view-transition-old(token-scene) { animation: ink-in 100ms ease-in reverse both; }
+  ::view-transition-new(token-scene) { animation: ink-in 185ms ease-out 100ms both; }
+  ::view-transition-old(token-leaf) { animation: ink-in 95ms ease-in reverse both; }
+  ::view-transition-new(token-leaf) { height: 100%; object-fit: cover; object-position: top; }
+  .folio[data-arrive] .folio-fan button:not(:nth-child(2)) {
+    animation: unfold-leaf 490ms cubic-bezier(.19,.65,.24,1) 120ms backwards;
+  }
+  .folio[data-arrive] .folio-fan b { animation: leaf-ink 250ms var(--ease) 245ms backwards; }
+  .folio[data-arrive] .folio-id::after { animation: catalog-rule 360ms var(--ease) 100ms backwards; }
+  .folio-sheet {
+    --rise: .58rem;
+    animation: catalog-rise 185ms var(--settle) backwards, catalog-reveal 300ms var(--ease) backwards;
+  }
+  .folio-sheet::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: color-mix(in srgb, var(--canvas) var(--catalog-cover), transparent);
+  }
+}
+@keyframes unfold-leaf {
+  from { --folio-angle: 0deg; }
+  96%, to { --folio-angle: calc((1 - var(--i)) * 32deg); }
+}
+@media (max-width: 1120px) {
+  .folio-page { --word: 3.65rem; }
+}
+@media (max-width: 760px) and (min-height: 531px), (max-width: 599px) {
+  .folio-page { --word: 2.65rem; --space: .65rem; --span: min(58vw, 30svh, 15rem); --body-gap: .86rem; }
+  .folio-tools { max-width: calc(100% - 2 * var(--gutter)); font-size: .82rem; align-items: start; }
+  .folio { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 0; }
+  .folio-id { padding-right: .25rem; }
+  .folio-meta { font-size: 1rem; }
+  .folio-body { padding-right: .4rem; }
+  .folio-sheet { font-size: 1rem; }
+}
+@media (max-height: 530px) {
+  .folio-page { --space: .25rem; --body-gap: .75rem; --word: 2.5rem; --span: min(38vw, 64svh); }
+  .folio-meta { font-size: 1rem; }
+  .folio-id h1 { margin-block: .05em; }
+  .folio-sheet { font-size: 1rem; }
+}

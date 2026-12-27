@@ -1,6 +1,6 @@
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { tokenDetailUrl } from '../lib/tokenDetail';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { openDetailTab, tokenDetailUrl } from '../lib/tokenDetail';
 import { useData } from '../context/DataContext';
 import type { ResolvedNode, TokenRef } from '../lib/types';
 
@@ -63,12 +63,15 @@ function modified(event: MouseEvent | KeyboardEvent) {
 function useTokenActions(root: ResolvedNode) {
   const navigate = useNavigate();
   const location = useLocation();
+  const { collection, id } = useParams();
   const { data } = useData();
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), [root, location.key]);
 
   const open = (token: TokenRef, definition: boolean) => {
-    if (definition && data) {
+    const path = tokenDetailUrl(token.collection, token.id);
+    const current = location.pathname === path;
+    if ((definition || current) && data) {
       if (token.kind === 'character') {
         const person = data.people.find(item => item._id === token.id);
         if (person) return navigate(`/roster?character=${person.id}`);
@@ -86,11 +89,15 @@ function useTokenActions(root: ResolvedNode) {
         }
       }
     }
-    const source = { '/rules': 'panel_term', '/skills': 'panel_skill', '/cards': 'panel_card', '/draft': 'panel_draft' }[location.pathname];
-    window.open(tokenDetailUrl(token.collection, token.id, source ?? 'panel_character'), '_blank', 'noopener');
+    if (current) return navigate('/tokens?' + new URLSearchParams({
+      type: token.collection, item: token.collection + '/' + token.id,
+    }));
+    if (location.pathname.startsWith('/tokens/')) return navigate(path, { state: { fromReader: true } });
+    openDetailTab(path, location.pathname);
   };
 
   return (token: TokenRef) => ({
+    'data-reading': id === token.id && collection === token.collection || undefined,
     onMouseEnter: (event: MouseEvent<HTMLElement>) => highlightRelated(event.currentTarget, token, true),
     onMouseLeave: (event: MouseEvent<HTMLElement>) => highlightRelated(event.currentTarget, token, false),
     onKeyDown(event: KeyboardEvent<HTMLElement>) {

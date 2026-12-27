@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { usePreferences } from '../context/PreferencesContext';
 import { fold } from '../lib/library';
 import { collectionName, type Chapter } from '../lib/types';
-import { tokenDetailUrl } from '../lib/tokenDetail';
+import { openDetailTab, tokenDetailUrl } from '../lib/tokenDetail';
 import { Icon } from './Icon';
 
 type GroupId = 'character' | 'chapter' | 'skill' | 'card' | 'term';
@@ -36,6 +36,7 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
   const { data, status } = useData();
   const { lang, t } = usePreferences();
   const navigate = useNavigate();
+  const location = useLocation();
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<Element | null>(null);
@@ -157,7 +158,8 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
   const go = (entry: SearchEntry | undefined) => {
     if (!entry) return;
     onClose();
-    if (entry.group === 'term') window.open(entry.to, '_blank', 'noopener');
+    if (entry.group === 'term' && !location.pathname.startsWith('/tokens/')) openDetailTab(entry.to, location.pathname);
+    else if (entry.group === 'term') navigate(entry.to, { state: { fromReader: true } });
     else navigate(entry.to);
   };
 

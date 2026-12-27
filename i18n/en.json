@@ -189,7 +189,7 @@
   "help.tokenDetail.related": "Terms expand their matching Program entry",
   "help.tokenDetail.logs": "View token changes and related content changes separately",
   "help.tokenDetail.back": "Return to the page that opened the detail; the setting decides whether the detail closes",
-  "help.tokenDetail.tabs": "Switch between related content, history, and same-content tokens",
+  "help.tokenDetail.tabs": "Switch between related content, history, and same-content tokens. In the new reader you can also scroll over the jade tags.",
   "help.tokenDetail.dynamic": "Dynamic tags in expanded content can open detail on click, highlight on hover, and locate the main page target on double-click",
   "help.tokenDetail.peers": "View other tokens that point to the same content",
   "tokens.detail.title": "Token detail",
