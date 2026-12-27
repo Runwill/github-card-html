@@ -107,7 +107,7 @@ export function SiteHeader({ onSearch, searchOpen }: { onSearch: () => void; sea
           })}
         </nav>
 
-        <UtilityBar onSearch={onSearch} searchOpen={searchOpen} />
+        <UtilityBar key={location.pathname} onSearch={onSearch} searchOpen={searchOpen} />
       </div>
     </header>
   );

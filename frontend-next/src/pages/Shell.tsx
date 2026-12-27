@@ -3,6 +3,8 @@ import { Outlet, useLocation, useNavigationType } from 'react-router-dom';
 
 import { SiteHeader } from '../components/SiteHeader';
 import { SearchOverlay } from '../components/SearchOverlay';
+import { themeKey } from '../components/AccountMenu';
+import { WorkspaceWindows } from '../components/WorkspaceWindows';
 import { useData } from '../context/DataContext';
 import { usePreferences } from '../context/PreferencesContext';
 
@@ -42,14 +44,7 @@ export function Shell() {
       const target = event.target as HTMLElement | null;
       if (target?.closest('input, textarea, select, [contenteditable="true"]') || target?.isContentEditable) return;
       if (searchOpen || document.querySelector('[data-modal-open="true"]')) return;
-      let themeBinding = 't';
-      try {
-        const saved = JSON.parse(localStorage.getItem('user_key_bindings') || '{}') as Record<string, { key?: string } | null>;
-        if (saved.toggle_theme?.key) themeBinding = saved.toggle_theme.key;
-      } catch {
-        /* keep the formal default */
-      }
-      if (event.key.toLowerCase() === themeBinding.toLowerCase()) {
+      if (event.key.toLowerCase() === themeKey().toLowerCase()) {
         event.preventDefault();
         cycleTheme();
         return;
@@ -70,7 +65,7 @@ export function Shell() {
   }, [actionError, clearActionError]);
 
   return (
-    <div className="site-shell">
+    <WorkspaceWindows><div className="site-shell">
       <a className="jump-link" href="#main">{t('nav.skip')}</a>
       <SiteHeader onSearch={() => setSearchOpen(true)} searchOpen={searchOpen} />
       <main id="main" className="site-main" ref={main}>
@@ -86,6 +81,6 @@ export function Shell() {
         </div>
       ) : null}
       <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
-    </div>
+    </div></WorkspaceWindows>
   );
 }

@@ -71,6 +71,8 @@
   will-change: transform;
   transform: translate(0, 0) scale(1);
   transition: transform var(--journey);
+}
+.dial-stone, .menu-jade {
   background:
     radial-gradient(closest-side, var(--canvas) 34%, var(--shade) 37%, var(--jade-deep) 38%, var(--jade-edge) 39%,
       var(--glint) 40%, transparent 42%, transparent 74%, var(--glint) 76%, var(--shade) 77%, transparent 79%,

@@ -74,6 +74,15 @@ async function enterPreview(page) {
   await page.waitForSelector('.specimen');
 }
 
+async function answerDecision(page, accept = false) {
+  const dialog = page.getByRole('alertdialog');
+  const buttons = dialog.getByRole('button');
+  await dialog.waitFor();
+  assert.ok(await buttons.first().evaluate(el => el === document.activeElement), 'default to non-destructive action');
+  await (accept ? buttons.last() : buttons.first()).click();
+  await dialog.waitFor({ state: 'detached' });
+}
+
 async function noOverflow(page, label) {
   const metrics = await page.evaluate(() => ({
     viewport: innerWidth,
@@ -364,7 +373,8 @@ async function testAuthAndApi(browser) {
     });
     assert.ok(firstPrint > 80, 'first rack frame should inherit the decoded print');
     await assertPainted(page, 'preview');
-    await page.getByRole('button', { name: '退出' }).click();
+    await page.locator('.account-block').click();
+    await page.locator('.menu-exit').click();
     await page.waitForURL((target) => target.pathname.endsWith('/login'));
     await page.getByRole('button', { name: '进入' }).click();
     await page.waitForFunction(() => document.querySelector('.access-message')?.textContent.includes('请填写用户名和密码'));
@@ -480,7 +490,8 @@ async function testAuthAndApi(browser) {
     await page.locator('.work-link[href$="/roster"]').click();
     await page.waitForSelector('.specimen');
 
-    await page.getByRole('button', { name: '退出' }).click();
+    await page.locator('.account-block').click();
+    await page.locator('.menu-exit').click();
     await page.waitForURL((target) => target.pathname.endsWith('/login'));
     assert.equal(await page.evaluate(() => localStorage.getItem('token')), null);
 
@@ -609,21 +620,16 @@ async function testSubjectsAndPreferences(browser) {
     await page.locator('.subject-search input').focus();
     await page.keyboard.press('T');
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), expectedThemeShortcut);
-    await page.locator('.theme-trigger').click();
+    await page.route('**/base/announcements.json', route => route.fulfill({ json: {} }), { times: 1 });
+    await page.locator('.account-block').click();
+    const currentTheme = page.getByRole('radio', { checked: true });
+    await currentTheme.focus();
     await page.keyboard.press('ArrowDown');
-    await page.waitForSelector('.menu-option:focus');
+    assert.ok(await currentTheme.evaluate(el => el === document.activeElement));
+    assert.notEqual(await page.evaluate(() => document.documentElement.dataset.theme), expectedThemeShortcut);
     assert.equal(await page.locator('.dossier h2').innerText(), selected);
-    await page.keyboard.press('Escape');
-    await page.waitForSelector('.theme-trigger:focus');
-    const focusStyle = await page.locator('.theme-trigger').evaluate(element => {
-      const style = getComputedStyle(element);
-      return { outlineStyle: style.outlineStyle, boxShadow: style.boxShadow };
-    });
-    assert.equal(focusStyle.outlineStyle, 'none');
-    assert.notEqual(focusStyle.boxShadow, 'none');
     for (const [label, key] of [['浅色', 'light'], ['典雅', 'elegant'], ['深色', 'dark'], ['素雅', 'suya']]) {
-      await page.getByRole('button', { name: '主题' }).click();
-      await page.getByRole('menuitemradio', { name: label }).click();
+      await page.getByRole('radio', { name: label }).click();
       assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), key);
     }
     assert.equal(await page.evaluate(() => localStorage.getItem('theme')), 'suya');
@@ -633,7 +639,66 @@ async function testSubjectsAndPreferences(browser) {
     assert.equal(await page.evaluate(() => document.documentElement.lang), 'en');
     await page.getByRole('button', { name: 'Switch language' }).click();
     assert.equal(await page.locator('.page-title').innerText(), '将池');
-
+    const escape = () => page.keyboard.press('Escape');
+    await page.locator('[data-open=news]').click();
+    await page.locator('.window-menu [role=alert] button').click();
+    await page.locator('.menu-release').first().waitFor();
+    await page.locator('.news-pages').hover();
+    await page.mouse.wheel(0, 420);
+    await page.waitForFunction(() => document.querySelector('.news-pages')?.scrollTop > 0);
+    assert.equal(page.url().split('?')[0], urlFor('roster'));
+    const news = page.locator('.news-pages');
+    const releases = require('../../base/announcements.json').announcements;
+    assert.equal(await news.locator('article').count(), releases.length);
+    assert.equal(await news.locator('li').count(), releases.flatMap(r => r.changes).length);
+    const position = await news.evaluate(el => el.scrollTop);
+    await escape();
+    await page.locator('[data-open=news]').click();
+    assert.equal(await news.evaluate(el => el.scrollTop), position);
+    const find = page.locator('.news-head input');
+    await find.fill('2025-11-11');
+    assert.equal(await news.locator('article').count(), releases.filter(r => r.date === '2025-11-11').length);
+    assert.equal(await news.locator('h3 small').last().innerText(), '重要');
+    await find.fill('Header 区域滚轮');
+    assert.equal(await news.locator('h4').first().innerText(), '优化');
+    assert.equal(await news.evaluate(el => el.scrollTop), 0);
+    await page.locator('.menu-top button').last().click();
+    await page.locator('.window-menu').waitFor({ state: 'detached' });
+    await page.locator('.account-block').click();
+    await page.locator('[data-open=news]').click();
+    assert.equal(await find.inputValue(), 'Header 区域滚轮');
+    await find.fill('不存在的公告标题');
+    await news.getByRole('status').waitFor();
+    await escape();
+    assert.equal(await find.inputValue(), '');
+    assert.equal(await news.locator('article').count(), releases.length);
+    await escape();
+    await page.locator('[data-open=news]:focus').waitFor();
+    await page.locator('[data-open=settings]').click();
+    await page.locator('.menu-settings select').selectOption('Y');
+    await page.locator('.menu-settings input').check();
+    await escape();
+    await page.locator('[data-open=settings]:focus').waitFor();
+    await escape();
+    await page.locator('.window-menu').waitFor({ state: 'detached' });
+    await page.locator('.account-block:focus').waitFor();
+    assert.ok(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor === getComputedStyle(document.body).backgroundColor));
+    await page.keyboard.press('T');
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'suya');
+    await page.keyboard.press('Y');
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'elegant');
+    assert.ok(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor === getComputedStyle(document.body).backgroundColor));
+    await page.locator('.account-block').click();
+    await page.locator('[data-open=settings]').click();
+    assert.equal(await page.locator('.menu-settings select').inputValue(), 'Y');
+    assert.ok(await page.locator('.menu-settings input').isChecked());
+    await page.locator('.menu-settings button').click();
+    assert.equal(await page.locator('.menu-settings select').inputValue(), 'T');
+    assert.equal(await page.evaluate(() => localStorage.getItem('card_token_detail_close_on_return')), null);
+    await escape();
+    await page.locator('[data-open=settings]:focus').waitFor();
+    await page.mouse.click(8, 8);
+    await page.locator('.window-menu').waitFor({ state: 'detached' });
     assert.equal(await page.evaluate(() => document.querySelectorAll('button button').length), 0);
     await saveShot(page, 'subjects');
     assert.deepEqual(errors, []);
@@ -1263,7 +1328,8 @@ async function testPanelMemory(browser) {
     await page.locator('.manual-page').waitFor();
     await page.waitForTimeout(450);
     assert.equal(await top(), 800);
-    await page.getByRole('button', { name: '退出' }).click();
+    await page.locator('.account-block').click();
+    await page.locator('.menu-exit').click();
     await page.locator('.access-preview button').click();
     await page.locator('.specimen').first().waitFor();
     await nav('draft');
@@ -1325,13 +1391,12 @@ async function testCatalog(browser) {
     await input.fill('临时值');
     for (const selector of ['.catalog-leaves button', '.work-link']) {
       await page.locator(selector).first().hover();
-      const dismissed = page.waitForEvent('dialog').then(dialog => dialog.dismiss());
       await page.mouse.wheel(0, 100);
-      await dismissed;
+      await answerDecision(page);
       assert.equal(await input.inputValue(), '临时值');
     }
-    page.once('dialog', dialog => dialog.dismiss());
     await page.locator('.catalog-refresh').click();
+    await answerDecision(page);
     assert.equal(await input.inputValue(), '临时值');
     await input.press('Escape');
     assert.equal(await nested.innerText(), '等同于');
@@ -1802,11 +1867,11 @@ async function testDraft(browser) {
     assert.equal(await nodes.count(), 5);
     await nodes.first().click();
     assert.equal(await preview.textContent(), '询问');
-    page.once('dialog', d => d.dismiss());
     await action('写回原文');
+    await answerDecision(page);
     assert.equal(await source.inputValue(), '原文独立');
-    page.once('dialog', d => d.accept());
     await action('写回原文');
+    await answerDecision(page, true);
     await source.waitFor();
     assert.ok((await source.inputValue()).includes(String.raw`title=\"original\"`));
     await page.goto(urlFor('?openPanel=panel_draft'));
@@ -1818,8 +1883,8 @@ async function testDraft(browser) {
     const sentence = '当一名角色陷入濒死时，你摸两张牌。';
     await source.fill(rule);
     await page.waitForFunction(text => document.querySelector('.draft-writing .draft-preview').textContent === text, sentence);
-    page.once('dialog', d => d.accept());
     await action('导入原文');
+    await answerDecision(page, true);
     assert.equal(await preview.textContent(), sentence);
     assert.equal((await tree()).nodes[0].attrs.class_name, 'irreplaceable');
     assert.equal(await preview.locator('[data-term="you"]').textContent(), '你');
@@ -1885,6 +1950,40 @@ async function testPermissions(browser) {
     assert.ok(await button('应用到预览').isDisabled());
     await seal.press('ArrowLeft');
     assert.equal(await seal.textContent(), '访客');
+    await page.locator('.perm-list button').nth(1).click();
+    await answerDecision(page);
+    assert.equal(await seal.textContent(), '访客');
+    await page.locator('.work-link[href$="/cards"]').click();
+    await page.getByRole('alertdialog').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('.window-decision').waitFor({ state: 'detached' });
+    assert.equal(await seal.textContent(), '访客');
+    await page.locator('.account-block').click();
+    await assertMotionEndStable(page, 'account menu entrance', '.window-menu');
+    await page.locator('[data-open=settings]').click();
+    await assertMotionEndStable(page, 'settings entrance', '.window-menu');
+    await page.keyboard.press('Escape');
+    await page.locator('[data-open=settings]:focus').waitFor();
+    await assertMotionEndStable(page, 'return to menu', '.window-menu');
+    await page.locator('[data-open=news]').click();
+    await assertMotionEndStable(page, 'unfold updates', '.window-menu');
+    await page.keyboard.press('Escape');
+    await assertMotionEndStable(page, 'fold updates', '.window-menu');
+    await page.locator('.menu-exit').click();
+    await answerDecision(page);
+    await page.locator('.menu-exit:focus').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('.window-menu').waitFor({ state: 'detached' });
+    assert.equal(await seal.textContent(), '访客');
+    await page.goBack();
+    await answerDecision(page);
+    assert.equal(await seal.textContent(), '访客');
+    await page.goBack();
+    await answerDecision(page, true);
+    await page.locator('.specimen').first().waitFor();
+    await page.locator('.work-link[href*="/permissions"]').click();
+    assert.equal(await seal.textContent(), '管理员');
+    await seal.click();
     await button('取消').click();
     assert.equal(await seal.textContent(), '管理员');
     await page.locator('.perm-list button').nth(1).click();
@@ -1965,13 +2064,20 @@ async function testPermissions(browser) {
     ]);
     assert.equal(calls.at(-1).searchParams.get('types'), '__none__');
     await button('清除筛选').click();
-    page.once('dialog', d => d.accept());
     await button('删除').click();
+    await answerDecision(page, true);
     await page.locator('.perm-stream li').waitFor({ state: 'detached' });
     await button('回收站').click();
     await button('恢复').click();
     await page.locator('.perm-stream li').waitFor({ state: 'detached' });
     assert.deepEqual(writes.slice(-2).map(([key, method]) => [key, method]), [['user/logs/1', 'DELETE'], ['user/logs/1/restore', 'PATCH']]);
+    await button('管理').click();
+    await seal.click();
+    await page.locator('.account-block').click();
+    await page.locator('.menu-exit').click();
+    await answerDecision(page, true);
+    await page.waitForURL('**/login');
+    assert.equal(await page.evaluate(() => localStorage.getItem('token')), null);
     assert.deepEqual(errors.filter(e => !e.includes('409 (Conflict)')), []);
     console.log('ok - permission directory, preview isolation, admin guard, partial retries, role, password, logs and restore');
   } finally { await context.close(); }
@@ -2074,6 +2180,18 @@ async function testViewportMatrix(browser) {
             assert.deepEqual(tracks, [], label + ': card filter with reduced motion');
           }
           if (route === 'roster') {
+            for (let n = 0; n < 2; n++) {
+              await page.locator('.account-block').click();
+              const menu = page.locator('.window-menu');
+              // A hovered icon can still inherit the global 0.01ms reduced-motion color transition.
+              const tracks = await menu.evaluate(el => el.getAnimations({ subtree: true })
+                .filter(a => a.transitionProperty !== 'color' || a.effect.getComputedTiming().endTime > .01)
+                .map(a => a.transitionProperty || a.animationName));
+              assert.deepEqual(tracks, [], label + ' menu with reduced motion');
+              assert.ok(await page.locator('.menu-content').evaluate(el => el.scrollWidth <= el.clientWidth + 1), label + ' menu clipped');
+              await page.keyboard.press('Escape');
+              await menu.waitFor({ state: 'detached' });
+            }
             assert.ok(await page.locator('.specimen').count() >= 2);
             await assertPainted(page, label + ' roster');
           }

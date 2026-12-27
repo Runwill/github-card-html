@@ -3,7 +3,8 @@
     { "keys": ["?"], "desc": "help.key.help" },
     { "actions": ["toggle_theme"], "desc": "help.key.theme" },
     { "keys": ["导航栏滚轮"], "desc": "help.nav.scroll" },
-    { "keys": ["☰ / 头像"], "desc": "help.nav.sidebar" }
+    { "keys": ["☰ / 头像"], "desc": "help.nav.sidebar" },
+    { "keys": ["新版 · Esc"], "desc": "help.nav.layerBack" }
   ],
   "overlays": {
     "sidebar-menu": [
@@ -68,6 +69,7 @@
     ],
     "announcements-modal": [
       { "keys": ["公告卡片"], "desc": "help.announce.card" },
+      { "keys": ["新版 · 检索"], "desc": "help.announce.find" },
       { "keys": ["分类标签"], "desc": "help.announce.category" },
       { "keys": ["重要标记"], "desc": "help.announce.important" }
     ]

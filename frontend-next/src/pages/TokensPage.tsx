@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useBlocker, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useWheelChoice, useWheelStep } from '../lib/useWheelStep';
+import { useLeaveGuard, useWindows } from '../components/WorkspaceWindows';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { usePanelScroll, usePanelState } from '../components/ScrollKeeper';
@@ -85,23 +86,11 @@ export function TokensPage() {
   const internalNavigation = useRef(false);
   const lastButton = useRef<HTMLButtonElement | null>(null);
   const dirty = !!draft && draft.text !== String(draft.value);
-  const blocked = useBlocker(({ currentLocation, nextLocation }) =>
-    !internalNavigation.current && (busy || dirty) && (currentLocation.pathname !== nextLocation.pathname ||
-      currentLocation.search !== nextLocation.search));
-  useEffect(() => {
-    if (blocked.state !== 'blocked') return;
-    if (!busy && window.confirm(t('catalog.dirty'))) {
-      setDraft(undefined);
-      setFailure('');
-      blocked.proceed();
-    } else blocked.reset();
-  }, [blocked, t, busy]);
-  useEffect(() => {
-    if (!dirty && !busy) return;
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = true; };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty, busy]);
+  const { discardChanges } = useWindows();
+  useLeaveGuard({ dirty, busy, discard: clearDraft,
+    blocks: ({ currentLocation, nextLocation }) => !internalNavigation.current &&
+      (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search),
+  });
   useEffect(() => { document.title = t('nav.tokens'); }, [t]);
   useEffect(() => {
     if (!allowed || preview) return;
@@ -154,15 +143,21 @@ export function TokensPage() {
     try { setParams(next, { replace: true, flushSync: true }); }
     finally { internalNavigation.current = false; }
   }
-  function leave() {
-    if (busy || (dirty && !window.confirm(t('catalog.dirty')))) return false;
+  function clearDraft() {
     setDraft(undefined);
     setFailure('');
     setNotice('');
-    return true;
+  }
+  function leave(next: () => void) {
+    if (busy) return;
+    const proceed = () => { clearDraft(); next(); };
+    if (dirty) discardChanges(proceed);
+    else proceed();
   }
   function choose(type: typeof filter, q: string, key?: string) {
-    if (!leave()) return;
+    leave(() => selectRow(type, q, key));
+  }
+  function selectRow(type: typeof filter, q: string, key?: string) {
     setArriving(false);
     setDirection(key ? (results.findIndex(row => row.key === key) < results.indexOf(active) ? -1 : 1)
       : (choices.indexOf(type) < choices.indexOf(filter) ? -1 : 1));
@@ -183,10 +178,14 @@ export function TokensPage() {
   }
   const groupWheel = useWheelChoice(choices, filter, group => choose(group, query), busy);
   function edit(field: Field, text = String(field.value)) {
-    if (!allowed || !active || busy || (draft?.path !== field.path && !leave())) return;
-    setDraft({ ...field, text, key: active.key });
-    setFailure('');
-    setNotice('');
+    if (!allowed || !active || busy) return;
+    const begin = () => {
+      setDraft({ ...field, text, key: active.key });
+      setFailure('');
+      setNotice('');
+    };
+    if (draft?.path !== field.path && dirty) discardChanges(begin);
+    else begin();
   }
   function finish() {
     setDraft(undefined);
@@ -319,12 +318,11 @@ export function TokensPage() {
             {query && <button aria-label={t('catalog.reset')} onClick={() => choose(filter, '')}><Icon name="x" /></button>}
           </div>
           <button className="catalog-refresh" title={t('catalog.refresh')} aria-label={t('catalog.refresh')}
-            disabled={busy || loading} onClick={() => {
-              if (!leave()) return;
+            disabled={busy || loading} onClick={() => leave(() => {
               if (preview) setSample(recordsFrom());
               else if (allowed) setRevision(n => n + 1);
               else void retry();
-            }}><Icon name="rotateCcw" /></button>
+            })}><Icon name="rotateCcw" /></button>
         </div>
         <div ref={groupWheel} className="catalog-leaves jade-group" role="group" aria-label={t('catalog.filter')} data-arriving={arriving || undefined}>
           {choices.map((group, i) => (
@@ -365,15 +363,14 @@ export function TokensPage() {
       </section>
       {active && !loading && <section ref={editorRef} tabIndex={-1} className="catalog-editor" aria-label={active.label}>
         <div className="catalog-tools">
-          <button className="catalog-return" onClick={() => {
-            if (!leave()) return;
+          <button className="catalog-return" onClick={() => leave(() => {
             setFocused(false);
             requestAnimationFrame(() => {
               const row = list.current?.querySelector<HTMLButtonElement>('[aria-current]');
               row?.focus({ preventScroll: true });
               row?.scrollIntoView({ block: 'nearest' });
             });
-          }}><Icon name="arrowLeft" />{t('catalog.back')}</button>
+          })}><Icon name="arrowLeft" />{t('catalog.back')}</button>
           <span>{collectionName(active.group, lang)}</span>
           {preview || !allowed ? <small>{t(preview ? 'catalog.sample' : data?.offline ? 'catalog.example' : 'catalog.read')}</small>
             : <a href={original} target="_blank" rel="noreferrer">{t('catalog.admin')}<Icon name="arrowUpRight" size={14} /></a>}

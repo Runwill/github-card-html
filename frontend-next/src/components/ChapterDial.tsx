@@ -34,7 +34,7 @@ export function scrollToHeading(section: HTMLElement, definition?: HTMLElement |
 }
 
 // A flat engraved dial. Keep the light fixed while the scale turns with the document.
-function engrave(canvas: HTMLCanvasElement, radius: number, chapters?: Chapter[]) {
+export function engrave(canvas: HTMLCanvasElement, radius: number, chapters?: Chapter[]) {
   const size = Math.ceil(2 * radius * Math.min(2.5, Math.max(1.5, devicePixelRatio)));
   canvas.width = canvas.height = size;
   const c = canvas.getContext('2d')!;

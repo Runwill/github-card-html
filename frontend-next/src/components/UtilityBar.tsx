@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { AccountMenu } from './AccountMenu';
 import { THEMES, usePreferences } from '../context/PreferencesContext';
 import type { MessageKey } from '../lib/i18n';
 import type { Theme } from '../lib/types';
@@ -102,15 +101,7 @@ export function UtilityBar({
   showAccount?: boolean;
   tone?: 'canvas' | 'panel';
 }) {
-  const { mode, user, logout } = useAuth();
-  const { lang, toggleLang, t } = usePreferences();
-  const navigate = useNavigate();
-
-  const signOut = () => {
-    logout();
-    navigate('/login', { replace: true, flushSync: true });
-  };
-
+  const { t } = usePreferences();
   return (
     <div className="utility-bar" data-tone={tone}>
       {onSearch ? (
@@ -126,43 +117,16 @@ export function UtilityBar({
           <span className="tool-label">{t('search.open')}</span>
         </button>
       ) : null}
-      <ThemeMenu />
-      <button
-        type="button"
-        className="tool-btn lang-btn"
-        aria-label={t('lang.switch')}
-        title={t('lang.switch')}
-        onClick={toggleLang}
-      >
-        <span>{lang === 'en' ? '中' : 'EN'}</span>
-      </button>
-      {showAccount && mode === 'signedIn' && user ? (
-        <div className="account-block">
-          <span className="account-name" title={user.username}>{user.username}</span>
-          <button
-            type="button"
-            className="tool-btn tool-btn--icon"
-            onClick={signOut}
-            aria-label={t('account.logout')}
-            title={t('account.logout')}
-          >
-            <Icon name="logOut" size={16} />
-          </button>
-        </div>
-      ) : showAccount && mode === 'preview' ? (
-        <div className="account-block">
-          <span className="sample-tag">{t('account.sampleTag')}</span>
-          <button
-            type="button"
-            className="tool-btn tool-btn--icon"
-            onClick={signOut}
-            aria-label={t('account.logout')}
-            title={t('account.logout')}
-          >
-            <Icon name="logOut" size={16} />
-          </button>
-        </div>
-      ) : null}
+      {showAccount ? <AccountMenu /> : <GuestPreferences />}
     </div>
   );
+}
+
+function GuestPreferences() {
+  const { lang, toggleLang, t } = usePreferences();
+  return <>
+    <ThemeMenu />
+    <button type="button" className="tool-btn lang-btn" aria-label={t('lang.switch')}
+      title={t('lang.switch')} onClick={toggleLang}>{lang === 'en' ? '中' : 'EN'}</button>
+  </>;
 }

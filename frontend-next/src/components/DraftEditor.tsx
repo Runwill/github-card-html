@@ -8,6 +8,7 @@ import {
   type DraftLibrary, type DraftNode, type DraftTree, type Entry, type Placement,
 } from '../lib/draft';
 import { Icon } from './Icon';
+import { useWindows } from './WorkspaceWindows';
 
 type Props = {
   library: DraftLibrary;
@@ -31,6 +32,7 @@ const Palette = memo(function Palette({ entries, variant, empty }: { entries: En
 
 export function DraftEditor({ library, resolveContent, active, source, onOutput, onRefresh, loading, children }: Props) {
   const { lang } = usePreferences();
+  const { ask } = useWindows();
   const tr = useMemo(() => draftText(lang), [lang]);
   const [current, setCurrent] = usePanelState<Snapshot>('current', () => ({ tree: loadTree(), id: '', last: '' }));
   const { tree, id, last } = current;
@@ -176,17 +178,24 @@ export function DraftEditor({ library, resolveContent, active, source, onOutput,
     commit({ ...next, id: open ? id : '' });
   }
   function importSource() {
-    if (!source.trim() || (tree.nodes.length && !confirm(tr('replaceTree')))) return;
-    const nodes = library.parse(source);
-    commit({ tree: { ...tree, nodes }, id: nodes[0]?.id || '', last: '' });
-    log(tr('editor.log.imported', { count: nodes.length }));
+    if (!source.trim()) return;
+    const accept = () => {
+      const nodes = library.parse(source);
+      commit({ tree: { ...tree, nodes }, id: nodes[0]?.id || '', last: '' });
+      log(tr('editor.log.imported', { count: nodes.length }));
+    };
+    if (tree.nodes.length) ask({ title: tr('replaceTree'), action: tr('import'), accept });
+    else accept();
   }
   function output() {
     const text = Data.serializeNodes(tree.nodes, tree.escapeQuotes);
-    if (source && source !== text && !confirm(tr('replace'))) return;
-    setShowTree(false);
-    onOutput(text);
-    log(tr('editor.log.applied'));
+    const accept = () => {
+      setShowTree(false);
+      onOutput(text);
+      log(tr('editor.log.applied'));
+    };
+    if (source && source !== text) ask({ title: tr('replace'), action: tr('output'), accept });
+    else accept();
   }
   function updateNode(node: DraftNode, value: string, element = node.element, previewOnly = false) {
     const tag = element ? value.trim() || 'span' : value;
@@ -389,11 +398,13 @@ export function DraftEditor({ library, resolveContent, active, source, onOutput,
         {selected && <button onClick={() => insert(undefined, id, 'after')}>{tr('sibling')}</button>}
         <button disabled={!tree.nodes.length} onClick={() => expand(true)}>{tr('editor.action.expandAll')}</button>
         <button disabled={!tree.nodes.length} onClick={() => expand(false)}>{tr('editor.action.collapseAll')}</button>
-        <button disabled={!tree.nodes.length} onClick={() => {
-          if (!confirm(tr('editor.confirm.clear'))) return;
-          commit({ tree: { ...tree, nodes: [] }, id: '', last: '' });
-          log(tr('editor.log.clearedTree'));
-        }}>{tr('editor.action.clearTree')}</button>
+        <button disabled={!tree.nodes.length} onClick={() => ask({
+          title: tr('editor.confirm.clear'), action: tr('editor.action.clearTree'),
+          accept: () => {
+            commit({ tree: { ...tree, nodes: [] }, id: '', last: '' });
+            log(tr('editor.log.clearedTree'));
+          },
+        })}>{tr('editor.action.clearTree')}</button>
         <label><input type="checkbox" checked={tree.escapeQuotes}
           onChange={e => commit({ ...current, tree: { ...tree, escapeQuotes: e.target.checked } })} />{tr('editor.action.escapeQuotes')}</label>
       </div>

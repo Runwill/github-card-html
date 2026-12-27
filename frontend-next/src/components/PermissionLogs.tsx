@@ -4,6 +4,7 @@ import { usePreferences } from '../context/PreferencesContext';
 import { useWheelChoice, useWheelStep } from '../lib/useWheelStep';
 import { adminRequest, categories, initialFilter, logQuery, logText, outcomes, type EventLog } from '../lib/permissions';
 import { Icon } from './Icon';
+import { useWindows } from './WorkspaceWindows';
 
 function eventTime(value: string, lang: string) {
   const date = new Date(value);
@@ -22,6 +23,7 @@ export function PermissionLogs({ preview, history, setHistory, busy, setBusy, on
   busy: boolean; setBusy: (busy: boolean) => void; onError: (reason: unknown) => void;
 }) {
   const { lang, t } = usePreferences();
+  const { ask } = useWindows();
   const zh = lang === 'zh';
   const [filter, setFilter] = usePanelState('logFilter', initialFilter);
   const [input, setInput] = usePanelState('logInput', '');
@@ -64,8 +66,12 @@ export function PermissionLogs({ preview, history, setHistory, busy, setBusy, on
     setFilter({ ...filter, q: input.trim(), ...change });
     setError('');
   }
-  async function move(row: EventLog) {
-    if (busy || (!row.deleted && !confirm(zh ? '将这条日志移到回收站？' : 'Move this entry to the trash?'))) return;
+  function move(row: EventLog) {
+    if (busy) return;
+    if (row.deleted) void transfer(row);
+    else ask({ title: t('window.trash'), action: t('window.move'), accept: () => void transfer(row) });
+  }
+  async function transfer(row: EventLog) {
     setBusy(true); setError('');
     try {
       if (preview) setHistory(history.map(item => item === row ? { ...item, deleted: !item.deleted } : item));

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { useBlocker, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useWheelStep } from '../lib/useWheelStep';
 import { Icon } from '../components/Icon';
+import { useLeaveGuard, useWindows } from '../components/WorkspaceWindows';
 import { PermissionLogs } from '../components/PermissionLogs';
 import { TigerPass } from '../components/TigerPass';
 import { useAuth } from '../context/AuthContext';
@@ -25,19 +26,8 @@ export function Component() {
   const [history, setHistory] = usePanelState('sampleHistory', () => preview ? sampleHistory() : []);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
-  const blocker = useBlocker(({ currentLocation, nextLocation }) =>
-    currentLocation.pathname !== nextLocation.pathname && (busy || dirty) && mode !== 'signedOut');
-  useEffect(() => {
-    if (blocker.state !== 'blocked') return;
-    if (!busy && confirm(t('catalog.dirty'))) blocker.proceed();
-    else blocker.reset();
-  }, [blocker, busy, t]);
-  useEffect(() => {
-    if (!dirty && !busy) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty, busy]);
+  useLeaveGuard({ busy, dirty, blocks: ({ currentLocation, nextLocation }) =>
+    mode !== 'signedOut' && currentLocation.pathname !== nextLocation.pathname });
 
   function onError(error: unknown) {
     if (error instanceof ApiError && [401, 403].includes(error.status)) {
@@ -145,24 +135,28 @@ function Management({ active, preview, selected, select, busy, setBusy, setDirty
   function reset() {
     setChanges(null); setNextRole(''); setPassword(false); setError(''); setNotice('');
   }
-  function leave() {
-    if (busy || (dirty && !confirm(t('catalog.dirty')))) return false;
-    reset();
-    return true;
+  const { discardChanges } = useWindows();
+  function leave(next: () => void) {
+    if (busy) return;
+    const proceed = () => { reset(); next(); };
+    if (dirty) discardChanges(proceed);
+    else proceed();
   }
   function find(value: string) {
-    if (!leave()) return;
-    if (!preview) setLoading(true);
-    followSelection.current = true;
-    setSearch(value.trim()); setQuery(value); select('');
-    setReload(v => v + 1);
+    leave(() => {
+      if (!preview) setLoading(true);
+      followSelection.current = true;
+      setSearch(value.trim()); setQuery(value); select('');
+      setReload(v => v + 1);
+    });
   }
   function scope(value: boolean) {
     if (!search && all === value) return;
-    if (!leave()) return;
-    if (search && !preview) setLoading(true);
-    followSelection.current = true;
-    setSearch(''); setQuery(''); setAll(value);
+    leave(() => {
+      if (search && !preview) setLoading(true);
+      followSelection.current = true;
+      setSearch(''); setQuery(''); setAll(value);
+    });
   }
   const scopeWheel = useWheelStep(busy ? null : () => scope(!all && !search));
   function update(account: Account) {
@@ -226,7 +220,7 @@ function Management({ active, preview, selected, select, busy, setBusy, setDirty
         {loading ? <p role="status">{t('common.loading')}</p> : failed ? <button onClick={() => setReload(n => n + 1)}>
           {zh ? '读取失败' : 'Unable to load'} · {t('common.retry')}</button> : !users.length ? <p>{t('catalog.none')}</p>
           : users.map(u => <button key={u.id} aria-current={u.id === user.id} onClick={() => {
-            if (u.id !== user.id && leave()) select(u.id);
+            if (u.id !== user.id) leave(() => select(u.id));
           }}>
             <span>{u.username || u.id}</span><span>{roleName(u.role, lang)}</span>
             <small title={zh ? '权限数' : 'Permissions'}>{String(u.permissions.length).padStart(2, '0')}</small>
@@ -253,7 +247,7 @@ function Management({ active, preview, selected, select, busy, setBusy, setDirty
             {user.createdAt && <span>{zh ? '注册于' : 'Joined'} {user.createdAt.slice(0, 10)}</span>}</div>
         </div>
         <button className="perm-password" disabled={busy} aria-expanded={password} onClick={() => {
-          if (password) reset(); else if (leave()) setPassword(true);
+          if (password) reset(); else leave(() => setPassword(true));
         }}>{zh ? '修改密码' : 'Change password'}<Icon name={password ? 'x' : 'arrowUpRight'} size={15} /></button>
       </div>
       {password ? <form className="perm-password-form" key="password" onSubmit={e => {

@@ -46,6 +46,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    // The inline first-paint color must not override the active theme in the scrollbar gutter.
+    document.documentElement.style.removeProperty('background-color');
     try {
       localStorage.setItem('theme', theme);
     } catch {
