@@ -8,6 +8,7 @@ const LEGACY_PANEL_ROUTES: Record<string, string> = {
   panel_card: '/cards',
   panel_character: '/roster',
   panel_draft: '/draft',
+  panel_permissions: '/permissions',
 };
 
 export function LegacyEntryRedirect() {
@@ -24,5 +25,6 @@ export function LegacyEntryRedirect() {
   }, [destination]);
 
   if (destination) return null;
-  return <Navigate to={mapped} replace />;
+  params.delete('openPanel');
+  return <Navigate to={{ pathname: mapped, search: panel === 'panel_permissions' ? params.toString() : '' }} replace />;
 }

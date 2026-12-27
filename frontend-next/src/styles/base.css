@@ -405,8 +405,14 @@ ol {
   to { transform: translateX(100%); }
 }
 
+@keyframes ink-in {
+  from { opacity: 0; }
+  92%, to { opacity: 1; }
+}
+
 @keyframes page-enter {
-  from { opacity: 0; transform: translateY(7px); }
+  from { opacity: 0; transform: translateY(.45rem); animation-timing-function: var(--settle); }
+  72% { transform: translateY(0); }
   to { opacity: 1; transform: translateY(0); }
 }
 

@@ -84,7 +84,7 @@ async function noOverflow(page, label) {
   assert.ok(metrics.body <= metrics.viewport + 1, `${label}: body width ${metrics.body} > ${metrics.viewport}`);
 }
 
-async function assertMotionEndStable(page, label, track, travelAxis) {
+async function assertMotionEndStable(page, label, track, travel, travelTargets, clip) {
   const motions = await page.evaluateHandle(() => document.body.getAnimations({ subtree: true })
     .filter(a => Number.isFinite(a.effect?.getComputedTiming().endTime) && a.playState !== 'finished')
     .map(a => {
@@ -136,29 +136,42 @@ async function assertMotionEndStable(page, label, track, travelAxis) {
           || frames[0].y === frames.at(-1).y) throw new Error('Cards must move without stretching');
       }
     });
-    // Sample both the short horizontal entrance paths and vertical selection motion.
-    if (travelAxis) await motions.evaluate((items, axis) => {
-      const targets = axis === 'left'
-        ? ['.catalog-leaves button:nth-child(2) b', '.catalog-leaves button:nth-child(3) b']
-        : ['[aria-pressed=true] .leaf-face', '.catalog-row[aria-current] span', '.catalog-field > span', '.catalog-cite a'];
+    // Track all six tags, including the longer stroke of the initial selection.
+    if (travel) await motions.evaluate((items, { entering, selectors }) => {
+      const targets = selectors ?? (entering
+        ? Array.from({ length: 6 }, (_, i) => '.catalog-leaves button:nth-child(' + (i + 1) + ') b')
+        : ['[aria-pressed=true] .leaf-face', '.catalog-row[aria-current] span', '.catalog-field > span', '.catalog-cite a']);
       const nodes = targets.map(selector => document.querySelector(selector));
+      const start = nodes.map(node => node.getBoundingClientRect());
       const positions = [];
       const stop = Math.max(...items.map(item => item.at));
-      for (let t = 0; t <= stop + 16; t += 16) {
+      // Navigation can already be running when the new page mounts.
+      const begin = entering ? Math.min(...items.filter(({ animation }) =>
+        animation.effect.target.closest('.catalog-leaves')).map(item => item.offset)) : 0;
+      for (let t = begin; t <= stop + 16; t += 16) {
         for (const { animation, offset, end } of items) {
           animation.currentTime = Math.max(0, Math.min(end, t - offset));
         }
-        positions.push(nodes.map(node => node.getBoundingClientRect()[axis]));
+        if (entering && nodes.some((node, i) => Math.abs(node.getBoundingClientRect().left - start[i].left) > .01)) {
+          throw new Error('A tag drifted sideways during entrance');
+        }
+        positions.push(nodes.map(node => node.getBoundingClientRect().top));
       }
       for (const [i, name] of targets.entries()) {
         const remaining = positions.map(row => Math.abs(row[i] - positions.at(-1)[i]));
+        if (entering) {
+          const steps = positions.slice(1).map((row, j) => positions[j][i] - row[i]);
+          if (steps.some((v, j) => v < -.01 || (j && v - steps[j - 1] > .15))) {
+            throw new Error(name + ': interrupted entrance: ' + steps);
+          }
+        }
         const lastPixel = remaining.findIndex(d => d <= 1);
         const settled = remaining.findIndex(d => d === 0);
         if (remaining[0] < 2 || settled - lastPixel > 3) {
           throw new Error(name + ': expected continuous travel through the final pixel: ' + remaining);
         }
       }
-    }, travelAxis);
+    }, { entering: travel === 'leaves', selectors: travelTargets });
     for (const at of ends) {
       // Freeze concurrent tracks at this boundary. Only release the tracks ending here.
       const frame = async complete => {
@@ -170,7 +183,7 @@ async function assertMotionEndStable(page, label, track, travelAxis) {
           }
           await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         }, { at, complete });
-        return (await page.screenshot()).toString('base64');
+        return (await page.screenshot({ clip })).toString('base64');
       };
       const lastMotion = await frame(false);
       const completed = await frame(true);
@@ -386,6 +399,10 @@ async function testAuthAndApi(browser) {
     assert.equal(await page.locator('.account-name').innerText(), 'p1tester');
     assert.ok(await page.locator('.specimen').count() > 0);
     const hand = page.locator('.hand-cards button:not([inert])');
+    await page.locator('.work-link[href$="/tokens"]').click();
+    await page.locator('.work-link.is-current').hover();
+    await page.mouse.wheel(0, 100);
+    await page.waitForURL(urlFor('rules')); // No admin or external page in the user's wheel cycle.
     await page.locator('.work-link[href$="/cards"]').click();
     await hand.first().waitFor();
     assert.equal(await hand.count(), 3);
@@ -470,14 +487,27 @@ async function testSubjectsAndPreferences(browser) {
     await page.waitForSelector('.faction-tab.is-current', { state: 'visible', timeout: 1500 });
     assert.equal(await page.locator('.faction-tab.is-current').innerText(), '赤\n02');
     assert.equal(await page.locator('.work-link[href$="/draft"]').count(), 1);
-    const production = await page.locator('a[href*="openPanel=panel_permissions"]').getAttribute('href');
+    assert.equal(await page.locator('.work-link[href$="/permissions"]').count(), 1);
+    const production = await page.locator('a[href*="openPanel=panel_game"]').getAttribute('href');
     const destination = new URL(production, base);
     const response = await page.request.get(destination.href, { maxRedirects: 0 });
     assert.equal(response.status(), 200);
-    assert.equal(new URL(response.url()).searchParams.get('openPanel'), 'panel_permissions');
+    assert.equal(new URL(response.url()).searchParams.get('openPanel'), 'panel_game');
     assert.match(await response.text(), /function\/main_entry\.js/);
     assert.equal(await page.title(), 'Document丨将池');
 
+    // Fractional grid edges can span a different number of pixels than rounded clientHeight.
+    await page.setViewportSize({ width: 1912, height: 948 });
+    const rackCanvas = page.locator('.specimen-rack:not([data-entering]) canvas');
+    const raster = await rackCanvas.evaluate(canvas => new Promise(resolve => {
+      const observer = new ResizeObserver(([entry]) => {
+        observer.disconnect();
+        const size = entry.devicePixelContentBoxSize[0];
+        resolve({ actual: [canvas.width, canvas.height], expected: [size.inlineSize, size.blockSize] });
+      });
+      observer.observe(canvas);
+    }));
+    assert.deepEqual(raster.actual, raster.expected, 'jade inscriptions must not be resampled');
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.evaluate(() => document.fonts.ready);
     const rack = page.locator('.rack-view');
@@ -803,6 +833,8 @@ async function testCrossPageMotion(browser) {
     ['login', '.access-console', 'login'],
     ['roster', '.specimen', 'roster'],
     ['rules', '.chapter:not(.chapter--root)', 'rules'],
+    ['skills', '.skill-article', 'skills', ['.skill-entry h2', '.skill-owners', '.skill-entry .chapter__body']],
+    ['permissions', '.perm-role', 'permissions', ['.perm-role-face', '.perm-role-label']],
     ['tokens', '.catalog-row', 'tokens'],
   ];
   try {
@@ -823,13 +855,31 @@ async function testCrossPageMotion(browser) {
     await page.waitForURL((target) => target.pathname.endsWith('/roster'));
     await page.waitForSelector('.specimen');
     await assertMotionEndStable(page, 'roster');
+    // The canvas keeps moving while the individual text fades finish.
+    const dossier = await page.locator('.dossier').boundingBox();
+    await page.locator('.rack-pager button').last().evaluate(button => button.click());
+    await page.locator('.dossier h2').filter({ hasText: '田忌/孙膑' }).waitFor();
+    await assertMotionEndStable(page, 'roster selection', '.dossier', null, null, dossier);
 
-    for (const [route, selector, label] of routes.slice(2)) {
+    for (const [route, selector, label, moving] of routes.slice(2)) {
+      const enteringCatalog = route === 'tokens';
+      // Catch short entrance tracks before waiting for the results and fonts.
+      const track = enteringCatalog ? '.catalog' : moving && selector;
+      if (track) await page.evaluate(track => {
+        const observer = new MutationObserver(() => {
+          const target = document.querySelector(track);
+          if (!target || (track === '.catalog' && !target.querySelector('.leaf-face'))) return;
+          observer.disconnect();
+          for (const animation of target.getAnimations({ subtree: true })) {
+            if (Number.isFinite(animation.effect?.getComputedTiming().endTime)) animation.pause();
+          }
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+      }, track);
       await page.locator(`.work-link[href$="/${route}"]`).click();
       await page.waitForSelector(selector);
       await page.evaluate(() => document.fonts.ready);
-      const enteringCatalog = route === 'tokens';
-      await assertMotionEndStable(page, label, enteringCatalog ? '.catalog' : undefined, enteringCatalog ? 'left' : undefined);
+      await assertMotionEndStable(page, label, track, enteringCatalog ? 'leaves' : moving && 'top', moving);
       if (enteringCatalog) {
         const dynamic = page.locator('.catalog-leaves button').nth(2);
         const neighbors = () => page.locator('.leaf-face').evaluateAll(faces =>
@@ -840,11 +890,15 @@ async function testCrossPageMotion(browser) {
         await assertMotionEndStable(page, 'category hover', '.leaf-face');
         assert.deepEqual(await neighbors(), resting, 'hover must not pull adjacent leaves');
         const top = () => dynamic.locator('.leaf-face').evaluate(face => face.getBoundingClientRect().top);
+        const rim = () => dynamic.locator('.leaf-board').evaluate(board => getComputedStyle(board, '::after').boxShadow);
         const preview = await top();
+        const previewRim = await rim();
         await page.mouse.down();
         await page.waitForTimeout(125);
         assert.ok(Math.abs(await top() - preview) < .1, 'press must not undo the preview lift');
+        assert.equal(await rim(), previewRim, 'press must preserve the hole rim and inner shadow');
         await page.mouse.up();
+        assert.equal(await rim(), previewRim, 'release must preserve the hole rim and inner shadow');
         await page.locator('.catalog-word h2').filter({ hasText: '等同于作用域' }).waitFor();
         await page.locator('.catalog-source p').waitFor();
         await assertMotionEndStable(page, 'category selected', '.catalog', 'top');
@@ -861,6 +915,63 @@ async function testCrossPageMotion(browser) {
     assert.deepEqual(errors, []);
     console.log('ok - cross-page motion end stability');
   } finally { await context.close(); }
+}
+
+async function testWheelNavigation(browser) {
+  const { page, context, errors } = await openPage(browser, { viewport: { width: 1180, height: 692 }, reducedMotion: 'reduce' });
+  const roll = async (selector, until, delta = 100) => {
+    await page.locator(selector).first().hover();
+    await page.mouse.wheel(0, delta);
+    await page.waitForSelector(until, { timeout: 3500 });
+  };
+  try {
+    await enterPreview(page);
+    await roll('.faction-tab', '.faction-tab:nth-child(2)[aria-selected=true]');
+    await roll('.work-link', '#draft-source');
+    await page.locator('#draft-source').fill('草稿保留');
+    await roll('.draft-views', '.draft-views button:last-child[aria-pressed=true]');
+    await roll('.draft-views', '#draft-source', -100);
+    assert.equal(await page.locator('#draft-source').inputValue(), '草稿保留');
+    await roll('.work-link', '.catalog-row');
+    await page.locator('.catalog input[type=search]').fill('dtyzyy');
+    await roll('.catalog-leaves button', '.catalog-leaves button:nth-child(2)[aria-pressed=true]');
+    assert.equal(await page.locator('.catalog input[type=search]').inputValue(), 'dtyzyy');
+    await roll('.work-link', '.perm-identity');
+    await roll('.perm-head .reading-tabs', '.perm-logs');
+    await roll('.perm-kinds button', '.perm-kinds button:nth-child(2)[aria-pressed=true]');
+    await roll('.work-link', '.manual-page');
+    await roll('.chapter-slips button', '.chapter-slips button:nth-child(2)[aria-current]');
+    await roll('.reading-tabs', '.reading-tabs button:nth-child(2)[aria-pressed=true]');
+    await roll('.work-link', '.skill-page');
+    const emblem = page.locator('.dial-imprint [data-active=true]');
+    const initial = await emblem.evaluate(el => el.style.maskImage);
+    await roll('.chapter-slips button', '.chapter-slips button:nth-child(2)[aria-current]');
+    await page.waitForFunction(() => scrollY > 0);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const index = page.locator('.chapter-slips');
+    await index.evaluate(list => {
+      for (const deltaY of [100, 100, 100, -100]) {
+        list.dispatchEvent(new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true }));
+      }
+    });
+    await page.waitForFunction(() => {
+      const heading = document.querySelectorAll('.skill-entry')[3];
+      const inset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+      return document.querySelector('.chapter-slips button:nth-child(4)[aria-current]') &&
+        Math.abs(heading.getBoundingClientRect().top - inset) <= 2;
+    });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await roll('.skill-seals button:nth-child(3)', '.skill-seals button:nth-child(2)[aria-pressed=true]');
+    assert.equal(await emblem.evaluate(el => el.style.maskImage), initial, 'hover must yield to the wheel selection');
+    assert.equal(await page.evaluate(() => scrollY), 0);
+    await roll('.work-link', '.hand-stage');
+    await roll('.hand-stage', '.hand-cards button:nth-child(2)[aria-pressed=true]');
+    await roll('.hand-types button', '.hand-types button:nth-child(2)[aria-pressed=true]');
+    assert.deepEqual(errors, []);
+    console.log('ok - workspace wheel navigation, editing state, index and filter selection');
+  } finally {
+    await context.close();
+  }
 }
 
 async function testMobileIndex(browser) {
@@ -912,6 +1023,13 @@ async function testCatalog(browser) {
     await search.fill('dtyzyy');
     await nested.click();
     await input.fill('临时值');
+    for (const selector of ['.catalog-leaves button', '.work-link']) {
+      await page.locator(selector).first().hover();
+      const dismissed = page.waitForEvent('dialog').then(dialog => dialog.dismiss());
+      await page.mouse.wheel(0, 100);
+      await dismissed;
+      assert.equal(await input.inputValue(), '临时值');
+    }
     page.once('dialog', dialog => dialog.dismiss());
     await page.locator('.catalog-refresh').click();
     assert.equal(await input.inputValue(), '临时值');
@@ -1397,6 +1515,147 @@ async function testDraft(browser) {
   } finally { await context.close(); }
 }
 
+async function testPermissions(browser) {
+  const { page, context, errors } = await openPage(browser, { permissions: ['clipboard-read', 'clipboard-write'] });
+  const calls = [];
+  const writes = [];
+  const members = [
+    { _id: 'a', username: '甲', permissions: ['legacy'], role: 'moderator' },
+    { id: 'b', username: '乙', permissions: [], role: 'user' },
+  ];
+  const log = { _id: '1', type: 'role-changed', actorName: '甲', data: { username: '乙', oldRole: 'guest', newRole: 'user' },
+    deleted: false, createdAt: '2026-03-01T10:00:00Z' };
+  const button = name => page.getByRole('button', { name, exact: true });
+  const right = name => page.getByRole('checkbox', { name, exact: true });
+  const name = page.locator('.perm-name h2');
+  const search = page.getByRole('searchbox');
+  await page.route('**/api/**', route => {
+    const req = route.request();
+    const { pathname, searchParams } = new URL(req.url());
+    const key = pathname.slice(5);
+    if (sample[key]) return route.fulfill({ json: sample[key] });
+    calls.push({ key, searchParams });
+    if (key === 'permissions') return route.fulfill({ json: ['beta', 'alpha'] });
+    if (key === 'users/permissions') return route.fulfill({ json: members.filter(u => !searchParams.has('search')
+      || u.username === searchParams.get('search')) });
+    if (key === 'user/logs') return route.fulfill({ json: { list: log.deleted === searchParams.has('deletedOnly') ? [log] : [] } });
+    const body = req.postData() ? req.postDataJSON() : {};
+    writes.push([key, req.method(), body]);
+    if (key === 'user/permissions/update' && writes.length === 2) return route.fulfill({ status: 409, json: { message: '冲突' } });
+    if (key.startsWith('user/logs/')) log.deleted = req.method() === 'DELETE';
+    return route.fulfill({ json: { success: true } });
+  });
+  try {
+    await enterPreview(page);
+    await page.evaluate(() => document.fonts.ready);
+    await page.locator('.work-link[href$="/permissions"]').click();
+    const seal = page.locator('.perm-role');
+    await seal.waitFor();
+    await assertMotionEndStable(page, 'permissions entrance', '.perm-role');
+    await page.mouse.move(1, 1);
+    await seal.hover();
+    await assertMotionEndStable(page, 'role hover', '.perm-role');
+    const resting = await seal.boundingBox();
+    await seal.click();
+    assert.equal(await seal.textContent(), '版主');
+    await assertMotionEndStable(page, 'role change', '.perm-role');
+    assert.deepEqual(await seal.boundingBox(), resting);
+    for (const label of ['用户', '访客', '管理员']) {
+      await seal.click();
+      assert.equal(await seal.textContent(), label);
+    }
+    assert.ok(await button('应用到预览').isDisabled());
+    await seal.press('ArrowLeft');
+    assert.equal(await seal.textContent(), '访客');
+    await button('取消').click();
+    assert.equal(await seal.textContent(), '管理员');
+    await page.locator('.perm-list button').nth(1).click();
+    await page.getByRole('heading', { name: '长庚' }).waitFor();
+    await assertMotionEndStable(page, 'account selection', '.perm-account');
+    await page.locator('.perm-list button').first().click();
+    await page.getByRole('heading', { name: '清和' }).waitFor();
+    await right('词元编辑').click();
+    await button('日志').click();
+    await button('管理').click();
+    assert.equal(await right('词元编辑').isChecked(), true);
+    await button('应用到预览').click();
+    await button('日志').click();
+    assert.match(await page.locator('.perm-stream li').first().innerText(), /词元编辑/);
+    assert.equal(calls.length, 0);
+    await page.evaluate(token => {
+      localStorage.setItem('username', 'perm-test');
+      localStorage.setItem('token', token);
+      localStorage.setItem('role', 'user');
+    }, fakeJwt());
+    await page.reload();
+    await page.getByText(/仅管理员可查看/).waitFor();
+    assert.equal(calls.length, 0);
+    await page.evaluate(() => localStorage.setItem('role', 'admin'));
+    await page.goto(urlFor('?openPanel=panel_permissions&permissionUser=b'));
+    await page.waitForURL('**/permissions?permissionUser=b');
+    assert.equal(await name.innerText(), '乙');
+    await button('已授权').click();
+    await page.getByRole('heading', { name: '甲' }).waitFor();
+    assert.equal(await right('legacy').isChecked(), true);
+    await search.fill('乙');
+    await search.press('Enter');
+    await page.getByRole('heading', { name: '乙' }).waitFor();
+    assert.ok(calls.some(c => c.searchParams.get('search') === '乙'));
+    assert.equal(await right('legacy').count(), 0);
+    await right('alpha').click();
+    await button('取消').click();
+    assert.equal(await right('alpha').isChecked(), false);
+    await right('alpha').click();
+    await right('beta').click();
+    await seal.press('ArrowLeft');
+    assert.equal(await seal.textContent(), '版主');
+    assert.equal(writes.length, 0);
+    await button('保存').click();
+    await page.getByRole('alert').filter({ hasText: '冲突' }).waitFor();
+    assert.equal(await seal.textContent(), '版主');
+    assert.equal(await right('beta').isChecked(), true);
+    await button('保存').click();
+    await page.getByText('已保存', { exact: true }).waitFor();
+    assert.deepEqual(writes.map(([, , data]) => data.permission || data.role), ['alpha', 'beta', 'beta', 'moderator']);
+    assert.ok(writes.every(([, method, data]) => data.userId === 'b' && method === 'POST'));
+    await button('清空').click();
+    await button('保存').click();
+    await page.waitForFunction(() => document.querySelector('.perm-actions button:last-child:disabled') && !document.querySelector('.perm-password:disabled'));
+    assert.deepEqual(writes.slice(-2).map(([, , data]) => data.action), ['revoke', 'revoke']);
+    await button('修改密码').click();
+    await page.locator('[name=password]').fill('sample1');
+    await page.locator('[name=repeat]').fill('sample2');
+    await button('保存').click();
+    await page.getByRole('alert').filter({ hasText: '不一致' }).waitFor();
+    assert.equal(writes.length, 6);
+    await page.locator('[name=repeat]').fill('sample1');
+    await button('保存').click();
+    await page.locator('.perm-password-form').waitFor({ state: 'detached' });
+    assert.deepEqual(writes.at(-1), ['user/password/set', 'POST', { userId: 'b', newPassword: 'sample1' }]);
+    await button('日志').click();
+    await page.getByText('目标：乙，角色：访客 → 用户').waitFor();
+    await button('复制').click();
+    await page.waitForFunction(async () => (await navigator.clipboard.readText()).includes('角色变更'));
+    await button('角色').click();
+    await page.locator('.perm-format').waitFor();
+    await Promise.all([
+      page.waitForResponse(r => new URL(r.url()).searchParams.get('types') === '__none__'),
+      page.locator('.perm-filters select').selectOption('approved'),
+    ]);
+    assert.equal(calls.at(-1).searchParams.get('types'), '__none__');
+    await button('清除筛选').click();
+    page.once('dialog', d => d.accept());
+    await button('删除').click();
+    await page.locator('.perm-stream li').waitFor({ state: 'detached' });
+    await button('回收站').click();
+    await button('恢复').click();
+    await page.locator('.perm-stream li').waitFor({ state: 'detached' });
+    assert.deepEqual(writes.slice(-2).map(([key, method]) => [key, method]), [['user/logs/1', 'DELETE'], ['user/logs/1/restore', 'PATCH']]);
+    assert.deepEqual(errors.filter(e => !e.includes('409 (Conflict)')), []);
+    console.log('ok - permission directory, preview isolation, admin guard, partial retries, role, password, logs and restore');
+  } finally { await context.close(); }
+}
+
 async function testViewportMatrix(browser) {
   const sizes = [[320, 675], [371, 675], [675, 371], [1180, 692], [1180, 734], [1872, 1086], [1912, 948]];
   const routes = [
@@ -1406,6 +1665,7 @@ async function testViewportMatrix(browser) {
     ['cards', '.hand-face'],
     ['tokens', '.catalog-row'],
     ['draft', '#draft-source'],
+    ['permissions', '.perm-identity'],
   ];
   try {
     for (const [width, height] of sizes) {
@@ -1428,6 +1688,12 @@ async function testViewportMatrix(browser) {
           await page.waitForTimeout(180);
           await noOverflow(page, `${label} ${route}`);
           await activeNavVisible(page, `${label} ${route}`);
+          if (route === 'permissions') {
+            for (const view of ['日志', '管理']) {
+              await page.locator('.perm-head').getByText(view, { exact: true }).click();
+              await noOverflow(page, label + ' permissions ' + view);
+            }
+          }
           if (route === 'draft') {
             for (const name of ['编辑', '关系图']) {
               await page.locator('.draft-views').getByText(name, { exact: true }).click();
@@ -1515,7 +1781,9 @@ async function testViewportMatrix(browser) {
   await ensureServer();
   const browser = await chromium.launch({ executablePath: executablePath(), headless: true });
   try {
+    await testWheelNavigation(browser);
     await testDraft(browser);
+    await testPermissions(browser);
     await testCatalog(browser);
     await testNestedTokens(browser);
     await testAuthAndApi(browser);

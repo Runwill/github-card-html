@@ -1,24 +1,17 @@
-/* Keep glyphs and skewed edges in their resting paint layer during fades. */
+/* Keep glyphs and edges in their resting paint layer during fades. */
 @property --catalog-cover {
   syntax: "<percentage>";
   inherits: true;
   initial-value: 0%;
 }
 
-@property --leaf-rise {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
-
 .catalog {
   --inset: clamp(1.4rem, 5svh, 4.5rem);
-  --leaf-height: clamp(8.6rem, 20svh, 13.5rem);
+  --leaf-height: clamp(10.25rem, 20svh, 13.5rem);
   --lift: 1.3rem;
   --tilt: -11deg;
-  --stagger: 32ms;
-  /* Small vertical type snaps to whole pixels. Keep moving through the last pixel. */
-  --settle: linear(0, .27 15%, .55 38%, .79 66%, 1 95%, 1);
+  --stagger: 24ms;
+  --opening: 0ms;
   --head: 3rem;
   --label-measure: 6.6rem;
   --word: 4.8rem;
@@ -29,7 +22,12 @@
   padding-block: var(--inset) 1rem;
   overflow: clip;
 }
+/* Give the tags the first beat only on arrival. Browsing starts immediately. */
+.catalog:has(.catalog-leaves[data-arriving]) { --opening: 125ms; }
 .catalog-index {
+  /* Confine compositor changes during tag movement to the index. */
+  contain: paint;
+  transform: translateZ(0);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr);
@@ -68,109 +66,109 @@
 .catalog a svg, .catalog-return svg, .catalog-cite button svg, .catalog-more svg {
   position: relative;
   inset: 0 auto auto 0;
-  transition: left var(--dur-2) var(--ease), top var(--dur-2) var(--ease);
+  transition: left 105ms var(--settle), top 105ms var(--settle);
 }
 .catalog a:hover svg { left: .17rem; top: -.17rem; }
 .catalog-return:hover svg, .catalog-cite button:first-child:hover svg { left: -.2rem; }
 .catalog-cite button:last-child:hover svg { left: .2rem; }
 .catalog-more:hover svg { top: .2rem; }
 
-/* The binding unfolds once. Each leaf can still be pulled along its own bevel. */
+/* Each jade tag moves within a fixed hit slot. */
 .catalog-leaves {
-  isolation: isolate;
+  /* Paint moving tags after the masked list so its text stays on the same layer. */
+  z-index: 1;
   display: flex;
-  padding: calc(var(--lift) + var(--inset) * .62) 4% calc(var(--inset) * .8 + 1.1rem);
-  --frieze: clamp(1.4rem, calc(var(--leaf-height) * .19), 2.65rem);
-  --hint-ink: color-mix(in srgb, var(--engraving) 54%, transparent);
+  width: 100%;
+  max-width: calc(var(--leaf-height) * 3.55);
+  justify-self: center;
+  padding-block: calc(var(--lift) + var(--inset) * .62) calc(var(--inset) * .8 + 1.1rem);
+  --stone: color-mix(in srgb, #dbe8de 81%, var(--jade-lit));
+  --rim: color-mix(in srgb, #92b1a1 75%, var(--jade-edge));
+  --cap-height: 22%;
+  --crown: #243532;
 }
 .catalog-leaves button {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   min-height: var(--leaf-height);
   flex: 1;
-  --pose: 0;
-  --carving: color-mix(in srgb, var(--engraving) 21%, transparent);
-  --paper: color-mix(in srgb, var(--jade) 68%, var(--canvas));
-  color: var(--ink-soft);
+  --raise: 0px;
+  color: #17372f;
+  transition: color 100ms ease;
 }
-.leaf-arrival {
-  position: relative;
-  left: 0;
-  display: grid;
-  pointer-events: none;
-  z-index: calc(0 - var(--i));
-  /* The near leaves settle first; the free end carries the rest of the unfolding. */
-  animation: leaf-in calc(280ms + var(--i) * 84ms) cubic-bezier(.2, .7, .2, .84) backwards;
+.catalog-leaves button::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--lift)) 0 0;
 }
 .leaf-face {
-  --leaf-rise: var(--pose);
-  --pull: calc(var(--lift) * var(--leaf-rise));
   position: relative;
-  top: calc(-1 * var(--pull));
-  left: calc(-1 * var(--pull) * tan(var(--tilt)));
+  pointer-events: none;
+  will-change: transform;
   display: grid;
   grid-template-rows: 1fr auto;
   place-items: center;
-  gap: .35rem;
-  padding-block: .8rem calc(var(--frieze) + .65rem);
-  transition: --leaf-rise var(--dur-2) var(--settle), color var(--dur-2);
+  gap: .4rem;
+  width: 88%;
+  justify-self: center;
+  padding-block: calc(var(--leaf-height) * .32) .74rem;
+  transform: translate3d(0, calc(-1 * var(--raise)), 0);
+  transition: transform var(--travel-time, 200ms) var(--travel-ease, linear(0, .065 8%, .19 17%, .49 34%, .66 46%, .79 59%, .89 73%, 1 96%, 1)),
+    opacity 165ms cubic-bezier(.25, .38, .44, 1);
+  text-shadow: 0 1px 0 #fcfff9a6;
 }
-.leaf-stone {
+.leaf-board {
   position: absolute;
-  inset: 0 -.5px;
-  transform: skewX(var(--tilt));
+  inset: 0;
   z-index: -1;
-  background-color: var(--paper);
-  background-image: linear-gradient(100deg, var(--shade) -28%, transparent 14%),
-    linear-gradient(155deg, color-mix(in srgb, var(--glint) 41%, transparent), transparent 80%);
-  box-shadow: inset 1px 0 var(--glint), inset 0 1px var(--glint), inset -1px 0 var(--shade),
-    0 .09rem var(--jade-edge), 0 .16rem var(--jade-deep),
-    .1rem calc(.36rem + var(--leaf-rise) * .55rem) calc(.58rem + var(--leaf-rise) * .5rem) -.24rem var(--shade);
-  transition: background-color var(--dur-2);
+  border-radius: 50% 50% 5% 5% / 18% 18% 2% 2%;
+  overflow: hidden;
+  /* Keep the edge light continuous over the lacquer and the exposed jade. */
+  color: var(--crown);
+  background:
+    linear-gradient(100deg, #fffefa33, transparent 7% 90%, #2840392d),
+    linear-gradient(152deg, #faf5da0d, #fffbe91b 27%, transparent 63%, #16191636) top / 100% var(--cap-height) no-repeat,
+    linear-gradient(currentColor var(--cap-height), transparent 0),
+    linear-gradient(149deg, #ffffff9c, #f6fffa38 42%, transparent 64%, #52837630 96%, #e6ffef59),
+    url(../assets/jade-inclusions.svg) calc(var(--i) * 20%) center / 340% 100% no-repeat,
+    var(--stone);
+  box-shadow: inset 1px 1px 1px #ffffff73, inset -1px -1px 1px #32564952,
+    inset 0 -.15rem .18rem -.08rem #fafff1b3,
+    .04rem .11rem var(--rim), .09rem .2rem #526e62,
+    .1rem .48rem .7rem -.24rem var(--shade);
+  transition: color 190ms ease;
 }
-.leaf-stone::before, .leaf-stone::after {
+.leaf-board::after {
   content: "";
   position: absolute;
-  inset: auto 0 .24rem;
-  height: var(--frieze);
-  mask: url(../assets/folio-cloud.svg) center / 100% 100% no-repeat;
-  background: var(--glint);
-}
-.leaf-stone::after {
-  margin-bottom: 1px;
-  background: var(--carving);
-  transition: background-color var(--dur-2);
-}
-.leaf-face b, .leaf-face small {
-  animation: leaf-ink 330ms var(--ease) calc(114ms + var(--i) * 35ms) backwards;
+  inset: var(--cap-height) auto auto 50%;
+  translate: -50% -50%;
+  width: 18%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--canvas);
+  box-shadow: inset 0 1px 2px #0009, 0 1px 0 #e3f3d996, 0 0 0 1px #92ac9a8f;
 }
 .leaf-face b {
   writing-mode: vertical-rl;
-  font: 1.31rem/1.25 var(--font-index);
+  font: 1.4rem/1.25 var(--font-roster);
 }
-.leaf-face small { margin-right: 13%; font: .79rem/1.3 var(--font-mono); }
+.leaf-face small { font: .79rem/1.3 var(--font-mono); }
 @media (hover: hover) {
-  .catalog-leaves button:where(:enabled):hover { --pose: .46; --carving: var(--hint-ink); color: var(--engraving); }
-  .catalog-leaves button[aria-pressed=true]:hover { --carving: var(--accent); }
+  .catalog-leaves button:where(:enabled):hover { --raise: round(nearest, var(--lift) * .4, 1px); }
 }
 .catalog-leaves button:where(:enabled):focus-visible {
-  --pose: .46;
-  --carving: var(--hint-ink);
-  color: var(--engraving);
+  --raise: round(nearest, var(--lift) * .4, 1px);
   outline: none;
 }
-.catalog-leaves button:focus-visible .leaf-stone { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
+.catalog-leaves button:focus-visible .leaf-board { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .catalog-leaves button[aria-pressed=true] {
-  --pose: 1;
-  --paper: color-mix(in srgb, var(--jade-lit) 25%, var(--canvas));
-  --carving: color-mix(in srgb, var(--accent) 80%, transparent);
-  color: var(--accent);
+  --raise: round(nearest, var(--lift), 1px);
+  --crown: #9c3421;
 }
-.catalog-leaves button:enabled:active .leaf-stone {
-  background-color: color-mix(in srgb, var(--jade-edge) 62%, var(--paper));
-  transition-duration: 90ms;
-}
+.catalog-leaves button:enabled:active { color: #0b211b; }
 .catalog:lang(en) .leaf-face b { font: .81rem/1.25 var(--font-sans); overflow-wrap: anywhere; }
 .catalog-results, .catalog-editor {
   min-width: 0;
@@ -191,7 +189,7 @@
   column-gap: 1.15rem;
   align-content: start;
 }
-.catalog-row, .catalog-field, .catalog-field form {
+.catalog-row, .catalog-field, .catalog-source {
   animation: catalog-rise 165ms var(--settle) backwards,
     catalog-reveal var(--reveal, 400ms) var(--ease) backwards;
 }
@@ -207,7 +205,7 @@
   min-height: 4.25rem;
   padding-block: .52rem;
   transition: color var(--dur-2);
-  animation-delay: calc(var(--row) * var(--stagger));
+  animation-delay: calc(var(--opening) + var(--row) * var(--stagger));
 }
 .catalog-row i {
   position: relative;
@@ -233,7 +231,7 @@
 .catalog-row span, .catalog-row small {
   position: relative;
   left: 0;
-  transition: left var(--dur-2) var(--ease);
+  transition: left 125ms var(--settle);
   text-wrap: balance;
 }
 .catalog-row span { font: 1.23rem/1.35 var(--font-index); }
@@ -241,7 +239,7 @@
 .catalog-row:is(:hover,:focus-visible,[aria-current]) { color: var(--accent); }
 .catalog-row:is(:hover,:focus-visible) span { left: .35rem; }
 .catalog-row:is(:hover,:focus-visible) small { left: .35rem; transition-delay: 36ms; }
-.catalog-row:active span { left: .1rem; }
+.catalog-row:active i::after { background: var(--accent-soft); }
 .catalog-row[aria-current] i::before { border-color: var(--accent); }
 .catalog-results p, .catalog-more { grid-column: 1 / -1; margin: 2rem auto; color: var(--ink-soft); }
 .catalog-results p button { color: var(--accent); margin-left: 1em; }
@@ -275,7 +273,7 @@
   width: 100%;
   height: 1px;
   background-color: var(--rule-strong);
-  animation: catalog-rule 540ms var(--ease) backwards;
+  animation: catalog-rule 330ms var(--ease) calc(var(--opening) + 58ms) backwards;
 }
 .catalog-word h2 {
   position: relative;
@@ -284,7 +282,8 @@
   font: var(--word)/1.24 var(--font-roster);
   overflow-wrap: anywhere;
   text-wrap: balance;
-  animation: catalog-turn 420ms var(--ease) backwards;
+  animation: sheet-slide 180ms var(--settle) backwards, catalog-reveal 350ms var(--ease) backwards;
+  animation-delay: var(--opening);
 }
 .catalog-word h2 button {
   font: inherit;
@@ -294,14 +293,22 @@
   transition: color var(--dur-2);
 }
 .catalog-word h2 button:hover { color: var(--engraving); }
-.catalog-actions { margin-left: auto; gap: 1.3rem; align-self: end; color: var(--ink-soft); font-size: .9rem; }
+.catalog-actions {
+  margin-left: auto;
+  gap: 1.3rem;
+  align-self: end;
+  color: var(--ink-soft);
+  font-size: .9rem;
+  position: relative;
+  animation: catalog-reveal 235ms var(--ease) calc(var(--opening) + 60ms) backwards;
+}
 .catalog-actions button, .catalog-save button:first-child {
   font: 1.22rem/1.45 var(--font-index);
   color: var(--accent);
   min-height: 2.75rem;
   position: relative;
   top: 0;
-  transition: top var(--dur-2) var(--ease);
+  transition: top 95ms var(--settle);
 }
 .catalog-actions button:disabled { color: var(--ink-mute); opacity: 1; cursor: default; }
 .catalog-actions button:enabled:hover, .catalog-save button:enabled:hover { top: -.15rem; }
@@ -313,8 +320,9 @@
   gap: 1rem;
   align-items: start;
   overflow-wrap: anywhere;
-  --reveal: 370ms;
-  animation-delay: 65ms;
+  --reveal: 275ms;
+  --rise: .55rem;
+  animation-delay: calc(var(--opening) + 82ms + var(--order) * 22ms);
 }
 .catalog-field > span {
   color: var(--ink-mute);
@@ -333,10 +341,10 @@
 .catalog-value > button {
   position: relative;
   left: 0;
-  transition: color var(--dur-2), left var(--dur-2) var(--ease);
+  transition: color var(--dur-2), left 115ms var(--settle);
 }
 .catalog-value > button:hover, .catalog-field[data-active=true] > span { color: var(--accent); }
-.catalog-value > button:hover { left: .28rem; }
+.catalog-value > button:is(:hover, :focus-visible) { left: .28rem; }
 .catalog-field[data-long=true] { grid-template-columns: minmax(0,1fr); gap: 0; }
 .catalog-field[data-long=true] > span { padding-bottom: 0; }
 .catalog-field[data-long=true] button[data-path] { font: .96rem/1.8 var(--font-mono); }
@@ -353,8 +361,11 @@
   flex: 1;
   min-width: 0;
   padding-block: .4rem;
-  position: relative;
-  --reveal: 240ms;
+}
+/* A focused control must be readable even during entrance. */
+.catalog-field:focus-within::after, .catalog-row:focus-visible::after,
+.catalog-actions:focus-within::after, .catalog-word h2:focus-within::after {
+  visibility: hidden;
 }
 .catalog-field input:not([type=checkbox],[type=color]), .catalog-field textarea {
   display: block;
@@ -375,7 +386,8 @@
   margin-top: calc(var(--inset) * .72);
   position: relative;
   --rise: .7rem;
-  animation: catalog-rise 175ms var(--settle) 110ms backwards;
+  --reveal: 300ms;
+  animation-delay: calc(var(--opening) + 154ms);
 }
 .catalog-cite { justify-content: space-between; flex-wrap: wrap; color: var(--ink-soft); }
 .catalog-cite a { font: 1.12rem/1.5 var(--font-index); overflow-wrap: anywhere; min-width: 0; }
@@ -390,17 +402,36 @@
   text-wrap: pretty;
   overflow-wrap: anywhere;
   color: var(--ink-soft);
-  animation: catalog-turn .38s var(--ease) backwards;
+  /* A finished quote must not inherit the still-fading source cover. */
+  --catalog-cover: 0%;
+}
+.catalog-source p[data-paging] {
+  animation: sheet-slide 165ms var(--settle) backwards, catalog-reveal 290ms var(--ease) backwards;
 }
 .catalog-source mark { color: var(--accent); background: transparent; }
-@keyframes leaf-in {
-  from { left: calc(var(--i) * -78%); }
-  94%, to { left: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  /* One path per face. The selected tag starts with the row and travels farther. */
+  .catalog-leaves[data-arriving] button:where(:not(:hover, :focus-visible)) {
+    --travel-time: var(--row-time, 250ms);
+    --travel-ease: linear(0, .165 10%, .32 20%, .465 30%, .596 40%, .71 50%, .805 60%, .88 70%, .94 80%, 1 95%, 1);
+  }
+  .catalog-leaves[data-arriving] button[aria-pressed=true] {
+    --travel-time: var(--draw-time, 375ms);
+    --travel-ease: linear(0, .137 10%, .267 20%, .392 30%, .515 40%, .635 50%, .744 60%, .84 70%, .916 80%, .972 90%, 1 96%, 1);
+  }
+  @starting-style {
+    .catalog-leaves[data-arriving] .leaf-face {
+      /* A fractional starting offset can leave the resting text resampled. */
+      transform: translate3d(0, round(nearest, 14%, 1px), 0);
+      opacity: 0;
+    }
+  }
 }
 @keyframes leaf-ink { from { color: transparent; } }
 /* Fade the canvas over each moving item, leaving gaps and scroll areas clear. */
-.catalog-row::after, .catalog-field::after, .catalog-field form::after,
-.catalog-word h2::after, .catalog-source p::after, .catalog-tools::after,
+.catalog-row::after, .catalog-field::after, .catalog-actions::after,
+.catalog-word h2::after, .catalog-source::after, .catalog-source p::after, .catalog-tools::after,
+.dossier__title::after, .dossier h2::after, .dossier__skills > *::after,
 .hand-types::after, .card-name::after, .card-clauses > *::after {
   content: "";
   position: absolute;
@@ -408,13 +439,17 @@
   pointer-events: none;
   background-color: color-mix(in srgb, var(--canvas) var(--catalog-cover), transparent);
 }
-.catalog-row::after { inset-inline-start: -.2rem; }
+.catalog-row::after { inset-inline-start: -.3rem; }
 @keyframes catalog-rise { from { top: var(--rise, .75rem); } to { top: 0; } }
 @keyframes catalog-reveal {
   from { --catalog-cover: 100%; }
   90%, to { --catalog-cover: 0%; }
 }
 @keyframes catalog-rule { from { width: 0; } 93%, to { width: 100%; } }
+@keyframes sheet-slide {
+  from { left: calc(var(--turn, 1) * .8rem); }
+  to { left: 0; }
+}
 @keyframes catalog-turn {
   from { left: calc(var(--turn) * .8rem); --catalog-cover: 100%; }
   90%, to { left: 0; --catalog-cover: 0%; }
@@ -428,9 +463,9 @@
   .catalog { grid-template-columns: minmax(0, 1fr); --head: 2.15rem; --inset: 1rem; --word: 2.6rem; --lift: 1rem; }
   .catalog[data-focus=false] .catalog-editor, .catalog[data-focus=true] .catalog-index { display: none; }
   .catalog-return { display: flex; }
-  .catalog-tools { gap: .6rem; animation: catalog-turn .32s var(--ease) backwards; }
-  .catalog-leaves { padding-inline: 5%; }
-  .leaf-face b { font-size: 1.1rem; }
+  .catalog-tools { gap: .6rem; animation: catalog-reveal 230ms var(--ease) backwards; }
+  .catalog-leaves { --leaf-height: 9.2rem; }
+  .leaf-face b { font-size: 1.17rem; }
   .catalog-row { gap: .12rem .6rem; min-height: 3.75rem; }
   .catalog-row span { font-size: 1.06rem; }
   .catalog-field { gap: .5rem; --label-measure: 5.95rem; }
@@ -442,23 +477,24 @@
 @media (max-width: 455px) {
   .catalog-field:has(form) { grid-template-columns: minmax(0,1fr); gap: 0; }
   .catalog-field:has(form) > span { padding-bottom: 0; }
+  .leaf-face { width: 91%; gap: .3rem; }
+}
+@media (max-width: 455px) and (min-height: 400px) {
   .catalog-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .15rem; }
   .catalog-heading .subject-search { grid-area: 2 / 1 / auto / -1; }
-  .catalog-leaves { --tilt: -8deg; }
-  .leaf-face { padding-top: .55rem; gap: .3rem; }
-  .catalog:lang(en) { --leaf-height: 9.7rem; }
+  .catalog-leaves:where(:lang(en)) { --leaf-height: 10.3rem; }
 }
 @media (max-height: 530px) {
-  .catalog { --head: 1.85rem; --word: 2.25rem; --inset: .35rem; --lift: .6rem; --leaf-height: 4.1rem; padding-bottom: .2rem; }
-  .catalog-leaves { padding-inline: 2%; --frieze: .94rem; }
-  .leaf-face { padding-top: .35rem; gap: .12rem; }
-  .catalog:lang(en) .leaf-face { padding-inline: 0; }
-  .catalog .leaf-face b, .catalog:lang(en) .leaf-face b { writing-mode: horizontal-tb; font-size: .82rem; }
-  .leaf-face small { margin: 0; }
+  .catalog { --head: 1.85rem; --word: 2.25rem; --inset: .35rem; --lift: .6rem; --row-time: 175ms; --draw-time: 260ms; padding-bottom: .2rem; }
+  .catalog-leaves { --leaf-height: 7.4rem; padding-bottom: .9rem; }
+  .leaf-face { padding-bottom: .35rem; gap: .12rem; }
+  .leaf-face b { font-size: .96rem; }
+  .catalog:lang(en) .leaf-face b { font-size: .78rem; max-inline-size: 5.5em; text-wrap: balance; }
   .catalog-word { padding-bottom: .45rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .catalog { --stagger: 0ms; }
-  .catalog .leaf-arrival, .leaf-face b, .leaf-face small, .catalog .catalog-field, .catalog .catalog-source { animation: none; }
+  .catalog :is(.catalog-field, .catalog-source, .catalog-source p, .catalog-actions,
+    .catalog-row, .catalog-tools, .catalog-word h2), .catalog .catalog-word::after { animation: none; }
   .catalog-row:is(:hover,:focus-visible) small { transition-delay: 0ms; }
 }

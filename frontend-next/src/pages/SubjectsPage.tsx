@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
+import { useWheelStep } from '../lib/useWheelStep';
 import { Relief } from '../components/Relief';
 import { Icon } from '../components/Icon';
 import { NodeView } from '../components/NodeView';
@@ -123,6 +124,7 @@ export function SubjectsPage() {
     setSelectedId(Number(next.id));
     if (moveFocus) focusAfter.current = true;
   }, [faction, factionKeys, grouped]);
+  const factionWheel = useWheelStep(factionKeys.length > 1 ? stepFaction : null);
 
   const toggleSaved = useCallback((id: number) => {
     setStars((current) => {
@@ -254,7 +256,7 @@ export function SubjectsPage() {
         </header>
 
         <section className="subject-command" aria-label={t('nav.character')}>
-          <div className="faction-tabs" role="tablist" aria-label={t('roster.faction')}>
+          <div ref={factionWheel} className="faction-tabs" role="tablist" aria-label={t('roster.faction')}>
             {factionKeys.map((key) => (
               <button
                 key={key}

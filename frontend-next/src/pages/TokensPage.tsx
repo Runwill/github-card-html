@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useBlocker, useSearchParams } from 'react-router-dom';
+import { useWheelChoice, useWheelStep } from '../lib/useWheelStep';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { usePreferences } from '../context/PreferencesContext';
@@ -28,11 +29,12 @@ const labels: Record<string, [string, string]> = {
 function Passage({ rows }: { rows: Citation[] }) {
   const { t } = usePreferences();
   const [cursor, setCursor] = useState(0);
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(0);
   function turn(by: number) {
     setStep(by);
     setCursor(current => (current + rows.length + by) % rows.length);
   }
+  const pageWheel = useWheelStep(rows.length > 1 ? turn : null);
   const n = cursor % rows.length;
   const { at, title, text, start, end } = rows[n];
   const left = Math.max(0, start - 50);
@@ -40,13 +42,13 @@ function Passage({ rows }: { rows: Citation[] }) {
   return <aside className="catalog-source" aria-label={t('catalog.source')}>
     <div className="catalog-cite">
       <Link to={'/rules?at=' + encodeURIComponent(at)}><span>{t('nav.term')}</span>{title}<Icon name="arrowUpRight" size={15} /></Link>
-      {rows.length > 1 && <div>
+      {rows.length > 1 && <div ref={pageWheel}>
         <button aria-label={t('catalog.prev')} title={t('catalog.prev')} onClick={() => turn(-1)}><Icon name="arrowLeft" /></button>
         <small>{n + 1} / {rows.length}</small>
         <button aria-label={t('catalog.next')} title={t('catalog.next')} onClick={() => turn(1)}><Icon name="arrowRight" /></button>
       </div>}
     </div>
-    <p key={at} style={{ '--turn': step } as React.CSSProperties}>{left > 0 && '…'}{text.slice(left, start)}<mark>{text.slice(start, end)}</mark>{text.slice(end, right)}{right < text.length && '…'}</p>
+    <p key={at} data-paging={step !== 0 || undefined} style={{ '--turn': step } as React.CSSProperties}>{left > 0 && '…'}{text.slice(left, start)}<mark>{text.slice(start, end)}</mark>{text.slice(end, right)}{right < text.length && '…'}</p>
   </aside>;
 }
 
@@ -72,6 +74,7 @@ export function TokensPage() {
   const [draft, setDraft] = useState<Draft>();
   const [busy, setBusy] = useState(false);
   const [limit, setLimit] = useState(80);
+  const [arriving, setArriving] = useState(true);
   const [focused, setFocused] = useState(() => params.has('item'));
   const list = useRef<HTMLDivElement>(null);
   const editor = useRef<HTMLElement>(null);
@@ -157,6 +160,7 @@ export function TokensPage() {
   }
   function choose(type: typeof filter, q: string, key?: string) {
     if (!leave()) return;
+    setArriving(false);
     setDirection(key ? (results.findIndex(row => row.key === key) < results.indexOf(active) ? -1 : 1)
       : (choices.indexOf(type) < choices.indexOf(filter) ? -1 : 1));
     const next = new URLSearchParams();
@@ -174,6 +178,7 @@ export function TokensPage() {
       requestAnimationFrame(() => editor.current?.focus({ preventScroll: true }));
     }
   }
+  const groupWheel = useWheelChoice(choices, filter, group => choose(group, query), busy);
   function edit(field: Field, text = String(field.value)) {
     if (!allowed || !active || busy || (draft?.path !== field.path && !leave())) return;
     setDraft({ ...field, text, key: active.key });
@@ -242,7 +247,7 @@ export function TokensPage() {
     lastButton.current = button;
     edit(field);
   }
-  function renderField(field: Field) {
+  function renderField(field: Field, order = 0) {
     const parts = field.path.split('.');
     const label = parts.map(key => /^\d+$/.test(key) ? String(Number(key) + 1) : labels[key]?.[lang === 'en' ? 1 : 0] ?? key).join(lang === 'en' ? ' ' : ' ');
     const editing = draft?.path === field.path;
@@ -253,7 +258,8 @@ export function TokensPage() {
       : field.path === 'strength' && ERA_KEYS[Number(field.value)] ? t(ERA_KEYS[Number(field.value)]) : field.value;
     const display = String(value) || t('catalog.blank');
     return (
-      <div className="catalog-field" key={field.path} data-active={editing} data-long={long}>
+      <div className="catalog-field" key={field.path} data-active={editing} data-long={long}
+        style={{ '--order': Math.min(order, 4) } as React.CSSProperties}>
         <span title={field.path}>{label}</span>
         <div className="catalog-value">
           {swatch && <label className="catalog-pigment" style={{ backgroundColor: color }} title={allowed ? t('catalog.pick') : color}>
@@ -314,17 +320,15 @@ export function TokensPage() {
               else void retry();
             }}><Icon name="rotateCcw" /></button>
         </div>
-        <div className="catalog-leaves" role="group" aria-label={t('catalog.filter')}>
+        <div ref={groupWheel} className="catalog-leaves" role="group" aria-label={t('catalog.filter')} data-arriving={arriving || undefined}>
           {choices.map((group, i) => (
             <button key={group} aria-pressed={filter === group} disabled={busy}
               style={{ '--i': i } as React.CSSProperties}
               onClick={() => choose(filter === group ? 'all' : group, query)}>
-              <span className="leaf-arrival">
-                <span className="leaf-face">
-                  <span className="leaf-stone" aria-hidden="true" />
-                  <b>{group === 'all' ? t('catalog.all') : collectionName(group, lang)}</b>
-                  <small>{loading ? '·' : group === 'all' ? matches.length : matches.filter(row => row.group === group).length}</small>
-                </span>
+              <span className="leaf-face">
+                <span className="leaf-board" aria-hidden="true" />
+                <b>{group === 'all' ? t('catalog.all') : collectionName(group, lang)}</b>
+                <small>{loading ? '·' : group === 'all' ? matches.length : matches.filter(row => row.group === group).length}</small>
               </span>
             </button>
           ))}
@@ -341,7 +345,7 @@ export function TokensPage() {
             : <div className="catalog-list" key={filter}>
               {results.slice(0, visible).map((item, i) => (
                 <button className="catalog-row" key={item.key} aria-current={item === active ? 'true' : undefined}
-                  style={{ '--row': Math.min(Math.floor(i / 2), 7) } as React.CSSProperties}
+                  style={{ '--row': Math.min(Math.floor(i / 2), 4) } as React.CSSProperties}
                   onClick={() => choose(filter, query, item.key)} disabled={busy}>
                   <i style={{ backgroundColor: hex.test(String(item.doc.color)) ? String(item.doc.color) : undefined }} />
                   <span>{item.label}</span>

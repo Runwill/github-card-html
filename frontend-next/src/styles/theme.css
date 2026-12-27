@@ -45,6 +45,8 @@
   --max-width: 106rem;
   --micro: 0.72rem;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* Small type snaps to whole pixels. Keep moving through the last pixel. */
+  --settle: linear(0, .27 15%, .55 38%, .79 66%, 1 95%, 1);
   --dur-1: 120ms;
   --dur-2: 220ms;
   --dur-3: 420ms;

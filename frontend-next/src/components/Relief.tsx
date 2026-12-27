@@ -119,13 +119,14 @@ export function Relief({ people, index = 0, onSelect, register, direction = 0 }:
       drag = undefined;
       interact();
     };
-    const resize = new ResizeObserver(() => {
-      if (!scene.resize()) return;
+    const resize = new ResizeObserver(([entry]) => {
+      if (!scene.resize(entry.devicePixelContentBoxSize?.[0])) return;
       cancelAnimationFrame(frame);
       paint(performance.now());
     });
     const theme = new MutationObserver(() => { scene.recolor(); request(); });
-    resize.observe(el);
+    resize.observe(el, !login && 'devicePixelContentBoxSize' in ResizeObserverEntry.prototype
+      ? { box: 'device-pixel-content-box' } : undefined);
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     scene.resize();
     scene.recolor();

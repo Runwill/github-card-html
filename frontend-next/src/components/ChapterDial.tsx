@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { type RefObject, useLayoutEffect, useRef } from 'react';
 import { usePreferences } from '../context/PreferencesContext';
 import type { Chapter } from '../lib/types';
 
@@ -6,9 +6,11 @@ const turn = Math.PI * 2;
 const marks = import.meta.glob('../assets/*.png', { eager: true, import: 'default' }) as Record<string, string>;
 const seals = { 赤: '朱雀', 青: '青龙', 白虎: '白虎_君主', 玄武: '玄武_君主' };
 
+// Allow a pixel of rounding when deciding which heading has crossed the reading line.
+const readingTolerance = 1;
 function readingInset(section: HTMLElement) {
   return parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)
-    + parseFloat(getComputedStyle(section).scrollMarginTop) + 1;
+    + parseFloat(getComputedStyle(section).scrollMarginTop) + readingTolerance;
 }
 
 // A flat engraved dial. Keep the light fixed while the scale turns with the document.
@@ -83,7 +85,10 @@ function engrave(canvas: HTMLCanvasElement, radius: number, chapters?: Chapter[]
   });
 }
 
-export function ChapterDial({ chapters, scale, skills, searching, count, emblem, onPosition, onRest }: {
+export type AdvanceChapter = (indices: number[], current: number, direction: number) => void;
+
+export function ChapterDial({ chapters, scale, skills, searching, count, emblem, advance, onPosition, onRest }: {
+  advance: RefObject<AdvanceChapter | null>;
   chapters: Chapter[]; scale: Chapter[]; skills: boolean; searching: boolean;
   count: number; emblem: string; onPosition: (index: number) => void;
   onRest: (index: number) => void;
@@ -129,6 +134,8 @@ export function ChapterDial({ chapters, scale, skills, searching, count, emblem,
     let stops: number[] = [];
     let frame = 0;
     let restTimer = 0;
+    let target: number | undefined;
+    let glide = 0, last = 0, yFloat = 0, velocity = 0;
     let resting = -1;
     let position = 0;
     let radius = 0;
@@ -153,7 +160,7 @@ export function ChapterDial({ chapters, scale, skills, searching, count, emblem,
         dial.setAttribute('aria-valuenow', String(i + 1));
         dial.setAttribute('aria-valuetext', chapters[i].text);
       }
-      onPosition(i);
+      onPosition(target ?? i);
       if (skills) {
         // The index tracks every stop. Only the first measurement and a pause change the imprint.
         window.clearTimeout(restTimer);
@@ -182,6 +189,49 @@ export function ChapterDial({ chapters, scale, skills, searching, count, emblem,
       const i = Math.floor(value);
       window.scrollTo(0, Math.ceil(stops[i] + ((stops[i + 1] ?? stops[i]) - stops[i]) * (value - i)));
     };
+    const cancel = () => {
+      if (target === undefined) return;
+      cancelAnimationFrame(glide);
+      target = undefined;
+      scroll();
+    };
+    const interrupt = (event: WheelEvent) => { if (!event.defaultPrevented) cancel(); };
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const travel = (now: number) => {
+      if (target === undefined) return;
+      const top = stops[target] > 0 ? Math.round(stops[target] + readingTolerance) : 0;
+      const end = Math.min(top, document.documentElement.scrollHeight - innerHeight);
+      // A critically damped trajectory retains velocity when the next notch moves the goal.
+      const dt = Math.max(0, now - last);
+      last = now;
+      const offset = yFloat - end;
+      const rate = .026;
+      const decay = Math.exp(-rate * dt);
+      const slope = velocity + rate * offset;
+      yFloat = end + (offset + slope * dt) * decay;
+      velocity = (velocity - rate * slope * dt) * decay;
+      if (reduce.matches || (yFloat - end) * Math.sign(offset) < 1.25) {
+        window.scrollTo({ top: end, behavior: 'instant' });
+        target = undefined;
+        scroll();
+        return;
+      }
+      window.scrollTo({ top: yFloat, behavior: 'instant' });
+      glide = requestAnimationFrame(travel);
+    };
+    advance.current = (indices, current, direction) => {
+      const pending = target === undefined ? -1 : indices.indexOf(target);
+      const next = indices[(pending < 0 ? current : pending) + direction];
+      if (next === undefined || stops[next] === undefined) return;
+      if (target === undefined) {
+        yFloat = window.scrollY;
+        last = performance.now();
+        glide = requestAnimationFrame(travel);
+      }
+      if (target === undefined || velocity * (stops[next] - yFloat) <= 0) velocity = 0;
+      target = next;
+      onPosition(next);
+    };
     const down = (e: PointerEvent) => {
       if (e.button || !e.isPrimary) return;
       dial.setPointerCapture(e.pointerId);
@@ -208,6 +258,9 @@ export function ChapterDial({ chapters, scale, skills, searching, count, emblem,
     observer.observe(dial);
     observer.observe(article);
     window.addEventListener('scroll', scroll, { passive: true });
+    window.addEventListener('wheel', interrupt, { passive: true });
+    window.addEventListener('pointerdown', cancel, true);
+    window.addEventListener('keydown', cancel, true);
     if (!skills) {
       dial.addEventListener('pointerdown', down);
       dial.addEventListener('pointermove', move);
@@ -217,6 +270,11 @@ export function ChapterDial({ chapters, scale, skills, searching, count, emblem,
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(glide);
+      advance.current = null;
+      window.removeEventListener('wheel', interrupt);
+      window.removeEventListener('pointerdown', cancel, true);
+      window.removeEventListener('keydown', cancel, true);
       window.clearTimeout(restTimer);
       window.removeEventListener('scroll', scroll);
       dial.removeEventListener('pointerdown', down);
@@ -224,7 +282,7 @@ export function ChapterDial({ chapters, scale, skills, searching, count, emblem,
       dial.removeEventListener('lostpointercapture', up);
       dial.removeEventListener('keydown', key);
     };
-  }, [chapters, skills, onPosition, onRest]);
+  }, [chapters, skills, advance, onPosition, onRest]);
 
   return (
     <div className="chapter-dial" inert={searching}>

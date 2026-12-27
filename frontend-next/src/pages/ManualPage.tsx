@@ -1,6 +1,7 @@
 import { type RefCallback, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import { ChapterDial } from '../components/ChapterDial';
+import { useWheelChoice, useWheelStep } from '../lib/useWheelStep';
+import { ChapterDial, type AdvanceChapter } from '../components/ChapterDial';
 import { Icon } from '../components/Icon';
 import { NodeView, PlainNodes } from '../components/NodeView';
 import { SkillArticle, skillChapters } from '../components/SkillArticle';
@@ -30,8 +31,13 @@ interface SkillFilter {
 function SkillSeals({ filter, onPreview }: { filter: SkillFilter; onPreview: (key: string) => void }) {
   const { t } = usePreferences();
   const { factions, faction, change, query } = filter;
-  return <div className="skill-seals" role="group" aria-label={t('roster.faction')}>
-    {['', ...factions].map(key => (
+  const choices = ['', ...factions];
+  const sealWheel = useWheelChoice(choices, faction, key => {
+    onPreview('');
+    change(query, key);
+  });
+  return <div ref={sealWheel} className="skill-seals" role="group" aria-label={t('roster.faction')}>
+    {choices.map(key => (
       <button key={key} type="button" aria-pressed={key === faction}
         onPointerEnter={e => { if (e.pointerType === 'mouse') onPreview(key); }}
         onPointerLeave={() => onPreview('')}
@@ -91,22 +97,49 @@ const IndexRail = memo(function IndexRail({
     ? outline.filter(row => row.chapter.index.includes(needle))
     : outline.filter(row => row.chapter.level === 2 && row.index > (root?.index ?? -1)
       && row.index < (nextRoot?.index ?? chapters.length));
+  // During smooth travel, advance from the destination, not an intermediate heading.
+  const destination = useRef<Chapter | null>(null);
+  useEffect(() => {
+    const release = () => { destination.current = null; };
+    window.addEventListener('scrollend', release);
+    return () => window.removeEventListener('scrollend', release);
+  }, []);
   const choose = (row: typeof outline[number]) => {
+    destination.current = row.chapter;
     jumpToChapter(row.chapter, row.index);
     if (open) onClose();
   };
 
-  // Keep the reading position visible when the directory needs its own scroll area.
+  const chooseRoot = (row: typeof roots[number]) => {
+    setQuery('');
+    choose(row);
+  };
+  const rootWheel = useWheelStep(open || roots.length < 2 ? null : direction => {
+    const current = roots.find(row => row.chapter === destination.current) ?? root;
+    chooseRoot(roots[(roots.indexOf(current) + direction + roots.length) % roots.length]);
+  });
+  // Long directories and the mobile drawer scroll independently from the article.
   const longIndex = skills && rows.length > 10;
+  const advance = useRef<AdvanceChapter | null>(null);
+  const rowWheel = useWheelStep(open || searching || longIndex || rows.length < 2 ? null : direction => {
+    const pending = rows.findIndex(row => row.chapter === destination.current);
+    const current = pending >= 0 ? pending : Math.max(0, rows.findIndex(row => row.key === activeId));
+    advance.current?.(rows.map(row => row.index), current, direction);
+  }, 'browse');
+
   useEffect(() => {
-    if (!skills) return;
-    const current = document.querySelector<HTMLElement>('.skill-page .chapter-slips [aria-current]');
+    const current = rowWheel.current?.querySelector<HTMLElement>('[aria-current]');
     if (!current) return;
     const list = current.parentElement!;
     if (list.scrollHeight > list.clientHeight && (current.offsetTop < list.scrollTop || current.offsetTop + current.offsetHeight > list.scrollTop + list.clientHeight)) {
-      list.scrollTop = current.offsetTop - (list.clientHeight - current.offsetHeight) / 2;
+      const top = current.offsetTop;
+      const bottom = top + current.offsetHeight - list.clientHeight;
+      list.scrollTo({
+        top: top < list.scrollTop ? top : bottom,
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      });
     }
-  }, [skills, activeId, open]);
+  }, [skills, activeId, open, rowWheel, searching]);
 
   return (
     <aside className={`index-rail${open ? ' is-open' : ''}`} id="manual-index"
@@ -119,12 +152,9 @@ const IndexRail = memo(function IndexRail({
               <button type="button" className="era-button" disabled={switching} aria-label={t('roster.nextEra')}
                 onClick={() => void switchEra((data.era + 1) % ERA_KEYS.length)}>{t(ERA_KEYS[data.era])}</button>}
           </div>
-        ) : <div className="reading-tabs" role="group" aria-label={t('rules.tocSections')}>
+        ) : <div ref={rootWheel} className="reading-tabs" role="group" aria-label={t('rules.tocSections')}>
           {roots.map(row => (
-            <button type="button" key={row.key} aria-pressed={root === row} onClick={() => {
-              setQuery('');
-              choose(row);
-            }}>{row.chapter.text}</button>
+            <button type="button" key={row.key} aria-pressed={root === row} onClick={() => chooseRoot(row)}>{row.chapter.text}</button>
           ))}
         </div>}
         <button type="button" className="icon-button index-rail__close" onClick={onClose} aria-label={t('rules.tocClose')}>
@@ -133,7 +163,7 @@ const IndexRail = memo(function IndexRail({
       </div>
       <nav className="index-rail__list" aria-label={t('rules.toc')} data-searching={searching}>
         {data && <ChapterDial searching={searching} chapters={chapters} scale={data.chapters} count={rows.length}
-          skills={skills} emblem={emblem} onPosition={setReading} onRest={setResting} />}
+          skills={skills} emblem={emblem} advance={advance} onPosition={setReading} onRest={setResting} />}
         {skillFilter && <SkillSeals filter={skillFilter} onPreview={setPreview} />}
         {searching ? (
           <div className="index-results" key={needle}>
@@ -146,9 +176,10 @@ const IndexRail = memo(function IndexRail({
             {!rows.length && <p>{t('rules.noResult')}</p>}
           </div>
         ) : (
-          <div className={longIndex ? 'chapter-slips skill-scroll' : 'chapter-slips'} key={skills ? 'skills' : 'rules'}>
+          <div ref={rowWheel} className={longIndex ? 'chapter-slips skill-scroll' : 'chapter-slips'} key={skills ? 'skills' : 'rules'}>
             {rows.map((row, i) => (
               <button key={row.key} className="index-row" type="button"
+                style={{ '--order': Math.min(i, 6) } as React.CSSProperties}
                 aria-current={row.key === activeId || (i === 0 && position <= (root?.index ?? -1)) ? 'location' : undefined}
                 onClick={() => choose(row)}>
                 <span>{row.chapter.text}</span>

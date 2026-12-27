@@ -53,11 +53,11 @@
   --journey: 680ms cubic-bezier(.26, .07, .23, 1);
   mask-image: linear-gradient(transparent, black 12%, black 88%, transparent);
   transition: opacity var(--dur-2);
-  animation: draw-dial .75s var(--ease) backwards;
+  animation: draw-dial 440ms cubic-bezier(.22,.52,.38,.91) backwards, ink-in 560ms var(--ease) backwards;
 }
 @keyframes draw-dial {
-  from { opacity: 0; translate: -5% 0; }
-  to { opacity: 1; translate: 0 0; }
+  from { translate: -5% 0; }
+  94%, to { translate: 0 0; }
 }
 .index-rail__list[data-searching=true] .chapter-dial { opacity: 0; }
 .dial-stone {
@@ -154,7 +154,9 @@
   transition: opacity .1s;
 }
 .manual-page:not(.skill-page) .chapter-slips {
-  animation: trace-row .36s cubic-bezier(.22, .58, .35, 1) .3s backwards;
+  --trace: max(2rem, (var(--seal-edge) - var(--dial-reach)) / 3);
+  --trace-time: 310ms;
+  --trace-start: 275ms;
 }
 [data-camera=rules].skill-page :is(.skill-seals, .chapter-slips),
 [data-camera=skills]:not(.skill-page) .chapter-slips {
@@ -171,18 +173,19 @@
   font: 1.18rem/1.35 var(--font-index);
   color: var(--ink-soft);
   transition: color var(--dur-2);
-  animation: read-in var(--dur-3) var(--ease) backwards;
+  animation: trace-row var(--trace-time, 175ms) var(--settle) backwards, ink-in 325ms var(--ease) backwards;
+  animation-delay: calc(var(--trace-start, 105ms) + var(--order) * 19ms);
 }
 .chapter-slips span {
   position: relative;
   display: block;
   width: fit-content;
-  transition: translate var(--dur-3) var(--ease), scale var(--dur-3) var(--ease);
+  transition: translate 175ms var(--settle), scale 220ms var(--ease);
   transform-origin: left center;
 }
 @keyframes trace-row {
-  from { opacity: 0; translate: max(2rem, (var(--seal-edge) - var(--dial-reach)) / 3) 0; }
-  to { opacity: 1; translate: 0 0; }
+  from { translate: var(--trace, .7rem) 0; }
+  to { translate: 0 0; }
 }
 .chapter-slips span::before {
   content: "";
@@ -192,7 +195,7 @@
   width: .43em;
   height: 1px;
   background: currentColor;
-  transition: width var(--dur-3) var(--ease);
+  transition: width 175ms var(--settle);
 }
 .chapter-slips .index-row:is(:hover, :focus-visible) span { translate: .5em 0; }
 .chapter-slips .index-row:is(:hover, :focus-visible) span::before { width: .95em; }
@@ -203,6 +206,7 @@
   padding: .3rem .85rem .3rem calc(var(--bleed) + .25rem);
   height: 100%;
   overflow: auto;
+  overscroll-behavior-y: contain;
   animation: page-enter var(--dur-2) var(--ease) both;
 }
 .index-results .index-row {
@@ -222,12 +226,12 @@
 .manual-article {
   position: relative;
   overflow-wrap: anywhere;
-  animation: read-in .42s var(--ease) .1s backwards;
+  animation: read-in 190ms var(--settle) 95ms backwards, ink-in 420ms var(--ease) 95ms backwards;
   padding-bottom: max(78svh, calc(100svh - var(--site-header-h) - 1.75rem));
 }
 @keyframes read-in {
-  from { opacity: 0; translate: 0 .65rem; }
-  to { opacity: 1; translate: 0 0; }
+  from { translate: 0 .65rem; }
+  to { translate: 0 0; }
 }
 .chapter--root .chapter__head { display: none; }
 .chapter + .chapter { margin-top: 1.3rem; }

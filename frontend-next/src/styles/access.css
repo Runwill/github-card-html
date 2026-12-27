@@ -49,11 +49,16 @@
   align-items: baseline;
   gap: 1rem;
   margin-bottom: 2.8rem;
-  opacity: 0;
-  transform: translateY(7px);
 }
-.access-page[data-scene-ready="true"] .access-tabs {
-  animation: page-enter var(--dur-2) var(--ease) both;
+@media (prefers-reduced-motion: no-preference) {
+  .access-tabs { animation: page-enter 240ms var(--ease) backwards; }
+  .access-form > .access-field, .access-form__meta, .access-submit, .access-preview {
+    animation: ink-in 300ms var(--ease) var(--start, 55ms) backwards;
+  }
+  .access-form > .access-field + .access-field { --start: 95ms; }
+  .access-form__meta { --start: 135ms; }
+  .access-submit { --start: 165ms; }
+  .access-preview { --start: 195ms; }
 }
 .confirm-slot {
   display: grid;

@@ -22,7 +22,7 @@
   background: var(--surface-strong);
   color: var(--ink);
   box-shadow: 0 42px 100px -42px rgba(0, 0, 0, 0.64);
-  transition: transform var(--dur-2) var(--ease);
+  transition: transform 175ms var(--settle);
 }
 
 .query-head {

@@ -1,5 +1,7 @@
-import { useLayoutEffect, useRef } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useLayoutEffect } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useWheelStep } from '../lib/useWheelStep';
+import { useAuth } from '../context/AuthContext';
 import { usePreferences } from '../context/PreferencesContext';
 import type { MessageKey } from '../lib/i18n';
 import { UtilityBar } from './UtilityBar';
@@ -18,7 +20,7 @@ const WORK_ITEMS: WorkItem[] = [
   { id: 'character', key: 'nav.character', to: '/roster' },
   { id: 'draft', key: 'nav.draft', to: '/draft' },
   { id: 'tokens', key: 'nav.tokens', to: '/tokens' },
-  { id: 'permissions', key: 'nav.permissions', legacyPanel: 'panel_permissions' },
+  { id: 'permissions', key: 'nav.permissions', to: '/permissions' },
   { id: 'game', key: 'nav.game', legacyPanel: 'panel_game' },
 ];
 
@@ -30,7 +32,18 @@ export function SiteHeader({ onSearch, searchOpen }: { onSearch: () => void; sea
   const location = useLocation();
   const { t, theme } = usePreferences();
   const active = activeWork(location.pathname);
-  const navRef = useRef<HTMLElement>(null);
+  const { mode, user } = useAuth();
+  const navigate = useNavigate();
+  const navRef = useWheelStep<HTMLElement>(searchOpen || !active ? null : direction => {
+    if (document.querySelector('[data-modal-open="true"]')) return;
+    const current = WORK_ITEMS.findIndex(item => item.id === active);
+    for (let i = 1; i < WORK_ITEMS.length; i++) {
+      const item = WORK_ITEMS[(current + i * direction + WORK_ITEMS.length) % WORK_ITEMS.length];
+      if (!item.to || (item.id === 'permissions' && mode !== 'preview' && user?.role !== 'admin')) continue;
+      void navigate(item.to);
+      break;
+    }
+  });
 
   useLayoutEffect(() => {
     const nav = navRef.current;

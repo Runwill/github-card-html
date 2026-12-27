@@ -105,6 +105,8 @@
 .specimen-rack {
   position: absolute;
   inset: 0;
+  /* Paint the masked canvas after the text so it doesn't change glyph antialiasing. */
+  z-index: 1;
   transform-origin: top left;
   touch-action: pan-y pinch-zoom;
   user-select: none;
@@ -145,14 +147,19 @@
   letter-spacing: .06em;
   color: var(--ink-soft);
 }
-.dossier__title, .dossier h2 { animation: name-in var(--dur-2) var(--ease) both; }
-.dossier { animation: dossier-in var(--dur-3) var(--ease); }
-@keyframes dossier-in {
-  0%, 32% { opacity: 0; }
+.dossier__title, .dossier h2, .dossier__skills, .dossier__skills > * { position: relative; }
+@media (prefers-reduced-motion: no-preference) {
+  .dossier__title, .dossier h2, .dossier__skills {
+    --rise: .48rem;
+    animation: catalog-rise 155ms var(--settle) backwards, catalog-reveal 310ms var(--ease) backwards;
+    animation-delay: var(--start, 30ms);
+  }
+  .dossier h2 { --start: 65ms; }
+  .dossier__skills { --start: 130ms; }
+  .dossier__save, .health { animation: ink-in 245ms var(--ease) 85ms backwards; }
+  .dossier__title-row::after { animation: extend-rule 365ms var(--ease) 105ms backwards; }
 }
-@keyframes name-in {
-  0%, 20% { opacity: 0; transform: translateY(.15em); }
-}
+@keyframes extend-rule { from { background-size: 0% 100%; } 94%, to { background-size: 100% 100%; } }
 .health { display: flex; align-items: center; gap: .42em; margin-inline-start: auto; white-space: nowrap; }
 .health__marks { display: inline-flex; gap: .08em; color: var(--ink); font: 1.12rem/1 var(--font-sans); }
 .dossier__save { display: grid; flex: none; place-items: center; width: 2.35rem; height: 2.35rem; }
@@ -162,7 +169,7 @@
   content: "";
   inset: auto 0 0 -12%;
   height: 1px;
-  background: var(--ink);
+  background: linear-gradient(var(--ink) 0 0) left / 100% 100% no-repeat;
 }
 .dossier h2 { font: 400 3.6rem/1.12 var(--font-roster); }
 .is-dominator { color: var(--sovereign-ink); }
@@ -171,10 +178,6 @@
   overflow-y: auto;
   scrollbar-width: thin;
   padding-inline-end: .8em;
-  animation: skill-in var(--dur-3) var(--ease) both;
-}
-@keyframes skill-in {
-  0%, 22% { opacity: 0; transform: translateY(.45em); }
 }
 .skill-record + .skill-record { margin-top: 1.5rem; }
 .skill-record h3 { font: 400 1.42rem/1.5 var(--font-roster); }

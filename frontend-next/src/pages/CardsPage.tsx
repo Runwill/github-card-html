@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useWheelChoice, useWheelStep } from '../lib/useWheelStep';
 import cardPanel from '../../../partials/panel_card.html?raw';
 import { Icon } from '../components/Icon';
 import { NodeView, PlainNodes } from '../components/NodeView';
@@ -110,6 +111,8 @@ export function CardsPage() {
     deck.current?.querySelector<HTMLElement>('[aria-pressed=true]')?.focus({ preventScroll: true });
     focusCard.current = false;
   }, [card]);
+  const typeWheel = useWheelChoice([...types.keys()], type, key => filter(query, key));
+  const handWheel = useWheelStep(cards.length > 1 ? direction => select(current + direction) : null);
   if (status === 'loading') return <LoadingView />;
   if (status === 'error' || !data) return <ErrorView onRetry={() => void retry()} />;
   if (!all.length) return <div className="page frame">{t('cards.empty')}</div>;
@@ -152,7 +155,7 @@ export function CardsPage() {
           <h1 className="page-title">{t('nav.card')}</h1>
           {group && <NodeView node={group} variant="bare" />}
         </div>
-        <div className="hand-stage">
+        <div ref={handWheel} className="hand-stage">
           {multi && <button type="button" className="tool-btn" aria-label={t('cards.prevHand')} onClick={() => select(turn(-1))}><Icon name="arrowLeft" /></button>}
           <div className="hand-cards" ref={deck} onKeyDown={onKey}>
             {fan.slots.map(({ item, index, seat, deal, leaving }) => (
@@ -172,7 +175,7 @@ export function CardsPage() {
           {multi && <button type="button" className="tool-btn" aria-label={t('cards.nextHand')} onClick={() => select(turn(1))}><Icon name="arrowRight" /></button>}
           {!card && <p role="status">{t(needle ? 'catalog.none' : 'cards.empty')}</p>}
         </div>
-        <div className="hand-types" role="group" aria-label={t('cards.type')}>
+        <div ref={typeWheel} className="hand-types" role="group" aria-label={t('cards.type')}>
           {Array.from(types, ([key, label]) => (
             <button key={key} type="button" aria-pressed={key === type}
               onClick={() => { if (key !== type) filter(query, key); }}>

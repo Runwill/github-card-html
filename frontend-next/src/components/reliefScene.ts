@@ -19,14 +19,27 @@ export function createScene(canvas: HTMLCanvasElement, login: boolean, invalidat
   let width = 0, height = 0, scale = 1, pixel = 1;
   let lastPosition = 0, travel = 0;
 
-  function resize() {
-    const density = Math.min(window.devicePixelRatio || 1, 2);
-    if (width === canvas.clientWidth && height === canvas.clientHeight && pixel === density) return;
-    width = canvas.clientWidth;
-    height = canvas.clientHeight;
+  function resize(box?: ResizeObserverSize) {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    const dpr = window.devicePixelRatio || 1;
+    // Allow native phone resolution without raising the cost of large, continuously moving scenes.
+    const density = !login && w * h * dpr ** 2 <= 1920 * 1080 ? dpr : Math.min(dpr, 2);
+    // The browser snaps both edges, not the length. A single extra row resamples every inscription.
+    const pixels = (css: number, measured?: number) => {
+      if (!login && measured && density === dpr) {
+        if (Math.abs(measured - css * density) <= 2) return measured;
+        // Some scaled viewports report the snapped box in CSS pixels.
+        if (Math.abs(measured - css) <= 1) return Math.round(measured * density);
+      }
+      return Math.round(css * density);
+    };
+    const cols = pixels(w, box?.inlineSize), rows = pixels(h, box?.blockSize);
+    if (width === w && height === h && pixel === density && canvas.width === cols && canvas.height === rows) return;
+    width = w;
+    height = h;
     pixel = density;
-    canvas.width = Math.round(width * pixel);
-    canvas.height = Math.round(height * pixel);
+    canvas.width = cols;
+    canvas.height = rows;
     scale = Math.min(width / (login && width > 800 ? 1190 : 690), height / 565);
     return true;
   }

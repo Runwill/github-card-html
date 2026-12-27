@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useWheelStep } from '../lib/useWheelStep';
 import { Relief } from '../components/Relief';
 import { Icon } from '../components/Icon';
 import { UtilityBar } from '../components/UtilityBar';
@@ -49,6 +50,9 @@ export function AccessPage() {
   useEffect(() => {
     if (window.matchMedia?.('(pointer: fine)').matches) usernameRef.current?.focus();
   }, [tab]);
+
+  const tabWheel = useWheelStep(busy || password || confirm ? null :
+    () => switchTab(tab === 'login' ? 'register' : 'login'));
 
   if (mode !== 'signedOut') return (
     <div className="access-page"><Relief /><div className="access-top" /></div>
@@ -110,7 +114,7 @@ export function AccessPage() {
       </header>
       <main className="access-console">
         <div className="access-console__body">
-          <div key={tab} className="access-tabs" role="tablist" aria-label={t('login.title')}>
+          <div ref={tabWheel} key={tab} className="access-tabs" role="tablist" aria-label={t('login.title')}>
             <button
               type="button"
               role="tab"

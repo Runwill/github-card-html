@@ -28,7 +28,7 @@ export function Shell() {
     const entry = title.animate([
       { color: 'color-mix(in srgb, var(--ink) 35%, transparent)', left: `${Math.sign(current - from) * .3}em` },
       { color: 'var(--ink)', left: '0em' },
-    ], { duration: 260, easing: getComputedStyle(title).getPropertyValue('--ease') });
+    ], { duration: 200, easing: getComputedStyle(title).getPropertyValue('--settle').trim() });
     return () => entry.cancel();
   }, [location.pathname, navigationType]);
 

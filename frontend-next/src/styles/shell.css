@@ -74,7 +74,7 @@
   padding: .55rem;
   background: var(--surface);
   box-shadow: 0 .8rem 2rem -.5rem var(--shade);
-  transition: opacity var(--dur-1), transform var(--dur-2) var(--ease);
+  transition: opacity var(--dur-1), transform 135ms var(--settle);
 }
 .menu-sheet[inert] {
   opacity: 0;

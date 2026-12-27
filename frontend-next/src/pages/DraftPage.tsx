@@ -5,6 +5,7 @@ import { Icon } from '../components/Icon';
 import { NodeView } from '../components/NodeView';
 import { ErrorView, LoadingView } from '../components/PageState';
 import { usePreferences } from '../context/PreferencesContext';
+import { useWheelChoice } from '../lib/useWheelStep';
 import { useData } from '../context/DataContext';
 import { createRelationGraph, Data, draftLibrary, draftText, readLocal, sourceKey, type DraftLibrary } from '../lib/draft';
 import { draftFragments } from '../lib/library';
@@ -195,6 +196,7 @@ function Draft({ data }: { data: AtlasData }) {
     if (next === 'graph') setVisitedGraph(true);
     setView(next);
   }
+  const viewWheel = useWheelChoice(views, view, show);
   function save(text: string) {
     setValue(text);
     try { localStorage.setItem(sourceKey, text); setFailed(false); } catch { setFailed(true); }
@@ -203,7 +205,7 @@ function Draft({ data }: { data: AtlasData }) {
   return <div className="page frame draft" style={{ '--turn': view === 'graph' ? 1 : -1 } as CSSProperties}>
     <div className="draft-head">
       <h1 className="page-title">{t('nav.draft')}</h1>
-      <div className="reading-tabs draft-views" role="group" aria-label={t('nav.draft')}>
+      <div ref={viewWheel} className="reading-tabs draft-views" role="group" aria-label={t('nav.draft')}>
         {views.map(name => <button key={name} aria-pressed={view === name} onClick={() => show(name)}>{tr(name)}</button>)}
       </div>
       <small className="draft-status">{tr('local')}</small>
