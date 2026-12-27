@@ -125,15 +125,23 @@ async function assertMotionEndStable(page, label, track, travel, travelTargets, 
     });
     if (track === '.cards-page') await motions.evaluate(items => {
       const deals = items.filter(({ animation }) => animation.animationName === 'deal');
-      if (deals.length !== 3) throw new Error('Missing hand motion');
+      if (!deals.length || deals.length !== document.querySelectorAll('.hand-face').length) throw new Error('Missing hand motion');
       for (const { animation, end } of deals) {
-        const face = animation.effect.target.firstElementChild;
+        const tag = animation.effect.target;
+        const face = tag.firstElementChild;
         const frames = [0, .4, .8, .99].map(at => {
           animation.currentTime = at * end;
-          return face.getBoundingClientRect();
+          const { width, height, y } = face.getBoundingClientRect();
+          const angle = parseFloat(getComputedStyle(tag).rotate) * Math.PI / 180;
+          // A rigid face changes its projected width and height as it opens.
+          const c = Math.cos(angle), s = Math.abs(Math.sin(angle));
+          const w = face.offsetWidth, h = face.offsetHeight;
+          if (Math.abs(width - w*c - h*s) > 1 || Math.abs(height - h*c - w*s) > 1) throw new Error('Stretched tag');
+          return { w, h, y, angle };
         });
-        if (frames.some(r => Math.abs(r.width - frames[0].width) > .01 || Math.abs(r.height - frames[0].height) > .01)
+        if (frames.some(r => r.w !== frames[0].w || r.h !== frames[0].h || !Number.isFinite(r.angle))
           || frames[0].y === frames.at(-1).y) throw new Error('Cards must move without stretching');
+        if (frames.at(-1).angle && frames[0].angle === frames.at(-1).angle) throw new Error('Tag did not unfold');
       }
     });
     // Track all six tags, including the longer stroke of the initial selection.
@@ -298,7 +306,7 @@ async function testAuthAndApi(browser) {
     }
     if (endpoint === '/skill' && failSwitch) return json(200, null);
     if (endpoint === '/card') return json(200, [...sample.card, ...Array.from({ length: 97 }, (_, i) => ({
-      _id: 'custom-' + i, en: 'demoCard' + i, cn: '试牌' + i, type: i % 2 ? '装备牌' : '装备',
+      _id: 'custom-' + i, en: 'demoCard' + i, cn: i === 1 ? '长牌名测试青龙偃月刀' : '试牌' + i, type: i % 2 ? '装备牌' : '装备',
     }))]);
     if (endpoint === '/character') return json(200, sample.character.map((person, i) =>
       i === 0 ? { ...person, health: 4, healthLimit: 5 } : person));
@@ -405,13 +413,41 @@ async function testAuthAndApi(browser) {
     await page.waitForURL(urlFor('rules')); // No admin or external page in the user's wheel cycle.
     await page.locator('.work-link[href$="/cards"]').click();
     await hand.first().waitFor();
-    assert.equal(await hand.count(), 3);
+    assert.equal(await hand.count(), 5);
+    await assertMotionEndStable(page, 'full hand', '.cards-page');
+    const checkTags = () => hand.evaluateAll(tags => {
+      for (const tag of tags) {
+        const board = tag.querySelector('.leaf-board');
+        if (getComputedStyle(board).getPropertyValue('--cap-height') !== '0%' ||
+          getComputedStyle(board, '::after').content !== 'none' ||
+          getComputedStyle(tag, '::after').content !== 'none') throw new Error('Unexpected lacquer, hole or foot');
+        const title = tag.querySelector('.hand-title');
+        if (title.scrollHeight > title.clientHeight + 1 || title.clientHeight > tag.offsetHeight * .83) {
+          throw new Error('Clipped name: ' + title.textContent);
+        }
+        const centre = (title.offsetTop + title.offsetHeight / 2) / tag.offsetHeight;
+        if (centre < .49 || centre > .58 || title.offsetTop + title.offsetHeight > tag.offsetHeight * .94) {
+          throw new Error('Unbalanced inscription: ' + title.textContent);
+        }
+        if (title.textContent === '杀' && centre < .56) throw new Error('Short inscription lost its offset');
+        const r = title.getBoundingClientRect();
+        const angle = parseFloat(getComputedStyle(tag.querySelector('.hand-deal')).rotate) * Math.PI / 180;
+        for (const edge of [.1, .5, .9]) {
+          const x = r.left + r.width / 2 - Math.tan(angle) * (edge - .5) * r.height;
+          if (document.elementFromPoint(x, r.top + r.height * edge)?.closest('button') !== tag) throw new Error('Occluded tag');
+        }
+      }
+    });
+    for (const [width, height] of [[320, 675], [1004, 1000], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      await checkTags();
+    }
     const w = await hand.first().evaluate(el => el.offsetWidth);
     await page.getByRole('button', { name: '下一组牌' }).click();
-    await page.locator('.card-name h2').filter({ hasText: /^试牌0$/ }).waitFor();
+    await page.locator('.card-name h2').filter({ hasText: /^试牌2$/ }).waitFor();
     await hand.first().press('End');
     await page.waitForFunction(() => document.activeElement?.textContent === '试牌96');
-    assert.equal(await hand.count(), 1);
+    assert.equal(await hand.count(), 5);
     assert.equal(await hand.first().evaluate(el => el.offsetWidth), w);
     await page.keyboard.press('ArrowRight');
     await page.waitForFunction(() => document.activeElement?.textContent === '杀');
@@ -425,7 +461,11 @@ async function testAuthAndApi(browser) {
     await page.locator('.card-name h2').filter({ hasText: /^试牌0$/ }).waitFor();
     assert.match(await page.locator('.hand .reading-meta').innerText(), /01 \/ 97 张/);
     await hand.first().press('PageDown');
-    await page.locator('.card-name h2').filter({ hasText: /^试牌3$/ }).waitFor();
+    await page.locator('.card-name h2').filter({ hasText: /^试牌5$/ }).waitFor();
+    await page.keyboard.press('End');
+    await page.waitForFunction(() => document.activeElement?.textContent === '试牌96');
+    assert.equal(await hand.count(), 2);
+    assert.equal(await hand.first().evaluate(el => el.offsetWidth), w);
     assert.equal(await category('装备牌').getAttribute('aria-pressed'), 'true');
     await category('锦囊牌').click();
     await page.locator('.hand-find input').fill('pdzs');
@@ -621,7 +661,8 @@ async function testTokenReader(browser) {
   const { context, page, errors } = await openPage(browser, { viewport: { width: 1180, height: 692 } });
   const heading = page.locator('.folio-id h1');
   const body = page.locator('.folio-body');
-  const leaves = page.locator('.folio-fan button');
+  const heng = page.locator('.folio-heng');
+  const tabs = heng.locator('button');
   const path = (group, row) => urlFor('tokens/' + group + '/' + row._id);
   const ask = sample['term-fixed'].find(t => t._id === termId);
   const draw = sample['term-fixed'].find(t => t.en === 'draw');
@@ -631,17 +672,31 @@ async function testTokenReader(browser) {
     await heading.waitFor();
     await page.evaluate(() => document.fonts.ready);
     await assertMotionEndStable(page, 'token reader', '.folio');
-    assert.ok(await leaves.first().evaluate(el => Math.abs(new DOMMatrix(getComputedStyle(el).transform).b) > .5));
+    const geometry = () => tabs.evaluateAll(buttons => buttons.map(button => {
+      const label = button.querySelector('b').getBoundingClientRect();
+      const cord = getComputedStyle(button, '::before');
+      return [label.y, parseFloat(cord.height)];
+    }));
+    const resting = await geometry();
+    await tabs.last().hover();
+    await assertMotionEndStable(page, 'reader category hover', '.folio-heng', 'top', ['.folio-heng button:last-child b']);
+    const hover = await geometry();
+    assert.deepEqual(hover.slice(0, 2), resting.slice(0, 2));
+    assert.ok(hover[2][0] > resting[2][0] && hover[2][1] > resting[2][1]);
     assert.equal(await heading.innerText(), draw.cn);
     assert.ok((await body.innerText()).includes('摸牌数'));
     await body.evaluate(el => { el.scrollTop = 185; });
-    await leaves.nth(2).click();
+    await tabs.last().click();
+    await assertMotionEndStable(page, 'reader category selection', '.folio-heng');
+    const selected = await geometry();
+    assert.deepEqual(selected[0], resting[0]);
+    assert.ok(selected[2][0] > hover[2][0] && selected[2][1] > hover[2][1]);
     assert.match(await body.innerText(), /离线样本/);
-    await leaves.nth(2).press('ArrowLeft');
+    await tabs.last().press('ArrowLeft');
     assert.equal(await body.evaluate(el => el.scrollTop), 185);
-    await leaves.nth(1).hover();
+    await tabs.nth(1).hover();
     await page.mouse.wheel(0, -100);
-    await page.locator('.folio-fan button:first-child[aria-pressed=true]').waitFor();
+    await heng.locator('button:first-child[aria-pressed=true]').waitFor();
     await page.keyboard.press('t');
     await page.locator('html[data-theme=elegant]').waitFor();
     await page.keyboard.press('?');
@@ -670,20 +725,33 @@ async function testTokenReader(browser) {
     assert.match(await body.innerText(), /抵消/);
     await page.goto(path('term-dynamic', sample['term-dynamic'][0]));
     assert.match(await body.innerText(), /等同于/);
-    await page.locator('.folio-fan').evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(a => a.finished)));
-    for (const [width, height] of [[320,675],[371,675],[675,371],[1180,692],[1180,734],[1872,1086],[1912,948]]) {
+    await page.goto(path('term-fixed', sample['term-fixed'].find(t => t.en === 'cardDefault')));
+    await heng.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(a => a.finished)));
+    for (const [width, height] of [[320,675],[371,675],[568,320],[675,371],[1180,692],[1180,734],[1872,1086],[1912,948]]) {
       await page.setViewportSize({ width, height });
       await noOverflow(page, 'detail ' + width);
-      assert.ok(await body.evaluate(el => el.clientHeight > 70 && el.scrollWidth <= el.clientWidth + 1));
-      assert.ok(await leaves.evaluateAll(buttons => buttons.every(button => {
+      assert.ok(await heng.evaluate(el => !el.getAnimations({ subtree: true }).some(
+        a => ['height', 'top'].includes(a.transitionProperty))), 'Resize must not animate cord geometry');
+      const reading = await body.boundingBox();
+      assert.ok(reading.width > width * (width >= 1180 ? .49 : .38) && reading.height > height * .42, 'Reading space at ' + width);
+      assert.ok(await body.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+      assert.ok(await tabs.evaluateAll(buttons => buttons.every((button, i) => {
+        const stone = button.parentElement.getBoundingClientRect();
+        const cord = getComputedStyle(button, '::before');
         const r = button.querySelector('b').getBoundingClientRect();
-        return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button') === button;
-      })), 'Each fan inscription has a live hit target at ' + width);
+        return Math.abs(parseFloat(cord.top) - stone.width * [100, 56, 100][i] / 480) < 1 &&
+          Math.abs(r.x + r.width / 2 - stone.x - stone.width * (i + .5) / 3) < 1 &&
+          [r.top + 1, r.bottom - 1].every(y => document.elementFromPoint(r.x + r.width / 2, y)?.closest('button') === button);
+      })), 'Each label hangs from its drilling and is fully clickable at ' + width);
     }
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(path('term-fixed', ask));
     await heading.waitFor();
-    assert.equal(await leaves.first().evaluate(el => el.getAnimations().length), 0);
+    await tabs.last().hover();
+    assert.equal(await heng.evaluate(el => el.getAnimations({ subtree: true }).length), 0);
+    await page.setViewportSize({ width: 568, height: 320 });
+    assert.ok(await page.locator('.folio-index').evaluate(el => el.scrollHeight <= el.clientHeight + 1),
+      'Short names use the larger heading and must still leave room for all three categories');
     await page.goto(urlFor('tokens/term-fixed/missing'));
     await page.locator('.folio-page [role=alert]').waitFor();
     await page.locator('.folio-tools button').click();
@@ -715,16 +783,16 @@ async function testTokenReader(browser) {
     });
     await live.page.goto(path('term-fixed', ask));
     await live.page.locator('[role=alert] button').click();
-    await live.page.locator('.folio-fan button').last().click();
+    await live.page.locator('.folio-heng button').last().click();
     assert.deepEqual(await live.page.locator('.folio-diff pre').allTextContents(), ['问', '询问', 'true', 'false']);
-    await live.page.locator('.folio-fan button').first().click();
+    await live.page.locator('.folio-heng button').first().click();
     await live.page.locator('.folio-peer').click();
     await live.page.waitForURL(path('term-fixed', peer));
     assert.equal(await live.page.locator('.folio-id h1').innerText(), peer.cn);
     await live.page.goBack();
     await live.page.locator('.folio-peer').waitFor();
     assert.deepEqual(live.errors.filter(e => !e.includes('503')), []);
-    console.log('ok - token detail, reading history, peer identity, live logs and responsive fan');
+    console.log('ok - token detail, reading history, peer identity, live logs and suspended categories');
   } finally { await live.context.close(); }
 }
 
@@ -1501,7 +1569,7 @@ async function testCollections(browser) {
       const pose = button => {
         const face = button.querySelector('.hand-face');
         const r = face.getBoundingClientRect();
-        return [r.x + r.width / 2, r.y + r.height / 2, parseFloat(getComputedStyle(face).rotate), +getComputedStyle(button).getPropertyValue('--hand-show')];
+        return [r.x + r.width / 2, r.y + r.height / 2, parseFloat(getComputedStyle(face.parentElement).rotate), +getComputedStyle(button).getPropertyValue('--hand-show')];
       };
       const change = filter => {
         const before = original.map(pose);

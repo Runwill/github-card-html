@@ -7,7 +7,6 @@
 
 :root:active-view-transition .catalog { view-transition-name: token-scene; }
 :root:active-view-transition .catalog-word h2 { view-transition-name: token-word; }
-:root:active-view-transition .catalog-leaves button[aria-pressed=true] .leaf-face { view-transition-name: token-leaf; }
 .catalog {
   --inset: clamp(1.4rem, 5svh, 4.5rem);
   --leaf-height: clamp(10.25rem, 20svh, 13.5rem);
@@ -137,7 +136,7 @@
     linear-gradient(152deg, #faf5da0d, #fffbe91b 27%, transparent 63%, #16191636) top / 100% var(--cap-height) no-repeat,
     linear-gradient(currentColor var(--cap-height), transparent 0),
     linear-gradient(149deg, #ffffff9c, #f6fffa38 42%, transparent 64%, #52837630 96%, #e6ffef59),
-    url(../assets/jade-inclusions.svg) calc(var(--i) * 20%) center / 340% 100% no-repeat,
+    url(../assets/jade-inclusions.svg) var(--veins, calc(var(--i) * 20%) center / 340% 100%) no-repeat,
     var(--stone);
   box-shadow: inset 1px 1px 1px #ffffff73, inset -1px -1px 1px #32564952,
     inset 0 -.15rem .18rem -.08rem #fafff1b3,
@@ -145,7 +144,11 @@
     .1rem .48rem .7rem -.24rem var(--shade);
   transition: color 190ms ease;
 }
-.leaf-board::after {
+.leaf-board.is-plain {
+  --cap-height: 0%;
+  --veins: calc(14% + var(--i) * 14%) center / auto 118%;
+}
+.leaf-board:where(:not(.is-plain))::after {
   content: "";
   position: absolute;
   inset: var(--cap-height) auto auto 50%;

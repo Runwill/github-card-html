@@ -169,24 +169,9 @@ function Reader({ data, detail }: { data: AtlasData; detail: Detail }) {
   const current = useMemo(() => identityNode(detail), [detail]);
   const content = useMemo(() => <Related data={data} detail={detail} />, [data, detail]);
   useEffect(() => { document.title = t('detail.help') + ' · ' + semantic.label; }, [semantic.label, t]);
-  return <div className="folio" data-arrive={arrive || undefined} lang={lang}
+  return <article className="folio" data-arrive={arrive || undefined} lang={lang}
     style={{ '--pigment': valid && color || 'var(--accent)' } as CSSProperties}>
-    <div className="folio-fan jade-group" role="group" aria-label={t('detail.help')} ref={wheel}
-      onKeyDown={event => {
-        const step = ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : ['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : 0;
-        if (!step) return;
-        event.preventDefault();
-        const i = (views.indexOf(view) + step + views.length) % views.length;
-        select(views[i]);
-        event.currentTarget.querySelectorAll('button')[i].focus({ preventScroll: true });
-      }}>
-      {views.map((key, i) => <button key={key} type="button" aria-pressed={view === key} onClick={() => select(key)}
-        aria-controls="folio-reading" style={{ '--i': i } as CSSProperties}>
-        <span className="leaf-board" aria-hidden="true" />
-        <b>{t(`detail.${key}`)}</b>
-      </button>)}
-    </div>
-    <article className="folio-text">
+    <div className="folio-index">
       <header className="folio-id">
         <div className="folio-meta">
           <span>{collectionName(collection, lang)}</span>
@@ -195,7 +180,7 @@ function Reader({ data, detail }: { data: AtlasData; detail: Detail }) {
           <Link to={'/tokens?' + new URLSearchParams({ type: collection, item: collection + '/' + id })}>
             {t(edit ? 'catalog.edit' : 'detail.catalog')}<Icon name="arrowUpRight" size={16} /></Link>
         </div>
-        <h1 className={token.dominator ? 'is-dominator' : undefined} data-long={semantic.label.length > 6 || undefined}>
+        <h1 className={token.dominator ? 'is-dominator' : undefined} data-long={semantic.label.length > 4 || undefined}>
           <NodeView node={current} variant="bare" />
         </h1>
         {(color || !!token.en && token.en !== semantic.label) && <div className="folio-mark">
@@ -204,23 +189,37 @@ function Reader({ data, detail }: { data: AtlasData; detail: Detail }) {
           {color && <span>{valid ? color : t('detail.invalid')}</span>}
         </div>}
       </header>
-      <div id="folio-reading" className="folio-body" ref={pane} tabIndex={0} role="region" aria-label={t(`detail.${view}`)} key={id + view}>
-        <div className="folio-sheet">
-          {view === 'related' ? content : view === 'peers' ? <>
-            {!peers.length && <p>{t('detail.noPeers')}</p>}
-            {peers.map(p => <Link className="folio-peer" key={p.collection + p.id} to={tokenDetailUrl(p.collection, p.id)}
-              state={{ fromReader: true }}>
-              {typeof p.label === 'string' ? p.label : String(token.en || semantic.label)}
-              <small>{collectionName(p.collection, lang)} {p.strength != null && ERA_KEYS[p.strength] && t(ERA_KEYS[p.strength])}</small>
-              <Icon name="arrowUpRight" size={17} /></Link>)}
-          </> : data.offline ? <p>{t('detail.sample')}</p> : <>
-            <Changes items={logs.token} title={t('nav.tokens')} />
-            <Changes items={logs.related} title={t('detail.related')} />
-          </>}
-        </div>
+      <div className="folio-heng" role="group" aria-label={t('detail.help')} ref={wheel}
+        onKeyDown={event => {
+          const step = ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : ['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : 0;
+          if (!step) return;
+          event.preventDefault();
+          const i = (views.indexOf(view) + step + views.length) % views.length;
+          select(views[i]);
+          event.currentTarget.querySelectorAll('button')[i].focus({ preventScroll: true });
+        }}>
+        {views.map((key, i) => <button key={key} type="button" aria-pressed={view === key} onClick={() => select(key)}
+          aria-controls="folio-reading" style={{ '--i': i } as CSSProperties}>
+          <b>{t(`detail.${key}`)}</b>
+        </button>)}
       </div>
-    </article>
-  </div>;
+    </div>
+    <div id="folio-reading" className="folio-body" ref={pane} tabIndex={0} role="region" aria-label={t(`detail.${view}`)} key={id + view}>
+      <div className="folio-sheet">
+        {view === 'related' ? content : view === 'peers' ? <>
+          {!peers.length && <p>{t('detail.noPeers')}</p>}
+          {peers.map(p => <Link className="folio-peer" key={p.collection + p.id} to={tokenDetailUrl(p.collection, p.id)}
+            state={{ fromReader: true }}>
+            {typeof p.label === 'string' ? p.label : String(token.en || semantic.label)}
+            <small>{collectionName(p.collection, lang)} {p.strength != null && ERA_KEYS[p.strength] && t(ERA_KEYS[p.strength])}</small>
+            <Icon name="arrowUpRight" size={17} /></Link>)}
+        </> : data.offline ? <p>{t('detail.sample')}</p> : <>
+          <Changes items={logs.token} title={t('nav.tokens')} />
+          <Changes items={logs.related} title={t('detail.related')} />
+        </>}
+      </div>
+    </div>
+  </article>;
 }
 
 export function Component() {

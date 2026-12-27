@@ -10,7 +10,7 @@ import { usePreferences } from '../context/PreferencesContext';
 import { fold, plain } from '../lib/library';
 import type { AtlasData, ResolvedNode } from '../lib/types';
 
-const handSize = 3;
+const handSize = 5;
 
 function cardType(value = '') {
   return value.replace(/^(基本|锦囊|装备)牌$/, '$1');
@@ -60,9 +60,13 @@ export function cardReferences(all: DeckCard[], card?: DeckCard) {
 }
 
 function spread(hand: DeckCard[], initial: boolean) {
-  return hand.map((item, i) => ({
-    item, index: i, seat: i - (hand.length - 1) / 2, deal: initial ? i : undefined, leaving: false,
-  }));
+  // Keep the fan centred and the pieces the same size on a partial last hand.
+  const spacing = hand.length === 5 ? .92 : hand.length === 4 ? 1.04 : 1.22;
+  return hand.map((item, index) => {
+    const offset = index - (hand.length - 1) / 2;
+    return { item, index, seat: offset * spacing, tilt: offset / Math.max(1, (hand.length - 1) / 2),
+      deal: initial ? index : undefined, leaving: false };
+  });
 }
 
 export function CardsPage() {
@@ -161,16 +165,16 @@ export function CardsPage() {
         </div>
         <div ref={handWheel} className="hand-stage">
           {multi && <button type="button" className="tool-btn" aria-label={t('cards.prevHand')} onClick={() => select(turn(-1))}><Icon name="arrowLeft" /></button>}
-          <div className="hand-cards" ref={deck} onKeyDown={onKey}>
-            {fan.slots.map(({ item, index, seat, deal, leaving }) => (
+          <div className="hand-cards jade-group" ref={deck} onKeyDown={onKey} style={{ '--capacity': handSize } as CSSProperties}>
+            {fan.slots.map(({ item, index, seat, tilt, deal, leaving }) => (
               <button key={item._id} type="button" inert={leaving} data-deal={deal}
                 aria-pressed={item === card} onClick={leaving ? undefined : () => select(start + index)}
-                style={{ '--slot': deal ?? index, '--seat': seat, '--hand-tilt': Math.sign(seat),
+                style={{ '--slot': deal ?? index, '--hand-seat': seat, '--hand-tilt': tilt, '--i': all.indexOf(item) % 6,
                   '--letters': Array.from(item.cn || item.en).length } as CSSProperties}>
                 <span className="hand-deal">
                   <span className="hand-face">
+                    <span className="leaf-board is-plain" aria-hidden="true" />
                     <span className="hand-title">{item.cn || item.en}</span>
-                    <span className="hand-mark" aria-hidden="true" />
                   </span>
                 </span>
               </button>

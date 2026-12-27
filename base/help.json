@@ -102,7 +102,7 @@
     ],
     "panel_card": [
       { "keys": ["新版 · 检索"], "desc": "help.card.filter" },
-      { "keys": ["新版 · ← / →"], "desc": "help.card.browse" },
+      { "keys": ["新版 · 滚轮 / ← / →"], "desc": "help.card.browse" },
       { "keys": ["单击 / 双击标签"], "desc": "help.card.dynamic" }
     ],
     "panel_character": [
@@ -156,7 +156,7 @@
     "token_detail": {
       "common": [
         { "keys": ["返回来源"], "desc": "help.tokenDetail.back" },
-        { "keys": ["模块按钮 / 玉签"], "desc": "help.tokenDetail.tabs" }
+        { "keys": ["模块按钮 / 玉珩"], "desc": "help.tokenDetail.tabs" }
       ],
       "related": [
         { "keys": ["展开内容"], "desc": "help.tokenDetail.related" },
